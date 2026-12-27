@@ -2,6 +2,8 @@
 
 An endgame squad planner and gacha planner for Honkai: Star Rail, Genshin Impact and Zenless Zone Zero.
 
+**Open it: [trisquad.pages.dev](https://trisquad.pages.dev)**
+
 Trisquad is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by HoYoverse. Game names and art belong to HoYoverse.
 
 ## Features

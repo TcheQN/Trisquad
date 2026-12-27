@@ -33,6 +33,15 @@ export function characterOf(avatar, { element, skills = [] } = {}) {
   return all.find((c) => c.element === element) || all.find((c) => skills.some((id) => c.skills[0] === id || c.skills[3] === id)) || null;
 }
 
+/** Characters the planner leaves out on purpose. They fight with any element, and the damage formulas don't have them. */
+const LEFT_OUT = { 10000117: "Manekin", 10000118: "Manekina" };
+/** What an import says about characters it couldn't add, by their numbers. Empty when there are none. */
+export function missing(numbers) {
+  const join = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`), on = numbers.map((n) => LEFT_OUT[n]).filter(Boolean), odd = numbers.filter((n) => !LEFT_OUT[n]);
+  return [on.length && `${join(on)} ${on.length === 1 ? "was" : "were"} left out on purpose, because the planner has no damage formulas for ${on.length === 1 ? "this character" : "them"}.`,
+    odd.length && `The planner doesn't know ${odd.length === 1 ? "the character with number" : "the characters with numbers"} ${join(odd)} yet, probably because ${odd.length === 1 ? "it's" : "they're"} newer than this version.`].filter(Boolean).join(" ");
+}
+
 /** Complete set effects, such as ["4-piece Gladiator's Finale"]. */
 export function activeSets(relics = []) {
   const count = {};

@@ -96,9 +96,10 @@ export const GENSHIN = {
       pools: { "character-event": "character", "weapon-event": "weapon", standard: "standard" },
     },
     official: {
+      short: "wish", title: "Genshin Impact",
       biz: "hk4e_global", types: ["301", "302", "200"], reach: "about the last 6 months",
       log: "miHoYo\\Genshin Impact\\output_log*.txt", folder: "GenshinImpact_Data", open: "Wish, then History",
-      url: () => "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog",
+      url: "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog",
       idOf: (name) => slugs[name.toLowerCase()], // Genshin's server sends names without numbers.
     },
     shared: {

@@ -35,7 +35,7 @@ function genshin(item, from, to) {
 
 /**
  * What going from `owned` copies to `goal` copies adds: { own, team, over, others, notes, sources },
- * { reason } when the game says why it can't tell, or null. One copy is E0, C0 or S1.
+ * { reason, sources } when the game says why it can't tell, or null. One copy is E0, C0 or S1.
  * `wearer` is the banner's character. A weapon's first copy is compared with what that
  * character has equipped, named in `over`. When that isn't known, the gain is the range
  * over the weapons in `others`, each { over, own, team }.
@@ -50,7 +50,7 @@ export async function gainFor({ game, item, wearer, isCharacter, owned, goal, pa
     // Only the first copy is compared with other weapons.
     const others = owned || goal > 1 ? [] : (x?.others || []).map((o) => ({ over: o.over, ...shares(o.change, o.teamChange) })).filter((o) => known(o.own) || known(o.team));
     if (others.length) return { ...span(others), others, ...more };
-    if (x?.reason) return { reason: x.reason };
+    if (x?.reason) return { reason: x.reason, sources: more.sources };
   }
   return game.id === "genshin" && isCharacter ? genshin(item, owned - 1, goal - 1) : null;
 }

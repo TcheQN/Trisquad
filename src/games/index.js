@@ -1,8 +1,8 @@
 // Game registry. Each game exposes the same shape so the UI stays game-agnostic:
 //   elements, characters, modes, roleOf(character), estimateSquad(...), importRoster(...),
 //   bonuses (see ../bonuses.js), dmgTypes
-// ZZZ and Genshin have only the gacha planner (../gacha/). Their squad planners would plug in here.
-// Genshin already has its characters and cycles, for the HoYoLAB import.
+// `words` holds the text that differs between games. Genshin is in ./genshin/index.js.
+// ZZZ has only the gacha planner (../gacha/). Its squad planner would plug in here.
 import { ELEMENTS, PATHS, CHARACTERS, CYCLES, MODES, PATH_ROLE, currentModes } from "./hsr/data.js";
 import { estimateSquad } from "./hsr/damage.js";
 import * as formulas from "./hsr/formulas.js";
@@ -19,10 +19,7 @@ import { canonicalId } from "./hsr/people.js";
 import { icons } from "./hsr/icons.js";
 import { SLOTS, activeSets, setName } from "./hsr/gear.js";
 import { BONUSES, DMG_TYPES } from "./hsr/bonuses.js";
-import { BONUSES as GENSHIN_BONUSES } from "./genshin/bonuses.js";
-import { CHARACTERS as GENSHIN_CHARACTERS } from "./genshin/people.js";
-import { currentModes as genshinModes } from "./genshin/cycles.js";
-import { copyGains as genshinGains } from "./genshin/copy-gains.js";
+import { GENSHIN } from "./genshin/index.js";
 
 // icon: the official App Store artwork, loaded from Apple.
 export const GAMES = {
@@ -66,10 +63,18 @@ export const GAMES = {
     // Defaults for a freshly added character. These are placeholders to edit.
     defaults: { level: 80, atk: 2400, critRate: 0.5, critDmg: 1.2, dmgBoost: 0.3, mult: 3, hits: 2, dmgType: "Skill" },
     squadSize: 4,
+    enemyLevel: 95,
+    relicScan: true,
+    words: {
+      gear: "light cones and relics", gearTitle: "Light cone and relics", noGear: "No gear saved. An import from HoYoLAB brings in light cones and relics.",
+      noWeapon: "No light cone equipped.", noRelics: "No relics equipped.", rank: "Eidolon", rankShort: "E", weaponRank: "superimposition",
+      hoyolab: "From your HoYoLAB battle records, with stats, light cones and relics.",
+      weakLabel: "Weaknesses of", weakOn: (el) => `Weak to ${el}`, weakOff: (el) => `${el}, not a weakness`,
+      noWeak: "Weaknesses unknown. Tap the elements shown in game.", covers: (n, all) => `Your squad covers ${n} of ${all} weaknesses.`, hits: "a weakness", misses: "Its damage dealers don't match a listed weakness.",
+      noGuess: "Rough guess: no relics saved",
+    },
   },
   zzz: { id: "zzz", name: "Zenless Zone Zero", short: "ZZZ", ready: false, copyGains: zenlessCopyGains,
     icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ee/ae/db/eeaedbac-7857-3798-b6ff-de536ff16c77/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg" },
-  genshin: { id: "genshin", name: "Genshin Impact", short: "Genshin", ready: false,
-    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/61/14/5a/61145a81-aa5b-4976-ad4a-1e2c686f4925/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg", bonuses: GENSHIN_BONUSES,
-    characters: GENSHIN_CHARACTERS, modes: genshinModes(new Date().toISOString().slice(0, 10)), cyclesFor: (day) => genshinModes(day), canonicalId: (id) => id, copyGains: genshinGains },
+  genshin: GENSHIN,
 };

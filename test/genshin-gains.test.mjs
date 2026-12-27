@@ -38,6 +38,42 @@ assert.deepEqual(r.rows.map((x) => x.copies), [3, 4, 5]);
 assert.ok(r.rows.every((x, i) => x.change > (r.rows[i - 1]?.change || 0)));
 
 assert.equal(await gains({ owned: 5 }), null);
-assert.equal(await gains({ kind: "character" }), null);
+
+// Constellations: one row for each one above theirs, over what they have now
+const cons = (id, owned, roster = {}) => copyGains({ kind: "character", id, owned, roster, pause });
+r = await cons("10000149", 1);
+assert.deepEqual(r.rows.map((x) => x.copies), [2, 3, 4, 5, 6, 7]);
+assert.ok(r.rows.every((x, i) => x.change >= (r.rows[i - 1]?.change || 0) && Number.isFinite(x.teamChange)));
+assert.match(r.rows[0].notes.join(), /HoYoLAB guide gives \+19% own/);
+const c2 = await cons("10000149", 3, holding(15402, 3));
+assert.equal(c2.rows.length, 4);
+assert.ok(!c2.rows[0].notes.join().includes("guide"), "a guide's numbers are over C0");
+// Zhongli's first Constellation is a second stele, which a damage number can't show
+const still = (await cons("10000030", 1)).rows[0];
+assert.ok(still.change === undefined && still.step === null && still.notes.length === 1);
+assert.equal(await cons("10000149", 7), null);
+assert.ok((await cons("10000117", 1)).reason);
+
+// Reactions that hit by themselves, and Lunar hits only with the right elements
+const steps = (ids) => Object.fromEntries(formulas.estimateSquad(ids.split(" ").map((id, slot) => ({ level: 90, eidolon: 0, ...find(id), slot })), { level: 100, weaknesses: [] }).rows.map((x) => [x.id, x.steps.map((s) => s.name)]));
+assert.ok(steps("hu-tao xingqiu kaedehara-kazuha")["kaedehara-kazuha"].includes("Swirl"));
+assert.ok(steps("nahida xingqiu kuki-shinobu")["kuki-shinobu"].includes("Hyperbloom"));
+assert.ok(steps("nilou nahida")["nahida"].concat(steps("nilou nahida").nilou).includes("Bloom"));
+assert.ok(steps("flins ineffa columbina").flins.includes("Lunar-Charged"));
+assert.ok(steps("raiden-shogun xingqiu").xingqiu.concat(steps("raiden-shogun xingqiu")["raiden-shogun"]).includes("Electro-Charged"));
+assert.ok(!Object.values(steps("hu-tao zhongli")).flat().some((n) => /Swirl|Bloom|Lunar|Charged$/.test(n)));
+const lunarHits = (ids) => formulas.details(ids.split(" ").map((id, slot) => ({ level: 90, eidolon: 0, ...find(id), slot })), { level: 100 }, "Columbina").filter((h) => /^skill\.lunar/.test(h.path)).map((h) => h.path);
+assert.deepEqual(lunarHits("columbina flins"), ["skill.lunarchargedDmg"]);
+assert.deepEqual(lunarHits("columbina hu-tao"), []);
+
+// Royal stacks count at their average, which a simulation confirms, and add nothing at 100% CRIT Rate
+assert.ok(formulas.royalCrit(35, 5) > 12 && formulas.royalCrit(35, 5) < 14);
+assert.ok(formulas.royalCrit(5, 1) > formulas.royalCrit(50, 1) && Math.abs(formulas.royalCrit(100, 5)) < 1e-9);
+// Weapons that count without their stacks do the same damage with their effect off
+const bow = (key, idle) => formulas.bench({ ...holding(15402, 1).anastasya, ...find("anastasya"), slot: 0 }, squad, { level: 100, res: {}, weaknesses: [] }).score({ weapon: { key, level: 90, ascension: 6, refinement: 1 } }, idle).own;
+const idleBow = (key) => bow(key, key);
+for (const id of ["BlackcliffWarbow", "AlleyHunter", "Predator"]) assert.equal(bow(id), idleBow(id), id);
+assert.ok(bow("PolarStar") > idleBow("PolarStar"));
+
 assert.ok((await gains({ wearer: "10000147" })).reason, "a claymore user can't hold a bow");
 console.log("Genshin gains: ok");

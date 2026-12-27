@@ -1,11 +1,11 @@
 // Cloudflare Pages: everything is a static file except one lookup,
 // /api/<game>/uid/<uid>, which Enka.Network does not let browsers call directly.
 // It does what server.py does on a PC, and nothing else is forwarded.
-// ?info asks for the player's name and picture only, not their characters.
+// Zenless Zone Zero asks for the profile alone (?info). The others include the showcase.
 const ENKA = {
   hsr: (uid) => `https://enka.network/api/hsr/uid/${uid}`,
   zzz: (uid) => `https://enka.network/api/zzz/uid/${uid}?info`,
-  genshin: (uid) => `https://enka.network/api/uid/${uid}?info`,
+  genshin: (uid) => `https://enka.network/api/uid/${uid}`,
 };
 const PATH = /^\/api\/(hsr|zzz|genshin)\/uid\/(\d{9,10})$/;
 const CACHE_SECONDS = 60;

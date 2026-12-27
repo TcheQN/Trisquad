@@ -1,6 +1,6 @@
 // Reads what hoyolab-capture.js copied from Genshin's battle records on HoYoLAB.
 // The copied text holds results, squads, characters and gear, never a cookie, token or UID.
-import { characterOf, gearFromHoyolab, levelsRaised, weaponFromHoyolab } from "./gear.js";
+import { characterOf, gearFromHoyolab, levelsRaised, missing, weaponFromHoyolab } from "./gear.js";
 import { cycleOf } from "./cycles.js";
 
 const SERVER = { os_usa: "america", os_euro: "europe", os_asia: "asia", os_cht: "tw" };
@@ -83,7 +83,7 @@ function fromRaw(body) {
 /** Whether a pasted answer belongs to Genshin. */
 export const isOurs = (data) => (data?.kind === "squad-planner-hoyolab" ? data.game === "genshin" : !!fromRaw(data));
 
-/** Reads parsed data that isOurs() accepts. Returns { server, modes, found, unmapped, bookmark }. */
+/** Reads parsed data that isOurs() accepts. Returns { server, modes, found, unmapped, missing, bookmark }, where `missing` is a sentence about `unmapped`. */
 export function importRecords(data, serverClockFor) {
   const raw = data.kind !== "squad-planner-hoyolab", d = raw ? fromRaw(data) : data, server = SERVER[d.server] || null;
   const modes = readModes(d.records, serverClockFor(server));
@@ -100,7 +100,7 @@ export function importRecords(data, serverClockFor) {
   const own = new Map(found.map((f) => [f.character.avatar, f.character.id]));
   const idOf = (n) => own.get(characterOf(n, { element: "Anemo" })?.avatar) || characterOf(n, { element: "Anemo" })?.id || `av${n}`;
   for (const m of modes) m.teams = Object.fromEntries(Object.entries(m.teams).map(([k, ids]) => [k, ids.map(idOf)]));
-  return { game: "genshin", server, modes, found, unmapped, bookmark: raw ? 0 : Number(d.bookmark) || 1 };
+  return { game: "genshin", server, modes, found, unmapped, missing: missing(unmapped), bookmark: raw ? 0 : Number(d.bookmark) || 1 };
 }
 
 /** Gear from an import on top of saved gear. An import with only the weapon keeps the rest. */

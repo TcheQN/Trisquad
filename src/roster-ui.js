@@ -53,7 +53,7 @@ export function createRoster(ctx) {
       return `<button class="tile r${c.rarity || 5} ${r ? "" : "off"} ${here.includes(c.id) ? "in" : ""}" data-ro="${where === "pick" ? "choose" : "open"}" data-id="${esc(c.id)}">
         ${img(g.icons.character(c, r), { cls: "pic", size: 96, name: c.name })}
         <span class="marks">${el(c.element, 20)}${img(g.icons.type(g.typeOf(c)), { alt: g.typeOf(c), cls: "ic white", size: 20 })}</span>
-        ${r?.eidolon ? `<span class="eid">E${r.eidolon}</span>` : ""}${at ? `<span class="used">${esc(at)}</span>` : ""}
+        ${r?.eidolon ? `<span class="eid">${g.words.rankShort}${r.eidolon}</span>` : ""}${at ? `<span class="used">${esc(at)}</span>` : ""}
         <span class="nm">${esc(c.name)}</span></button>`;
     }).join("");
     return { html: html || `<p class="hint">${mine.size ? "No characters match these filters." : "No characters yet. Import them above, or show all characters and add your own."}</p>`, count: list.length, total: from.length };
@@ -66,11 +66,11 @@ export function createRoster(ctx) {
   }
 
   function renderRoster() {
-    const g = game();
+    const g = game(), last = ctx.importedAt();
     $("#roster").innerHTML = `
       <div class="imports">
-        ${g.importRecords ? `<div class="hoyo"><div><b>${state.hoyolab ? "Update your characters" : "Import all your characters"}</b><span>${state.hoyolab ? `Saved in this browser. Last updated ${esc(new Date(state.hoyolab).toLocaleString())}.` : "From your HoYoLAB battle records, with stats, light cones and relics."}</span></div>
-          <span class="acts"><button class="btn" data-action="hoyolab">${state.hoyolab ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>${state.hoyolab ? ' <button class="btn ghost" data-action="hoyolab-status">What\'s missing</button>' : ""}</span></div>` : ""}
+        ${g.importRecords ? `<div class="hoyo"><div><b>${last ? "Update your characters" : "Import all your characters"}</b><span>${last ? `Saved in this browser. Last updated ${esc(new Date(last).toLocaleString())}.` : esc(g.words.hoyolab)}</span></div>
+          <span class="acts"><button class="btn" data-action="hoyolab">${last ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>${last ? ' <button class="btn ghost" data-action="hoyolab-status">What\'s missing</button>' : ""}</span></div>` : ""}
         <form class="import" id="import-form">
           <label class="f" for="uid"><span>Or import your public showcase by UID</span><input id="uid" inputmode="numeric" autocomplete="off" placeholder="9 or 10 digit UID" value="${esc(getUid(state.gameId))}"></label>
           <button class="btn ghost" type="submit">Import</button></form>
@@ -86,13 +86,14 @@ export function createRoster(ctx) {
 
   function relics(gear) {
     const g = game();
-    if (!gear) return '<p class="hint">No gear saved. An import from HoYoLAB brings in light cones and relics.</p>';
-    const sets = g.gear.activeSets(gear.relics);
-    return `${gear.cone ? `<div class="cone">${img(g.icons.cone(gear.cone), { cls: "pic", size: 56, name: gear.cone.name })}<div><b>${esc(gear.cone.name)}</b><span>Level ${gear.cone.level}, superimposition ${gear.cone.rank}</span></div></div>` : '<p class="hint">No light cone equipped.</p>'}
+    if (!gear) return `<p class="hint">${esc(g.words.noGear)}</p>`;
+    const sets = g.gear.activeSets(gear.relics), w = gear.cone || gear.weapon;
+    return `${w ? `<div class="cone">${img(g.icons.cone(w), { cls: "pic", size: 56, name: w.name })}<div><b>${esc(w.name)}</b><span>Level ${w.level}, ${g.words.weaponRank} ${w.rank}</span></div></div>` : `<p class="hint">${esc(g.words.noWeapon)}</p>`}
       ${sets.length ? `<p class="sets">${sets.map((s) => `<span>${esc(s)}</span>`).join("")}</p>` : ""}
-      <div class="relics">${(gear.relics || []).map((r) => relicCard(r, g)).join("") || '<p class="hint">No relics equipped.</p>'}</div>`;
+      <div class="relics">${(gear.relics || []).map((r) => relicCard(r, g)).join("") || `<p class="hint">${esc(g.words.noRelics)}</p>`}</div>`;
   }
 
+  const levels = (r) => `Level ${r.level} · ${game().words.rank} ${r.eidolon || 0}`;
   function renderCard() {
     const box = $("#character"), g = game(), c = charById(openId);
     if (!c) { box.close(); return; }
@@ -100,19 +101,19 @@ export function createRoster(ctx) {
     const field = (key, label, v, step = 1) => `<label class="f" for="r-${key}"><span>${label}</span><input id="r-${key}" data-action="stat" data-id="${esc(c.id)}" data-k="${key}" type="number" step="${step}" value="${v}"></label>`;
     const sheet = Object.entries(r.gear?.sheet || {}), real = g.formulas && r.gear?.relics?.length;
     const info = `<h2 id="h-char">${esc(c.name)}</h2><p>${el(c.element, 26)} ${esc(c.element)} ${img(g.icons.type(g.typeOf(c)), { cls: "ic white", size: 26, name: " " })} ${esc(g.typeOf(c))}</p>
-        <p>${"★".repeat(c.rarity || 5)} · ${ROLES[g.roleOf(c)]}${mine ? ` · Level ${r.level} · Eidolon ${r.eidolon || 0}` : ""}</p>`;
+        <p>${"★".repeat(c.rarity || 5)} · ${ROLES[g.roleOf(c)]}${mine ? ` · <span id="r-now">${esc(levels(r))}</span>` : ""}</p>`;
     box.innerHTML = `${ctx.art.html(`${state.gameId}:${c.id}`, c.rarity || 5, g.icons.splash(c, mine), info, img(g.icons.portrait(c, mine), { cls: "portrait", size: 150, name: c.name }))}
       ${mine ? `<div class="cbody">
         ${sheet.length ? `<h3>Stats</h3><ul class="sheet">${sheet.map(([k, v]) => `<li>${img(g.icons.stat(k), { cls: "ic white", size: 20, name: " " })}<span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : ""}
-        <h3>Light cone and relics</h3>${relics(r.gear)}
+        <h3>${esc(g.words.gearTitle)}</h3>${relics(r.gear)}
         ${ctx.weapons?.(c.id) || ""}
         ${ctx.bestRelics(c.id)}
         ${ctx.upgrades?.(c.id) || ""}
-        <details ${sheet.length || real ? "" : "open"}><summary>${real ? "Correct a stat for the damage estimate" : "Values used in the damage estimate"}</summary><div class="fields">
+        ${g.rankOnly ? `<details><summary>Correct the level or ${esc(g.words.rank)}</summary><div class="fields">${field("level", "Level", r.level)}${field("eidolon", g.words.rank, r.eidolon || 0)}</div></details>` : `<details ${sheet.length || real ? "" : "open"}><summary>${real ? "Correct a stat for the damage estimate" : "Values used in the damage estimate"}</summary><div class="fields">
           ${field("level", "Level", r.level)}${field("atk", "ATK", r.atk)}${field("critRate", "Crit rate %", pct(r.critRate), "any")}${field("critDmg", "Crit DMG %", pct(r.critDmg), "any")}
           ${real ? "" : `${field("dmgBoost", "DMG boost %", pct(r.dmgBoost), "any")}${field("mult", "Hit mult %", pct(r.mult), "any")}${field("hits", "Hits / rotation", r.hits)}
           <label class="f" for="r-dmgType"><span>Hit type</span><select id="r-dmgType" data-action="stat" data-id="${esc(c.id)}" data-k="dmgType">${g.dmgTypes.map((t) => `<option ${t === r.dmgType ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`}</div>
-          <p class="hint">${real ? `The estimate already counts skills, the light cone and set effects. ${sheet.length ? "These are the stats on the character's screen." : "These came without light cone and set effects, and the estimate adds those. If you change one, type the value from the character's screen."}` : "Hit mult and hits are placeholders until you change them. Add set effects and light cone buffs to DMG boost. With relics saved, the real formulas replace all of this."}</p></details>
+          <p class="hint">${real ? `The estimate already counts skills, the light cone and set effects. ${sheet.length ? "These are the stats on the character's screen." : "These came without light cone and set effects, and the estimate adds those. If you change one, type the value from the character's screen."}` : "Hit mult and hits are placeholders until you change them. Add set effects and light cone buffs to DMG boost. With relics saved, the real formulas replace all of this."}</p></details>`}
         <p><button class="link" data-ro="remove" data-id="${esc(c.id)}">Remove from my characters</button></p></div>`
         : `<div class="cbody"><p>This character isn't in your roster.</p><button class="btn" data-ro="add" data-id="${esc(c.id)}">Add to my characters</button></div>`}`;
     ctx.art.mount();
@@ -165,6 +166,8 @@ export function createRoster(ctx) {
   });
   document.addEventListener("change", (e) => {
     if (e.target.dataset?.ro === "show-all") { filters.roster.all = e.target.checked; fill("roster"); }
+    // app.js saves the corrected value first. The card stays as it is, so the open part doesn't close.
+    if (["level", "eidolon"].includes(e.target.dataset?.k)) setTimeout(() => { const at = $("#r-now"); if (at) at.textContent = levels({ ...game().defaults, ...entry(openId) }); fill("roster"); });
   });
 
   return { renderRoster, face, owned, entry };

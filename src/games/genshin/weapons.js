@@ -29,7 +29,7 @@ export async function compare({ fight, owned = new Map(), pause = async () => {}
     if (w.type !== member.weapon || w.rarity < 3) continue;
     const have = owned.get(id), source = sourceOf(w), group = have ? "owned" : GROUP[source];
     if (String(worn?.id) === id && !(have?.rank > rank)) continue;
-    const r = have?.rank || 1, now = change(w.key, r), row = { id, name: w.name, rarity: w.rarity, rank: r, group, source: SOURCE[source], ...now, idle: change(w.key, r, true).change };
+    const r = have?.rank || 1, now = change(w.key, r), row = { id, name: w.name, rarity: w.rarity, rank: r, group, source: SOURCE[source], ...now, idle: formulas.situational(w.key) ? change(w.key, r, true).change : now.change };
     if (have?.level) row.level = have.level;
     if (have?.owner) row.owner = have.owner;
     if (r < 5 && source !== "wish") row.top = { rank: 5, change: change(w.key, 5).change };
@@ -44,8 +44,8 @@ export async function compare({ fight, owned = new Map(), pause = async () => {}
     basis: `${member.name}'s damage in one rotation against ${targetName}${mates.length ? `, with ${list(mates)}` : ", without teammates"}.${mates.length ? " “Squad” is everyone's damage together, which counts what a weapon gives teammates." : ""}`,
     assumes: [
       `Every weapon counts at level 90, yours too. ${bench.assumed ? `No artifacts are saved for ${member.name}, so plain ones with suitable main stats and no set effect stand in. Import them for numbers that fit yours.` : "The artifacts stay the ones worn now. A weapon with a lot of CRIT Rate looks worse when your artifacts already have plenty."}`,
-      "Situational effects count as active the whole time, with full stacks. In a fight they run out, so weapons with short effects gain less than shown. The small number is without them.",
-      "The rotation is a simplified one written for this planner. Energy, healing, shields and damage a weapon deals by itself aren't in the numbers, and neither is damage from Swirl, Bloom, Lunar or other reactions that hit by themselves.",
+      "Situational effects count as active the whole time, with full stacks. In a fight they run out, so weapons with short effects gain less than shown. Royal weapons count at their average, because a CRIT clears their stacks, and Blackcliff weapons without stacks, because those need kills. The small number is without them.",
+      "The rotation is a simplified one written for this planner. Energy, healing, shields and damage a weapon deals by itself aren't in the numbers. Swirl, Bloom, Lunar and similar reactions are, with a rough guess of how often they happen.",
     ],
     rows: rows.sort((a, b) => b.change - a.change),
   };

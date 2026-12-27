@@ -6,6 +6,17 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Genshin squads and pulls straight from the game",
+    items: [
+      "**Plan Genshin squads.** Spiral Abyss, Imaginarium Theater and Stygian Onslaught, with enemies, special conditions and suggested squads.",
+      "**Import your Genshin showcase by UID,** with weapons and artifacts, to see damage estimates and compare weapons.",
+      "**Import your pulls straight from the game.** Copy one line into PowerShell on Windows, then paste the result. It works for all three games, and you don't need to update StarDB first.",
+      "The Genshin import from HoYoLAB says which characters it couldn't add, and why.",
+      "Zenless W-Engines without an estimate link to a guide that compares them.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Genshin battle records and weapon gains",
     items: [
       "**Import your Genshin battle records from HoYoLAB.** It reads Spiral Abyss, Imaginarium Theater and Stygian Onslaught, and your characters with Constellations and weapons. The gacha planner then counts only the primogems you have left.",

@@ -6,16 +6,15 @@ import { getUid, setUid } from "../uids.js";
 import { byMonth, byPity, columns, watch } from "./charts.js";
 import { endgame, readRecords } from "./endgame.js";
 import { gainFor, gainText, noGain } from "./gains.js";
-import { command, fetchOfficial } from "./game-link.js";
+import { command, isCopied, readCopied, script } from "./game-link.js";
 import { fetchStarDb, readFile, summarize } from "./history.js";
 import { earnings, inTimeOrder, income, leftovers, moment, mustPrecede, rate, remaining, rolls, simulate } from "./math.js";
 import { inHistory, inRoster, owned } from "./owned.js";
 import { picture } from "./pictures.js";
 import { DATA, history, joined, keep, names, poolLabel, save, saved, sourcesOf, store } from "./saved.js";
 
-// HoYoverse's history address refuses requests from a public site's pages. Sending
-// them through a server would hand it players' keys, so only the local app has this.
-const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+// The script for reading pulls from the game needs Windows. Elsewhere its steps start folded.
+const WINDOWS = /Windows/.test(navigator.userAgent);
 
 /** What the squad planner saved, read only. */
 function squadData() {
@@ -33,7 +32,7 @@ export function createPage({ root, game, esc }) {
   const num = (n) => Math.round(n).toLocaleString("en-US");
   const rollCount = (n, more = "") => `${num(n)} ${more}${n === 1 ? data().roll : data().rolls}`;
   /** What an import found, waiting for the user to accept it. */
-  let found = null, importOpen = false, importNote = "", busy = 0, linkOpen = false;
+  let found = null, importOpen = false, importNote = "", busy = 0, linkOpen = WINDOWS;
   /** The date picked for the breakdown, and the banner type picked for the history. Null means the usual one. */
   let upTo = null, pool = null;
   const when = (ms) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -88,10 +87,11 @@ export function createPage({ root, game, esc }) {
   const gainsKnown = new Map();
   const NO_GAIN = "No estimate of the damage gain yet.";
   function gainHtml(level, x) {
-    if (!x || x.reason) return esc(x?.reason || NO_GAIN);
+    const link = ([name, url], text = name) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+    if (!x || x.reason) return [esc(x?.reason || NO_GAIN), ...(x?.sources || []).map((s) => link(s, `Compare on ${s[0]}`))].join(" ");
     const list = [...x.others.map((o) => `Over ${o.over}: ${gainText({ ...o, over: "" })}`), ...x.notes];
     return `<b class="${noGain(x) ? "none" : ""}">${esc(`${level}: ${gainText(x)}`)}</b>${x.others.length ? ", depending on what it replaces" : ""}
-      <details><summary>What this assumes</summary>${list.map((s) => `<p>${esc(s)}</p>`).join("")}${x.sources.length ? `<p>Source: ${x.sources.map(([name, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`).join(", ")}</p>` : ""}</details>`;
+      <details><summary>What this assumes</summary>${list.map((s) => `<p>${esc(s)}</p>`).join("")}${x.sources.length ? `<p>Source: ${x.sources.map((s) => link(s)).join(", ")}</p>` : ""}</details>`;
   }
   /** Fills the places left for gains, one at a time, since the damage engine takes a moment. */
   function fillGains(box) {
@@ -364,21 +364,22 @@ export function createPage({ root, game, esc }) {
         <p class="alert">The latest one is from ${when(last)}. ${found.source === "the game" ? "New ones can take an hour to show up." : "If you've rolled since then, update the source first, or correct the pity by hand after importing."}</p>
         ${p.unknown ? `<p class="alert">${num(p.unknown)} items are newer than this planner. Check the pity numbers.</p>` : ""}
         <div class="gp-row"><button class="btn" data-gp="use">Use this</button><button class="btn ghost" data-gp="discard">Cancel</button></div>`
-      : `<h3>From StarDB</h3>
-        <form id="gp-stardb" class="gp-get"><label class="f" for="gp-uid"><span>Your UID</span><input id="gp-uid" type="text" inputmode="numeric" autocomplete="off" maxlength="10" value="${esc(getUid(game().id))}"></label>
-          <button class="btn" type="submit" ${busy ? "disabled" : ""}>Import from StarDB</button></form>
-        <p class="hint">Sends the UID to stardb.gg and reads the public history there. If yours isn't there yet, <a href="${esc(cfg.stardb.page)}" target="_blank" rel="noopener">add it on StarDB</a> first. StarDB shows histories to anyone who has the UID.</p>
-        ${LOCAL ? `<h3>From the game, on Windows</h3>
-        <p class="hint">Reads ${esc(cfg.official.reach)} straight from HoYoverse and adds it to a history you've already imported. For older ${esc(data().rolls)}, import from StarDB or a file first.</p>
+      : `<h3>From the game, on Windows</h3>
+        <p class="hint">Reads ${esc(cfg.official.reach)} from HoYoverse and adds what's new to your saved history. You don't need another site.</p>
         <details id="gp-link" ${linkOpen ? "open" : ""}><summary>Show the steps</summary><ol class="gp-steps">
-          <li>On this PC, open the game and go to ${esc(cfg.official.open)}. Wait until the list shows.</li>
-          <li>Open PowerShell from the Start menu, paste this and press Enter. It reads the game's log and its browser cache to find your history link, copies it, and changes nothing.
-            <pre id="gp-command" tabindex="0" aria-label="Command">${esc(command(cfg.official))}</pre>
-            <button class="btn ghost" data-gp="copy">Copy the command</button></li>
-          <li><form id="gp-game" class="gp-get"><label class="f" for="gp-pasted"><span>Paste what it copied</span><textarea id="gp-pasted" rows="2" autocomplete="off" spellcheck="false" required></textarea></label>
-            <button class="btn" type="submit" ${busy ? "disabled" : ""}>Read my ${esc(data().rolls)}</button></form></li></ol>
-          <p class="alert">The link holds a temporary key to your ${esc(data().roll)} records. The planner sends it only to HoYoverse, uses it once and doesn't save it. Don't share it with anyone or post it in a chat.</p>
-          <p class="hint">HoYoverse hasn't approved this. Its terms broadly restrict copying data from its services without permission, though they don't mention ${esc(data().roll)} trackers. Whether to use it is up to you.</p></details>` : ""}
+          <li>On your PC, open the game and go to ${esc(cfg.official.open)}. Wait until the list shows.</li>
+          <li>Open PowerShell from the Start menu, paste this line and press Enter. It takes up to a minute or two.
+            <pre id="gp-command" tabindex="0" aria-label="Line for PowerShell">${esc(command(cfg))}</pre>
+            <button class="btn" data-gp="copy">Copy the line</button></li>
+          <li><form id="gp-game" class="gp-get"><label class="f" for="gp-pasted"><span>When it says Copied, paste here</span><textarea id="gp-pasted" rows="2" autocomplete="off" spellcheck="false"></textarea></label>
+            <button class="btn ghost" type="submit" ${busy ? "disabled" : ""}>Read my ${esc(data().rolls)}</button></form></li></ol>
+          <p class="hint">The line runs a script from this site. It reads the game's log and its browser cache to find your history link. It asks HoYoverse for your ${esc(data().rolls)} with that link, then copies the finished list. It changes nothing in the game. The link holds a temporary key to your records, which goes only to HoYoverse and isn't in what you paste.</p>
+          <details id="gp-script"><summary>See the whole script</summary><pre tabindex="0" aria-label="Script">${esc(script(cfg))}</pre></details>
+          <p class="hint">HoYoverse hasn't approved this. Its terms broadly restrict copying data from its services without permission, though they don't mention ${esc(data().roll)} trackers. Whether to use it is up to you.</p></details>
+        <h3>From StarDB</h3>
+        <form id="gp-stardb" class="gp-get"><label class="f" for="gp-uid"><span>Your UID</span><input id="gp-uid" type="text" inputmode="numeric" autocomplete="off" maxlength="10" value="${esc(getUid(game().id))}"></label>
+          <button class="btn ghost" type="submit" ${busy ? "disabled" : ""}>Import from StarDB</button></form>
+        <p class="hint">Use this for ${esc(data().rolls)} the game no longer shows. It sends the UID to stardb.gg and reads the public history there. If yours isn't there yet, <a href="${esc(cfg.stardb.page)}" target="_blank" rel="noopener">add it on StarDB</a> first. StarDB shows histories to anyone who has the UID.</p>
         <h3>From a file</h3>
         <label class="f" for="gp-file"><span>${cfg.paimon ? "Paimon.moe export, or UIGF" : `UIGF${cfg.shared.game === "hkrpg" ? " or SRGF" : ""}, from a history tool`}</span><input id="gp-file" type="file" accept=".json,application/json" data-gp="file"></label>
         <p class="hint">${cfg.paimon ? 'On <a href="https://paimon.moe/settings" target="_blank" rel="noopener">Paimon.moe\'s settings</a>, export your data and pick the downloaded <code>paimon-moe-local-data.json</code>. ' : ""}Files are read in this browser and aren't sent anywhere.</p>`}
@@ -430,7 +431,7 @@ export function createPage({ root, game, esc }) {
         <div class="gp-col"><section class="panel" id="gp-banners"></section><section class="panel" id="gp-inputs"></section></div>
         <div class="gp-col"><section class="panel" id="gp-plan" aria-live="off"></section><section class="panel" id="gp-rolls"></section><section class="panel" id="gp-history" hidden></section></div>
       </div></div>`;
-    if (shown !== game().id) { shown = game().id; found = null; importOpen = false; importNote = ""; busy = 0; linkOpen = false; upTo = pool = null; }
+    if (shown !== game().id) { shown = game().id; found = null; importOpen = false; importNote = ""; busy = 0; linkOpen = WINDOWS; upTo = pool = null; }
     renderImport(); renderBanners(); renderInputs(); renderResults(); renderHistory();
   }
   let shown = null;
@@ -444,7 +445,7 @@ export function createPage({ root, game, esc }) {
     try { next = await work(); } catch (err) { message = err.message || "The import failed."; }
     if (mineTurn !== turn || id !== game().id) return;
     busy = 0; importNote = message;
-    if (next && !next.profiles.some((p) => Object.values(p.pools).some((x) => x.length))) importNote = next.source === "StarDB" ? `StarDB has no ${data().rolls} for this UID. Check the number, or add your history on StarDB first.` : `The game shows no ${data().rolls} in its history.`;
+    if (next && !next.profiles.some((p) => Object.values(p.pools).some((x) => x.length))) importNote = next.source === "StarDB" ? `StarDB has no ${data().rolls} for this UID. Check the number, or add your history on StarDB first.` : "This history is empty.";
     else if (next) found = { ...next, pick: 0 };
     renderImport();
     $(found ? '[data-gp="use"]' : linkOpen ? "#gp-pasted" : "#gp-uid")?.focus();
@@ -452,7 +453,7 @@ export function createPage({ root, game, esc }) {
 
   function useFound() {
     keep(game().id, found.source, found.profiles[found.pick]);
-    found = null; importOpen = false; linkOpen = false; importNote = "";
+    found = null; importOpen = false; importNote = "";
     render(); $("#gp-import-open").focus();
   }
 
@@ -466,9 +467,9 @@ export function createPage({ root, game, esc }) {
 
   root.addEventListener("click", (e) => {
     const t = e.target.closest("[data-gp]"), a = t?.dataset.gp, id = t?.dataset.id;
-    if (a === "import") { importOpen = !importOpen; found = null; importNote = ""; renderImport(); if (importOpen) $("#gp-uid").focus(); return; }
+    if (a === "import") { importOpen = !importOpen; found = null; importNote = ""; renderImport(); if (importOpen) $(linkOpen ? '[data-gp="copy"]' : "#gp-uid").focus(); return; }
     if (a === "use") { useFound(); return; }
-    if (a === "discard") { found = null; renderImport(); $("#gp-uid").focus(); return; }
+    if (a === "discard") { found = null; renderImport(); $(linkOpen ? '[data-gp="copy"]' : "#gp-uid").focus(); return; }
     if (a === "copy") {
       navigator.clipboard.writeText($("#gp-command").textContent).then(() => { t.textContent = "Copied"; }, () => { getSelection().selectAllChildren($("#gp-command")); t.textContent = "Press Ctrl+C to copy"; });
       return;
@@ -491,7 +492,7 @@ export function createPage({ root, game, esc }) {
   root.addEventListener("change", (e) => {
     const t = e.target, a = t.dataset?.gp, id = t.dataset?.id, s = mine();
     if (!a) return;
-    if (a === "file") { const file = t.files[0]; if (file) bring(async () => readFile(await file.text(), data().history), "Reading the file…"); return; }
+    if (a === "file") { const file = t.files[0]; if (file) bring(async () => { const text = await file.text(); return (isCopied(text) ? readCopied : readFile)(text, data().history); }, "Reading the file…"); return; }
     if (a === "until") { upTo = Number(t.value); renderResults(); return; }
     if (a === "pool") { pool = t.value; renderHistory(); $("#gp-pool").focus(); return; }
     if (a === "profile") { found.pick = Number(t.value); renderImport(); $("#gp-profile").focus(); return; }
@@ -533,17 +534,14 @@ export function createPage({ root, game, esc }) {
 
   root.addEventListener("toggle", (e) => { if (e.target.id === "gp-link") linkOpen = e.target.open; }, true);
 
+  // Pasting is enough, without pressing the button.
+  root.addEventListener("paste", (e) => { if (e.target.id === "gp-pasted" && !busy) setTimeout(() => $("#gp-game")?.requestSubmit()); });
+
   root.addEventListener("submit", (e) => {
     if (e.target.id === "gp-game") {
       e.preventDefault();
-      const text = $("#gp-pasted").value, cfg = data().history, id = game().id;
-      const progress = (pool, n) => {
-        if (id !== game().id || !busy) return;
-        importNote = `Reading ${data().pools[pool]?.label || cfg.extra[pool]}: ${num(n)} so far…`;
-        const line = $("#gp-import-msg");
-        if (line) line.textContent = importNote;
-      };
-      bring(() => fetchOfficial(text, cfg, progress), "Asking HoYoverse…"); // redraws the form, so the link is gone from the page
+      const text = $("#gp-pasted").value, cfg = data().history;
+      bring(async () => readCopied(text, cfg), "Reading…");
       return;
     }
     if (e.target.id === "gp-stardb") {

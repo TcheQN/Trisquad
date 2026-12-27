@@ -1,14 +1,19 @@
-// What a banner weapon adds to its character, for the gacha planner. The first
-// copy is compared with what they wear now, and later ones with the copies owned.
-// Constellations have their own numbers in constellations.js. No page code here.
+// What another copy adds: a banner weapon, or a Constellation. The gacha planner and
+// the character pages show it. A weapon's first copy is compared with what its
+// character wears now, and everything else with the copies owned. No page code here.
 import { CHARACTERS } from "./people.js";
 import { WEAPONS } from "./gear-names.js";
+import { CONSTELLATIONS } from "./constellations.js";
+import { listed } from "./squads.js";
 import { forged } from "./weapons.js";
 import * as formulas from "./formulas.js";
 
 const ENEMY = { level: 100, res: {}, weaknesses: [] };
 /** Usual teammates, because reactions and team buffs decide how much a weapon does. */
-const TEAMS = { anastasya: ["odette", "danica", "mitya"], danica: ["anastasya", "odette", "mitya"], varka: ["durin", "nicole", "prune"], nicole: ["varka", "durin", "prune"] };
+const TEAMS = { anastasya: ["odette", "danica", "mitya"], danica: ["anastasya", "odette", "mitya"], varka: ["durin", "nicole", "prune"], nicole: ["varka", "durin", "prune"],
+  lauma: ["nefer", "columbina", "nahida"], nefer: ["lauma", "columbina", "nahida"], zibai: ["linnea", "columbina", "illuga"], linnea: ["zibai", "columbina", "illuga"], columbina: ["flins", "ineffa", "sucrose"] };
+/** Someone's usual teammates: from above, or else from the first listed squad with them. */
+const matesOf = (id) => TEAMS[id] || listed(id)?.filter((x) => x !== id) || [];
 
 /**
  * Published estimates, by the banner weapon's number. `over` maps the weapon it is
@@ -40,15 +45,61 @@ function savedRoster() {
   } catch { return {}; }
 }
 
+const ENGINE = { name: "Genshin Optimizer (formulas)", url: "https://github.com/frzyc/genshin-optimizer" };
+/** The character with these teammates against a plain enemy, and what to say about it. */
+function fight(c, ids, roster) {
+  const member = (x, slot) => ({ level: 90, eidolon: 0, ...roster[x.id], ...x, slot }), mates = ids.map((m) => CHARACTERS.find((x) => x.id === m)).filter(Boolean);
+  const bench = formulas.bench(member(c, 0), mates.map((m, i) => member(m, i + 1)), ENEMY);
+  return { bench, mates, basis: `Change in ${c.name}'s damage in one rotation${mates.length ? `, with ${list(mates.map((m) => m.name))}` : ", without teammates"}.`, built: [
+    bench?.assumed ? `No artifacts are saved for ${c.name}, so plain ones stand in. Your gain will differ.` : "Uses the artifacts and levels you have saved.",
+    ...(mates.some((m) => !roster[m.id]) ? ["Teammates you haven't imported count at C0 with a weak weapon and plain artifacts."] : []),
+  ] };
+}
+
+/** The player's damage dealer with artifacts and the highest level, to show what a support adds. */
+const dealer = (roster, not) => CHARACTERS.filter((x) => x.id !== not && x.role === "dps" && roster[x.id]?.gear?.relics?.length).sort((a, b) => (roster[b.id].level || 0) - (roster[a.id].level || 0))[0]?.id;
+
+/** One row for each Constellation above the one owned. */
+async function constellations({ id, owned, roster, pause }) {
+  const c = CHARACTERS.find((x) => String(x.avatar) === String(id) && (x.avatar !== 10000005 || roster[x.id])), now = Math.max(0, owned - 1);
+  if (now >= 6) return null;
+  if (!c) return { reason: "The damage formulas don't cover this character yet." };
+  await formulas.load();
+  await pause();
+  const helper = c.role !== "dps", usual = matesOf(c.id), star = helper && !usual.length && dealer(roster, c.id);
+  const { bench, mates, basis, built } = fight(c, star ? [star] : usual, roster), guide = CONSTELLATIONS[c.avatar];
+  if (!bench) return { reason: "The damage formulas don't cover this character yet." };
+  const base = bench.score({ constellation: now }), rows = [];
+  if (!(base.own > 0)) return { reason: `${c.name} does no damage in this estimate.` };
+  let before = base;
+  for (let n = now + 1; n <= 6; n++) {
+    const s = bench.score({ constellation: n }), still = Math.abs(s.own / before.own - 1) < 0.0005 && Math.abs(s.squad / before.squad - 1) < 0.0005, said = !now && guide?.gains[n], notes = [];
+    if (still) notes.push(`C${n}'s own effect doesn't show here. It may be energy, healing, shields, more targets or something this estimate can't count.`);
+    if (said) notes.push(`A HoYoLAB guide gives ${list([said.own && `${percent(said.own)} own`, said.team && `${percent(said.team)} squad`].filter(Boolean))} damage.`);
+    // Nothing to show when no Constellation so far changed anything.
+    const nothing = still && Math.abs(s.own / base.own - 1) < 0.0005 && Math.abs(s.squad / base.squad - 1) < 0.0005;
+    rows.push({ copies: n + 1, ...(nothing ? {} : { change: s.own / base.own - 1, ...(mates.length ? { teamChange: s.squad / base.squad - 1 } : {}) }), ...(still ? { step: null } : {}), notes });
+    before = s;
+    await pause();
+  }
+  return { basis, rows, sources: [ENGINE, ...(!now && guide ? [{ name: guide.source[0], url: guide.source[1] }] : [])], assumes: [
+    ...built,
+    "Situational effects count as active, with full stacks. The rotation stays the same at every Constellation, so extra uses of a Skill or Burst don't show.",
+    ...(!now && guide ? [`The HoYoLAB guide's numbers have another basis: ${guide.basis}.${guide.kind === "unclear" ? " It doesn't say if each one includes those before it." : ""}`] : []),
+    ...(helper && !mates.length ? [`${c.name} mainly helps others, and this counts only their own damage. Import a damage dealer with artifacts to see what the squad gains.`] : []),
+  ] };
+}
+
 /**
- * kind: "character" or "weapon". id: the weapon's number. owned: copies the player
- * has. wearer: the number of the character the weapon is meant for.
+ * kind: "character" or "weapon". id: its number. owned: copies the player has, so
+ * 1 is C0 or R1. wearer: the number of the character a weapon is meant for.
  * Returns null, { reason }, or { over, equipped, basis, assumes, sources, rows, others }:
  *   rows: [{ copies, change, teamChange, notes }], one for each total above `owned`.
  *   others: [{ over, change, teamChange }] instead of `rows`, when it isn't known what the character wears.
  * Changes are shares, or [low, high] when the engine and published estimates differ.
  */
 export async function copyGains({ kind, id, owned = 0, wearer, roster = savedRoster(), pause = () => new Promise((done) => setTimeout(done)) }) {
+  if (kind === "character") return constellations({ id, owned, roster, pause });
   const info = WEAPONS[id];
   if (kind !== "weapon" || owned >= 5) return null;
   if (!info) return { reason: "The damage formulas don't cover this weapon yet." };
@@ -58,19 +109,16 @@ export async function copyGains({ kind, id, owned = 0, wearer, roster = savedRos
   if (c.weapon !== info.type) return { reason: `${c.name} can't use this weapon.` };
   await formulas.load();
   await pause();
-  const member = (x, slot) => ({ level: 90, eidolon: 0, ...roster[x.id], ...x, slot }), mates = (TEAMS[c.id] || []).map((m) => CHARACTERS.find((x) => x.id === m)).filter(Boolean);
-  const bench = formulas.bench(member(c, 0), mates.map((m, i) => member(m, i + 1)), ENEMY);
+  const { bench, mates, basis, built } = fight(c, matesOf(c.id), roster);
   if (!bench) return { reason: "The damage formulas don't cover this character yet." };
   const known = PUBLISHED[id]?.wearer === c.id ? PUBLISHED[id] : null, worn = roster[c.id]?.gear?.weapon, now = worn && WEAPONS[worn.id];
   const gain = (to, from) => { const a = bench.score(to), b = bench.score(from); return b.own > 0 ? [a.own / b.own - 1, a.squad / b.squad - 1] : null; };
-  const basis = `Change in ${c.name}'s damage in one rotation${mates.length ? `, with ${list(mates.map((m) => m.name))}` : ", without teammates"}.`;
   const assumes = [
-    bench.assumed ? `No artifacts are saved for ${c.name}, so plain ones stand in. Your gain will differ.` : "Uses the artifacts and levels you have saved.",
-    ...(mates.some((m) => !roster[m.id]) ? ["Teammates you haven't imported count at C0 with a weak weapon and plain artifacts."] : []),
-    "Every weapon counts at level 90. Situational effects count as active, with full stacks. The rotation is a simplified one, and energy isn't in the number.",
+    ...built,
+    "Every weapon counts at level 90. Situational effects count as active, with full stacks. Royal weapons count at their average, because a CRIT clears their stacks, and Blackcliff weapons without stacks, because those need kills. The rotation is a simplified one, and energy isn't in the number.",
     ...(known && !owned ? known.notes : []),
   ];
-  const engine = { name: "Genshin Optimizer (formulas)", url: "https://github.com/frzyc/genshin-optimizer" }, sources = [engine, ...(known && !owned ? known.sources : [])];
+  const sources = [ENGINE, ...(known && !owned ? known.sources : [])];
 
   /** The first copy over one other weapon, with a published estimate where there is one. */
   function first(from) {

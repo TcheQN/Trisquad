@@ -74,8 +74,8 @@ function addShowcase(r, gameId = state.gameId) {
   addRoster(r.found, gameId);
   save(); render();
   const n = r.found.length, noStats = r.found.filter((c) => !c.stats).length;
-  return `Imported ${n} character${n === 1 ? "" : "s"}${r.player ? ` for ${r.player}` : ""}, with light cones and relics.` +
-    (r.unmapped.length ? ` ${r.unmapped.length} could not be matched. Add them by hand.` : "") +
+  return `Imported ${n} character${n === 1 ? "" : "s"}${r.player ? ` for ${r.player}` : ""}, with ${GAMES[gameId].words.gear}.` +
+    (r.missing ? ` ${r.missing}` : r.unmapped.length ? ` ${r.unmapped.length} could not be matched. Add them by hand.` : "") +
     (noStats ? ` Stats for ${noStats} could not be read, so check them.` : "");
 }
 function save() {
@@ -116,12 +116,15 @@ function usedElsewhere() {
 }
 
 const endgame = createEndgame({
-  state, game, esc, save, render: () => render(), addRoster, idOf,
+  state, game, esc, save, render: () => render(), addRoster, idOf, importedAt,
   useFiles: () => state.settings.enemySources.some(([id, on]) => id === "files" && on),
   notesFirst: () => outranks(state.settings.enemySources, "notes", "files"),
   loadSquads: (force) => loadSquads(force),
 });
-const openGame = (id) => { if (state.gameId !== id) { Object.assign(state, { gameId: id, modeId: null, stageId: null }); state.sim.enemyIdx = 0; endgame.refreshModes(); save(); render(); } };
+const pickGame = (id) => { Object.assign(state, { gameId: id, modeId: null, stageId: null }); Object.assign(state.sim, { enemyIdx: 0, enemyLevel: game().enemyLevel || state.sim.enemyLevel }); };
+/** When this game's HoYoLAB records were last imported, or null. */
+function importedAt(id = state.gameId) { return id === "hsr" ? state.hoyolab : state.hoyo?.[id]?.at || null; }
+const openGame = (id) => { if (state.gameId !== id) { pickGame(id); endgame.refreshModes(); save(); render(); } };
 const toStarRail = () => openGame("hsr");
 // HoYoLAB data says which game it belongs to, whichever one is open when it arrives.
 const hoyolab = createImport({ read: (text) => endgame.readRecords(text), apply: (r) => { openGame(r.game || "hsr"); return endgame.applyRecords(r); }, changed: () => settings.imported() });
@@ -130,7 +133,7 @@ function hoyolabState(gameId = "hsr") {
   const g = GAMES[gameId], at = `${gameId}:`, result = (m) => { const key = doneKey(gameId, m), r = state.done[key]; return r && { ...r, teams: !!state.last[key] }; };
   const people = Object.entries(state.roster).filter(([k]) => k.startsWith(at)).map(([k, r]) => ({ name: g.characters.find((c) => c.id === k.slice(at.length))?.name || k.slice(at.length), gear: r.gear }));
   const saved = (gameId === "hsr" ? state.hoyo : state.hoyo?.[gameId]) || {};
-  return { people, modes: g.modes.map((m) => ({ id: m.id, result: result(m) })), last: gameId === "hsr" ? state.hoyolab : saved.at || null, saved };
+  return { people, modes: g.modes.map((m) => ({ id: m.id, result: result(m) })), last: importedAt(gameId), saved };
 }
 const settings = createSettings({ hoyolabState, profile: (gameId) => { const p = GUIDE ? Promise.reject(new Error("Not in the guide.")) : lookUp(gameId); return p.finally(renderHeader); }, openRelics: () => { state.page = "squad"; toStarRail(); save(); render(); $("#relics").scrollIntoView(); }, playerBadge, player: async (gameId, force) => { const did = !GUIDE && await refreshProfile(gameId, force); if (did) renderHeader(); return did; }, state, games: Object.values(GAMES), esc, save, addShowcase, hoyolab, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
 const relics = createRelics({ state, game, save });
@@ -149,7 +152,7 @@ const roster = createRoster({
   upgrades: upgrades.html,
   weapons: weapons.html,
   bestRelics: best.html, art: createCardArt({ esc, temporary: !!GUIDE }),
-  state, game, esc, save, render: () => render(), charById, usedElsewhere, squadIds,
+  state, game, esc, save, render: () => render(), charById, usedElsewhere, squadIds, importedAt,
   setSlot(i, id) {
     const ids = squadIds(), was = ids.indexOf(id);
     if (was >= 0) ids[was] = ids[i];
@@ -200,7 +203,7 @@ function renderModes() {
 }
 
 function renderEncounter() {
-  const m = mode(), s = stage();
+  const m = mode(), s = stage(), w = game().words;
   const squadEls = new Set(squadIds().map((id) => id && charById(id)?.element).filter(Boolean));
   $("#h-enc").innerHTML = `${esc(m.name)} enemies`;
   $("#encounter").innerHTML = `
@@ -212,14 +215,14 @@ function renderEncounter() {
       const covered = weak.filter((w) => squadEls.has(w)).length;
       return `<article class="enemy">
         <header>${img(game().icons?.enemy?.(e), { cls: "foe", size: 64, name: e.name })}<h4>${esc(e.name)}</h4><button class="tag" data-action="sources" title="Change source order">${esc(edited ? ENEMY_SOURCES.own.name : ENEMY_SOURCES[e.source || "notes"].name)}</button></header>
-        <div class="weak" role="group" aria-label="Weaknesses of ${esc(e.name)}">
+        <div class="weak" role="group" aria-label="${esc(`${w.weakLabel} ${e.name}`)}">
           ${game().elements.map((el) => {
             const on = weak.includes(el), cov = on && squadEls.has(el);
-            return `<button class="weakness el-${el.toLowerCase()} ${on ? "on" : ""} ${cov ? "cov" : ""}" data-action="weak" data-enemy="${esc(e.id)}" data-el="${el}" aria-pressed="${on}" ${edit ? "" : "disabled"} title="${on ? "Weak to " + el : el + ", not a weakness"}${cov ? ", covered by your squad" : ""}">${elementIcon(el, 34)}<small>${el}</small></button>`;
+            return `<button class="weakness el-${el.toLowerCase()} ${on ? "on" : ""} ${cov ? "cov" : ""}" data-action="weak" data-enemy="${esc(e.id)}" data-el="${el}" aria-pressed="${on}" ${edit ? "" : "disabled"} title="${esc(on ? w.weakOn(el) : w.weakOff(el))}${cov ? ", covered by your squad" : ""}">${elementIcon(el, 34)}<small>${el}</small></button>`;
           }).join("")}
         </div>
         ${e.note ? `<p class="note">${esc(e.note)}</p>` : ""}
-        <p class="hint">${weak.length ? squadEls.size ? `Your squad covers ${covered} of ${weak.length} weaknesses.` : "" : "Weaknesses unknown. Tap the elements shown in game."}
+        <p class="hint">${weak.length ? squadEls.size ? esc(w.covers(covered, weak.length)) : "" : esc(w.noWeak)}
           ${edited ? `<button class="link" data-action="weak-reset" data-enemy="${esc(e.id)}">Undo my correction</button>` : ""}</p>
       </article>`;
     }).join("")}
@@ -256,16 +259,18 @@ function renderTeams() {
   const row = (ids, label, info) => `<li class="team ${ids.join() === now ? "on" : ""}"><span class="rank">${label}</span>
     <span class="faces">${ids.map((id) => roster.face(id, { size: 54, cls: own.has(id) ? (used.has(id) ? "busy" : "") : "off" })).join("")}</span>
     <span class="info">${info}</span><button class="btn ghost" data-action="use" data-ids="${esc(ids.join())}" ${ids.some((id) => own.has(id)) ? "" : "disabled"}>Use</button></li>`;
+  const from = d?.source || { name: "Prydwen", url: `https://www.prydwen.gg/star-rail/${mode().id}` };
+  $("#h-teams").textContent = `Squads from ${from.name}`;
   $("#teams").innerHTML = `
     <div class="teambar"><label for="team-count">Show <select id="team-count" data-action="team-count">${SQUAD_COUNTS.map((n) => `<option ${n === count ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <label><input type="checkbox" data-action="owned-only" ${only ? "checked" : ""}> Only squads I can build</label></div>
     ${old ? `<p class="alert">These squads are from ${d.cycle === mode().cycle ? "the previous run of this cycle" : `the previous cycle, ${esc(d.cycle)}`}, because the current one isn't published yet. The enemies were different, so check the weaknesses.</p>` : ""}
     ${mine ? `<ul class="teams">${row(mine, "You", "<b>Your last squad here</b><small>From HoYoLAB</small>")}</ul>` : ""}
-    <ol class="teams">${rows.slice(0, count).map((r) => row(r.ids, r.rank, `<b>${r.rate}%</b> of players<small>${r.avg === null ? "" : `Average ${d.unit === "points" ? Math.round(r.avg).toLocaleString("en-US") + " points" : r.avg + " cycles"}`}</small>
+    <ol class="teams">${rows.slice(0, count).map((r) => row(r.ids, r.rank, r.rate === null ? `<b>Suggested</b><small class="${r.have === r.ids.length ? "applies" : ""}">You have ${r.have} of ${r.ids.length}</small>` : `<b>${r.rate}%</b> of players<small>${r.avg === null ? "" : `Average ${d.unit === "points" ? Math.round(r.avg).toLocaleString("en-US") + " points" : r.avg + " cycles"}`}</small>
       <small class="${r.have === 4 ? "applies" : ""}">You have ${r.have} of 4</small>`)).join("")}</ol>
     ${rows.length ? "" : `<p class="hint">${loading === teamsKey() ? "Loading squads…" : esc(squadMsg) || (all.length ? "You can't build any of the listed squads yet. Switch off “Only squads I can build” to see them." : "No squads for this stage yet.")}</p>`}
     ${rows.length && squadMsg ? `<p class="hint">${esc(squadMsg)} Showing the saved squads.</p>` : ""}
-    ${d ? `<p class="hint">Squads from <a href="https://www.prydwen.gg/star-rail/${mode().id}" target="_blank" rel="noopener">Prydwen</a>, data by LvlUrArti, collected ${esc(d.collected)}. Dimmed characters aren't in your roster${used.size ? ", and ones with a dashed ring are in your squad for another stage" : ""}.</p>` : ""}`;
+    ${d ? `<p class="hint">Squads from <a href="${esc(from.url)}" target="_blank" rel="noopener">${esc(from.name)}</a>, ${d.source ? "read" : "data by LvlUrArti, collected"} ${esc(d.collected)}. Dimmed characters aren't in your roster${used.size ? ", and ones with a dashed ring are in your squad for another stage" : ""}.</p>` : ""}`;
 }
 
 function renderSquad() {
@@ -323,7 +328,7 @@ function fightNow() {
     active: offeredBonuses().filter((b) => saved[b.id]).map((bonus) => ({ bonus, conditions: saved[bonus.id] })) };
 }
 function renderSim() {
-  const sm = state.sim, { enemies, idx, target, team, active } = fightNow(), weak = target.weaknesses;
+  const sm = state.sim, g = game(), { enemies, idx, target, team, active } = fightNow(), weak = target.weaknesses;
   const members = squadIds().map((id, slot) => id && memberOf(id, slot)).filter(Boolean);
   // The real formulas load once, the first time there is a squad to rate.
   const f = game().formulas, waiting = f && members.length && !f.ready() && !formulasFailed;
@@ -342,28 +347,28 @@ function renderSim() {
       ${pctInput("resPen", "RES PEN %", sm.resPen)}
       ${pctInput("defReduction", "DEF reduction %", sm.defReduction)}
       ${pctInput("defIgnore", "DEF ignore %", sm.defIgnore)}
-      ${f ? `<label class="f" for="sim-count"><span>Enemies</span><select id="sim-count" data-action="sim" data-k="count">${[[0, `Auto (${enemiesHere()})`], [1, "1"], [3, "3"], [5, "5"]].map(([n, t]) => `<option value="${n}" ${n === (sm.count || 0) ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
-      <label class="f chk" for="sim-broken"><input id="sim-broken" data-action="sim" data-k="broken" type="checkbox" ${sm.broken ? "checked" : ""}><span>Weakness Broken</span></label>
+      ${f && !g.noCount ? `<label class="f" for="sim-count"><span>Enemies</span><select id="sim-count" data-action="sim" data-k="count">${[[0, `Auto (${enemiesHere()})`], [1, "1"], [3, "3"], [5, "5"]].map(([n, t]) => `<option value="${n}" ${n === (sm.count || 0) ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
+      ${g.noBreak ? "" : `<label class="f chk" for="sim-broken"><input id="sim-broken" data-action="sim" data-k="broken" type="checkbox" ${sm.broken ? "checked" : ""}><span>Weakness Broken</span></label>`}
     </div>
     ${renderBonuses(active, res.rows)}
-    ${weak.length ? "" : '<p class="warn">This enemy has no weaknesses set, so every element is treated as resisted.</p>'}
+    ${weak.length || g.noBreak ? "" : '<p class="warn">This enemy has no weaknesses set, so every element is treated as resisted.</p>'}
     ${res.rows.length ? `<table class="dmg"><thead><tr><th>Character</th><th>Damage</th></tr></thead><tbody>
-      ${res.rows.map((r) => `<tr><td>${chip(r.element, r.isWeak ? "on" : "")} ${esc(r.name)}<small>${r.steps
-        ? r.steps.map((s) => `<span>${esc(s.name)}${s.count > 1 ? ` ×${s.count}` : ""} <b>${fmt(s.damage)}</b></span>`).join(" · ") + (r.steps.length === 1 && r.turns === 1 && res.rows.length > 1 ? ". Buffs count in the others' damage" : "")
-        : `${r.hits} × ${fmt(r.perHit)}${f ? '. <span class="warn">Rough guess: no relics saved</span>' : ""}`}</small></td>
+      ${res.rows.map((r) => `<tr><td>${chip(r.element, r.isWeak ? "on" : "")} ${esc(r.name)}<small>${r.unknown ? "The damage formulas don't cover this character yet." : r.steps
+        ? r.steps.map((s) => `<span>${esc(s.name)}${s.count > 1 ? ` ×${s.count}` : ""} <b>${fmt(s.damage)}</b></span>`).join(" · ") + (r.steps.length === 1 && r.turns === 1 && res.rows.length > 1 ? ". Buffs count in the others' damage" : "") + (r.assumed ? `. <span class="warn">${esc(g.words.noGuess)}</span>` : "")
+        : `${r.hits} × ${fmt(r.perHit)}${f ? '. <span class="warn">${esc(g.words.noGuess)}</span>' : ""}`}</small></td>
         <td class="n"><div class="bar"><i style="width:${(r.total / max * 100).toFixed(1)}%"></i></div>${fmt(r.total)}</td></tr>`).join("")}
       </tbody><tfoot><tr><td>Squad total, one rotation each</td><td class="n">${fmt(res.total)}</td></tr>
       ${active.length ? `<tr><td>Added by bonuses</td><td class="n">${fmt(res.total - plain)}${plain ? ` (${res.total >= plain ? "+" : ""}${pct(res.total / plain - 1)}%)` : ""}</td></tr>` : ""}</tfoot></table>`
       : waiting ? '<p class="hint" role="status">Loading the damage formulas…</p>' : '<p class="hint">Fill the squad slots to see damage.</p>'}
     ${formulasFailed ? '<p class="warn">The damage formulas could not be loaded, so these are rough guesses. Reload to try again.</p>' : ""}
-    <p class="hint">${f?.ready() && res.rows.some((r) => r.steps) ? `Average damage to the target, crits included. It uses each character's skills, eidolons, traces, light cone and relics, the squad's buffs, and the character's usual rotation. Rotations differ in length, so compare gear or squads rather than two characters. Skill levels count when an import brought them, otherwise as maxed. Enter only extra buffs above. Formulas: <a href="https://github.com/fribbels/hsr-optimizer" target="_blank" rel="noopener">Fribbels' HSR Optimizer</a>.`
+    <p class="hint">${g.estimateNote && !formulasFailed ? g.estimateNote : f?.ready() && res.rows.some((r) => r.steps) ? `Average damage to the target, crits included. It uses each character's skills, eidolons, traces, light cone and relics, the squad's buffs, and the character's usual rotation. Rotations differ in length, so compare gear or squads rather than two characters. Skill levels count when an import brought them, otherwise as maxed. Enter only extra buffs above. Formulas: <a href="https://github.com/fribbels/hsr-optimizer" target="_blank" rel="noopener">Fribbels' HSR Optimizer</a>.`
       : "Estimates use each hit's expected value (crit rate × crit damage). Enter final stats from the character screen and fold set effects and light cone buffs into DMG %."}</p>`;
 }
 let formulasFailed = false;
 const loadFormulas = () => game().formulas.load().catch((err) => { console.error(err); formulasFailed = true; });
 /** How many enemies skills can reach here: 1, 3 or 5. */
 const enemiesHere = () => { const n = Math.max(stage().enemies.length, mode().id === "pure-fiction" ? 5 : 1); return n >= 5 ? 5 : n >= 2 ? 3 : 1; };
-const targetNow = (enemy) => ({ level: state.sim.enemyLevel, weaknesses: weaknessesOf(enemy), broken: state.sim.broken, count: state.sim.count || enemiesHere() });
+const targetNow = (enemy) => ({ level: state.sim.enemyLevel, res: enemy.res, weaknesses: weaknessesOf(enemy), broken: state.sim.broken, count: state.sim.count || enemiesHere() });
 
 const page = () => PAGES.find((p) => p.id === state.page) || PAGES[0];
 const opened = {};
@@ -399,7 +404,7 @@ function render() {
   renderHeader(); renderOffer();
   $("#page-squad").hidden = !squad || !ready; $("#page-soon").hidden = !squad || ready; $("#page-other").hidden = squad;
   if (!squad) { renderPage(p); return; }
-  if (!ready) { $("#page-soon").innerHTML = `<h2>Squad planner for ${esc(game().name)}</h2><p>This one comes after Star Rail is finished. Pick Honkai: Star Rail above to plan a squad now.</p>`; return; }
+  if (!ready) { $("#page-soon").innerHTML = `<h2>Squad planner for ${esc(game().name)}</h2><p>This one isn't built yet. Pick Honkai: Star Rail or Genshin Impact above to plan a squad now.</p>`; return; }
   renderModes(); endgame.renderEndgame(); renderEncounter(); renderTeams(); renderSquad(); renderSim(); roster.renderRoster(); relics.render();
   loadSquads();
 }
@@ -418,22 +423,25 @@ async function suggest() {
   /** Estimated damage for each turn the squad takes, or null when someone's gear is unknown. */
   const damageOf = f?.ready() ? (ids) => { const { rows } = f.estimateSquad(ids.map(memberOf), target); return rows.some((r) => r.rough) ? null : rows.reduce((t, r) => t + r.pace, 0); } : null;
   const weak = new Set(stage().enemies.flatMap(weaknessesOf)), used = state.settings.avoidUsed ? usedElsewhere() : new Map();
-  const pool = roster.owned().filter((id) => !used.has(id)).map((id) => {
+  const only = stage().only, joins = (c) => !only || only.elements.includes(c.element) || only.guests.includes(c.name);
+  // Rating everyone alone takes seconds with Genshin's formulas, so there it goes by level and gear.
+  const alone = game().rankOnly ? null : damageOf;
+  const pool = roster.owned().filter((id) => !used.has(id) && joins(charById(id))).map((id) => {
     const c = charById(id), r = { ...game().defaults, ...rosterEntry(id) };
-    return { id, role: game().roleOf(c), element: c.element, power: damageOf?.([id]) ?? r.atk * r.mult * r.hits * (1 + r.dmgBoost) * (1 + Math.min(1, r.critRate) * r.critDmg), ready: readiness(r) };
+    return { id, role: game().roleOf(c), element: c.element, power: game().rankOnly ? readiness(r) : alone?.([id]) ?? r.atk * r.mult * r.hits * (1 + r.dmgBoost) * (1 + Math.min(1, r.critRate) * r.critDmg), ready: readiness(r) };
   });
   const teams = stageTeams(), names = (ids) => ids.map((id) => charById(id)?.name || id).join(", ");
   const s = suggestSquad({ pool, weak, teams, damageOf, lower: teamData()?.lower, last: state.last[doneKey(state.gameId, mode())]?.[stage().id] || [],
     size: game().squadSize, roleOf: (id) => { const c = charById(id); return c && game().roleOf(c); } });
-  if (!s) { why = { key: squadKey(), note: "Every character you have is used on another stage. Clear one of those squads, or allow repeats in Settings." }; renderSquad(); return; }
+  if (!s) { why = { key: squadKey(), note: only ? "None of your characters can join here." : "Every character you have is used on another stage. Clear one of those squads, or allow repeats in Settings." }; renderSquad(); return; }
   const dps = s.ids.map(charById).filter((c) => game().roleOf(c) === "dps");
   const strong = dps.filter((c) => weak.has(c.element));
   const old = teamData() && teamData().cycle !== mode().cycle;
   const note = [
-    s.team >= 0 ? `Based on squad ${s.team + 1} from Prydwen${old ? "'s previous cycle" : ""}, used by ${teams[s.team][1]}% of players.` : "None of the listed squads fit your available characters, so this is your strongest mix of roles.",
+    s.team >= 0 ? `Based on squad ${s.team + 1} from ${teamData().source?.name || "Prydwen"}${old ? "'s previous cycle" : ""}${teams[s.team][1] === null ? "" : `, used by ${teams[s.team][1]}% of players`}.` : `${teams.length ? "None of the listed squads fit your available characters" : "No squads are listed for this stage"}, so this is your strongest mix of roles.`,
     s.compared > 1 ? `It has the best mix of results and estimated damage among ${s.compared} squads you can build.` : "",
     s.swap ? `${charById(s.swap.in).name} stands in for ${charById(s.swap.out)?.name || s.swap.out}.` : "",
-    strong.length ? `${names(strong.map((c) => c.id))} hit${strong.length === 1 ? "s" : ""} a weakness.` : dps.length ? "Its damage dealers don't match a listed weakness." : "",
+    strong.length ? `${names(strong.map((c) => c.id))} ${game().rankOnly ? (strong.length === 1 ? "is " : "are ") : `hit${strong.length === 1 ? "s" : ""} `}${game().words.hits}.` : dps.length ? game().words.misses : "",
     used.size ? "Characters from your other stages were left out." : "",
   ].filter(Boolean).join(" ");
   setSquad(s.ids, note);
@@ -464,7 +472,7 @@ document.addEventListener("click", (e) => {
     document.querySelector(`#${t.closest("#sidemenu") ? "sidemenu" : "topmenu"} [aria-current]`)?.focus(); return;
   }
   if (a === "game") {
-    state.gameId = t.dataset.id; state.modeId = null; state.stageId = null; state.sim.enemyIdx = 0;
+    if (t.dataset.id !== state.gameId) { pickGame(t.dataset.id); listCount = null; squadMsg = ""; endgame.refreshModes(); }
   }
   else if (a === "mode") { state.modeId = t.dataset.id; state.stageId = null; state.sim.enemyIdx = 0; listCount = null; squadMsg = ""; }
   else if (a === "stage") { state.stageId = t.dataset.id; state.sim.enemyIdx = 0; }
@@ -489,7 +497,7 @@ document.addEventListener("change", (e) => {
     if (key === "dmgType") { state.roster[k] = { ...state.roster[k], dmgType: t.value }; save(); renderSim(); return; }
     const v = Number(t.value); if (!Number.isFinite(v)) return;
     const asFraction = ["critRate", "critDmg", "dmgBoost", "mult"].includes(key);
-    state.roster[k] = { ...state.roster[k], [key]: asFraction ? v / 100 : v, fixed: { ...state.roster[k]?.fixed, [key]: true } };
+    state.roster[k] = { ...state.roster[k], [key]: asFraction ? v / 100 : key === "eidolon" ? Math.max(0, Math.min(6, Math.round(v))) : v, fixed: { ...state.roster[k]?.fixed, [key]: true } };
     save(); renderSim();
   } else if (a === "bonus-add") {
     const all = offeredBonuses(), b = all.find((x) => x.id === t.value); if (!b) return;

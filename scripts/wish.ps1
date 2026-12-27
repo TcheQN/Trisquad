@@ -1,0 +1,68 @@
+& {
+  # Genshin Impact. Reads your wish history from HoYoverse and copies it for Trisquad.
+  # It changes nothing in the game.
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+  # 1. Find where the game is installed, from its own log
+  $log = "$env:USERPROFILE\AppData\LocalLow\miHoYo\Genshin Impact\output_log*.txt"
+  $found = Select-String -Path $log -Pattern '[A-Z]:[^:"]+?[/\\]GenshinImpact_Data' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $found) { Write-Host 'Game not found. Open the game once, then try again.'; return }
+  $game = $found.Matches[0].Value
+
+  # 2. Find the history links in the cache of the game's built-in browser
+  $cache = Get-ChildItem "$game/webCaches/*/Cache/Cache_Data/data_2" -ErrorAction SilentlyContinue |
+    Sort-Object { $_.Directory.Parent.Parent.Name -as [version] } | Select-Object -Last 1
+  if (-not $cache) { Write-Host 'Open the history in the game, then try again.'; return }
+  $file = [IO.File]::Open($cache.FullName, 'Open', 'Read', 'ReadWrite, Delete')
+  $text = (New-Object IO.StreamReader $file).ReadToEnd()
+  $file.Close()
+  $links = @([regex]::Matches($text, 'https://[!-~]+?/get(Ld)?GachaLog\?[!-~]+').Value |
+    Sort-Object { if ($_ -match 'timestamp=(\d+)') { [long]$Matches[1] } else { 0 } } -Descending | Select-Object -Unique)
+
+  # 3. Ask HoYoverse's server for the history, 20 at a time
+  $web = New-Object Net.WebClient
+  $web.Encoding = [Text.Encoding]::UTF8
+  $ask = {
+    param($link, $type, $after)
+    $key = [regex]::Matches($link, '(?<=[?&])(authkey|authkey_ver|sign_type)=[^&]+').Value -join '&' -replace '\+', '%2B'
+    foreach ($try in 1..5) {
+      $url = 'https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog'
+      try { $answer = $web.DownloadString("${url}?$key&lang=en&size=20&gacha_type=$type&end_id=$after") | ConvertFrom-Json } catch { $answer = $null }
+      if ($answer.retcode -eq 0) { return $answer.data }
+      if ($answer.retcode -in -100, -101) { return 'expired' }
+      Start-Sleep -Seconds $try
+    }
+    'failed'
+  }
+  $link = $null; $data = 'expired'
+  foreach ($one in $links | Select-Object -First 8) {
+    $data = & $ask $one 301 0
+    if ($data -isnot [string]) { $link = $one; break }
+    if ($data -eq 'failed') { break }
+  }
+  $pulls = @(); $uid = ''; $zone = $null
+  if ($link) {
+    foreach ($type in 301, 302, 200) {
+      $after = 0
+      while ($true) {
+        $data = & $ask $link $type $after
+        if ($data -is [string] -or -not $data.list) { break }
+        $pulls += $data.list | Select-Object @{ n = 'gacha_type'; e = { "$type" } }, id, time, item_id, name, rank_type
+        $after = @($data.list)[-1].id; $uid = "$(@($data.list)[-1].uid)"
+        $zone = if ($null -ne $data.region_time_zone) { $data.region_time_zone } else { $data.region }
+        Write-Host "`rRead $($pulls.Count) so far" -NoNewline
+        Start-Sleep -Milliseconds 200
+      }
+      if ($data -is [string]) { break }
+    }
+    Write-Host ''
+  }
+  if ($data -eq 'expired') { Write-Host 'The link has expired. Open the history in the game again, then try again.'; return }
+  if ($data -eq 'failed') { Write-Host 'HoYoverse did not answer. Wait a minute, then try again.'; return }
+  if (-not $pulls) { Write-Host 'The game shows no history yet.'; return }
+
+  # 4. Copy the finished list. The key isn't in it
+  $list = @{ kind = 'trisquad-pulls'; game = 'hk4e'; uid = $uid; zone = $zone; list = $pulls } | ConvertTo-Json -Depth 4 -Compress
+  try { Set-Clipboard $list -ErrorAction Stop; Write-Host "Copied $($pulls.Count). Go back to the planner and paste." }
+  catch { $to = "$env:USERPROFILE\Downloads\trisquad-pulls.json"; [IO.File]::WriteAllText($to, $list); Write-Host "Could not copy, so the list is saved in $to. Open it in the planner." }
+}

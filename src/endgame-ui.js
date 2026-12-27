@@ -31,7 +31,7 @@ export function createEndgame(ctx) {
   /** The strip below a mode card: done mark, stars and time left. */
   function modeFoot(m) {
     const s = status(m), r = state.done[doneKey(state.gameId, m)], id = `done-${m.id}`;
-    const left = s.phase === "soon" ? `starts in ${timeLeft(s.start - Date.now())}` : s.phase === "ended" ? (LOCAL ? "ended, check for new data" : "ended, a planner update is coming")
+    const left = s.phase === "soon" ? `starts in ${timeLeft(s.start - Date.now())}` : s.phase === "ended" ? (LOCAL && game().fetchCycles ? "ended, check for new data" : "ended, a planner update is coming")
       : s.left === null ? "end date not known" : `${timeLeft(s.left)} left`;
     const tone = s.phase !== "live" ? s.phase : s.alert === "urgent" ? "urgent" : "live";
     const dates = `${s.start ? `${when(s.start)} to ` : "Ends "}${s.end ? when(s.end) : "an unknown date"}`;
@@ -51,14 +51,14 @@ export function createEndgame(ctx) {
 
   function renderEndgame() {
     const root = document.querySelector("#endgame");
-    root.hidden = !game().fetchCycles;
+    root.hidden = !game().ready;
     if (root.hidden) return;
-    const f = feed();
+    const f = feed(), last = ctx.importedAt(), files = !!game().fetchCycles;
     root.innerHTML = `<div class="eg-alerts">${alerts()}
-      ${LOCAL && f.pending ? `<p class="alert">Anomaly Arbitration may have a new cycle. The community data gives no dates for it, so check in game first. <button class="link" data-eg="pending">It's live, load it</button></p>` : ""}</div>
-      <div class="eg-actions"><button class="btn" data-action="hoyolab">${state.hoyolab ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>
-        ${LOCAL ? `<button class="btn ghost" data-eg="update" ${busy ? "disabled" : ""}>Check for new data</button>` : ""}</div>
-      <p class="hint" id="eg-msg" role="status">${esc(message || [state.hoyolab && `Your results were last updated ${when(state.hoyolab)}.`, `Enemy data checked ${when(Math.max(f.checked || 0, game().shipped?.checked || 0))}.`].filter(Boolean).join(" "))}</p>`;
+      ${LOCAL && files && f.pending ? `<p class="alert">Anomaly Arbitration may have a new cycle. The community data gives no dates for it, so check in game first. <button class="link" data-eg="pending">It's live, load it</button></p>` : ""}</div>
+      <div class="eg-actions"><button class="btn" data-action="hoyolab">${last ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>
+        ${LOCAL && files ? `<button class="btn ghost" data-eg="update" ${busy ? "disabled" : ""}>Check for new data</button>` : ""}</div>
+      <p class="hint" id="eg-msg" role="status">${esc(message || [last && `Your results were last updated ${when(last)}.`, files && `Enemy data checked ${when(Math.max(f.checked || 0, game().shipped?.checked || 0))}.`].filter(Boolean).join(" "))}</p>`;
   }
 
   const say = (text) => { message = text; const el = document.querySelector("#eg-msg"); if (el) el.textContent = text; };
@@ -90,7 +90,7 @@ export function createEndgame(ctx) {
     return isGenshin(data) ? importGenshin(data, clock) : GAMES.hsr.importRecords(text, clock);
   }
 
-  /** Applies Genshin's records. Results have no page to show on yet, but the gacha planner counts them. */
+  /** Applies Genshin's records. The gacha planner counts the results too. */
   function applyGenshin(r) {
     const at = Date.now(), modes = game().cyclesFor(gameDay(r.server || server(), at));
     for (const res of r.modes) {
@@ -105,7 +105,7 @@ export function createEndgame(ctx) {
     state.hoyo = { ...state.hoyo, genshin: { ...was, at, ...(r.found.length ? { avatars: at } : {}), bookmark: r.bookmark || was.bookmark || 0 } };
     save(); render();
     const n = r.found.length, k = r.modes.length, count = (x, name) => `${x} ${name}${x === 1 ? "" : "s"}`;
-    return `Imported ${[n && count(n, "Genshin character"), k && `${count(k, "endgame result")}, which the gacha planner now counts`].filter(Boolean).join(" and ")}.${r.unmapped.length ? ` ${count(r.unmapped.length, "character")} could not be matched.` : ""}`;
+    return `Imported ${[n && count(n, "Genshin character"), k && `${count(k, "endgame result")}, which the gacha planner now counts`].filter(Boolean).join(" and ")}.${r.missing ? ` ${r.missing}` : ""}`;
   }
 
   /** Applies what readRecords returned, and says what was imported. */

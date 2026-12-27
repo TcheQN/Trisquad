@@ -85,9 +85,10 @@ export const ZZZ = {
     stardb: { path: "zzz/signals", page: "https://stardb.gg/en/zzz/signal-import", top: S_RANK,
       pools: { character: "character", w_engine: "wEngine", exclusive_rescreening: "rescreening", w_engine_reverberation: "reverberation", standard: "standard" } },
     official: {
+      short: "signal", title: "Zenless Zone Zero",
       biz: "nap_global", sendBiz: true, param: "real_gacha_type", types: ["2", "3", "102", "103", "1"], reach: "about the last 6 months",
       log: "miHoYo\\ZenlessZoneZero\\Player*.log", folder: "ZenlessZoneZero_Data", open: "the records page in Signal Search",
-      url: () => "https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog",
+      url: "https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog",
     },
     shared: {
       game: "nap", top: S_RANK,

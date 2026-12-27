@@ -12,7 +12,7 @@ export const CONSTELLATIONS = {
     gains: { 1: { own: 0.19, team: 0.11 }, 2: { own: 0.55, team: 0.31 }, 4: { own: 0.71, team: 0.40 }, 6: { own: 1.53, team: 0.70 } } },
   // Danica: Prydwen rates her, but its numbers are linked and not copied here.
   10000131: { name: "Nicole", kind: "unclear", source: ["HoYoLAB guide", "https://www.hoyolab.com/article/45097575"],
-    basis: "Support for Varka. The guide doesn't say if each number includes the ones before it",
+    basis: "Support for Varka",
     gains: { 1: { team: 0.18 }, 2: { team: 0.32 }, 4: { team: 0.09 }, 6: { team: 0.46 } } },
   10000128: { name: "Varka", kind: "unclear", source: ["HoYoLAB guide", "https://www.hoyolab.com/article/43913207"],
     basis: "Main damage dealer. The guide doesn't give its squad or gear",

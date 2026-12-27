@@ -72,12 +72,12 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
     const all = box.querySelector("[data-set=import-all]");
     if (all) { all.disabled = running || !SOURCES.some((x) => getUid(x.gameId)); all.textContent = running ? "Importing…" : "Import everything"; }
   }
-  const ctx = { roster: () => state.roster, readShowcase: (uid) => games.find((g) => g.id === "hsr").importRoster(uid), addShowcase: (r) => addShowcase(r, "hsr"), rolls: () => import("./gacha/saved.js"), profile };
+  const ctx = { roster: () => state.roster, readShowcase: (uid, gameId) => games.find((g) => g.id === gameId).importRoster(uid), addShowcase, rolls: () => import("./gacha/saved.js"), profile };
   /** Runs `work` for one source and shows its answer. */
   async function one(x, work = () => importFrom(x, ctx)) {
     results[x.id] = { busy: true }; drawFroms();
     results[x.id] = await work(); drawFroms();
-    if (results[x.id].status === "done") player(x.gameId, x.id === "showcase").then(() => drawWho(x.gameId));
+    if (results[x.id].status === "done") player(x.gameId, x.id.startsWith("showcase")).then(() => drawWho(x.gameId));
   }
   async function everything() {
     running = true; drawFroms();

@@ -4,6 +4,7 @@
 // It loads only when a squad needs it.
 import { conditionValues } from "../../bonuses.js";
 import { SETS, WEAPONS } from "./gear-names.js";
+import { LUNAR_KINDS, REACTION_NAMES, lunar, reactionHits } from "./reactions.js";
 import { ROTATIONS, STELLAR } from "./rotations.js";
 
 let engine = null, loading = null;
@@ -83,7 +84,7 @@ export function stellarOf(keys) {
   const has = new Set(keys.map(elementOf)), on = keys.some((k) => STELLAR.has(k));
   return { sc: on && has.has("cryo") && has.has("electro"), ss: on && has.has("cryo") && has.has("anemo") };
 }
-/** The usual state of one effect, or null to leave it off. Stacks count as full. */
+/** The usual state of one effect, or null to leave it off. Stacks count as full, except in weaponState(). */
 export function pick(path, states, squad) {
   const name = path.at(-1), { elements, main, stellar } = squad, keys = states.map((s) => s.key), has = (k) => keys.includes(k);
   if (!keys.length || /below|under|c4BelowHP/i.test(name) || name.startsWith("override")) return null;
@@ -97,6 +98,37 @@ export function pick(path, states, squad) {
 }
 const described = (kind, key) => once(`about ${kind} ${key}`, () => engine.describe(kind, key));
 
+/** Whether a weapon has effects that come and go. */
+export const situational = (key) => !!described("weapon", key)?.conds?.length;
+
+/** CRIT Rate per stack of the Royal weapons at refinement 1 to 5, in percent. A CRIT clears the stacks, so they never stay full. */
+const ROYAL = [8, 10, 12, 14, 16];
+const royal = (key) => key.startsWith("Royal");
+/** What Royal stacks add to a CRIT Rate on average: one more per hit, up to 5, until a hit crits. All in percent. */
+export function royalCrit(rate, refinement) {
+  let reach = 1, hits = 0;
+  for (let i = 0; i < 5; i++) { hits += reach; reach *= 1 - Math.min(1, (rate + i * ROYAL[refinement - 1]) / 100); }
+  const full = Math.min(1, (rate + 5 * ROYAL[refinement - 1]) / 100);
+  return 100 / (hits + reach / full) - rate;
+}
+/** How many of the four kinds of attack someone's rotation has. Some Skills replace Normal and Charged Attacks. */
+function attacks(key, active) {
+  const [, hits, more] = ROTATIONS[key], paths = parsed(!active && more?.off ? more.off : hits).map(([path]) => path);
+  return [/^normal\.|^skill\.(normal|spear)/, /^charged\.|^skill\.charged/, /^skill\.(?!normal|spear|charged)/, /^burst\./].filter((kind) => paths.some((p) => kind.test(p))).length;
+}
+/** Weapons whose stacks don't stay full in a fight with one enemy: their usual state, or null for none. */
+function weaponState(x, active, squad) {
+  const { key } = x.weapon;
+  if (royal(key)) return null; // averaged in run()
+  if (key.startsWith("Blackcliff")) return null; // needs kills
+  if (key === "Predator") return null; // PlayStation only
+  if (key === "AlleyHunter" && active) return null; // builds up off the field
+  if (key === "FadingTwilight") return "afterglow"; // the middle one of three that take turns
+  if (key === "PolarStar") return String(attacks(x.key, active) || 1); // one stack per kind of attack
+  if (key === "SurfsUp" && !squad.elements.has("pyro")) return "1"; // Normal Attacks use the stacks up, Vaporize gives them back
+  return undefined;
+}
+
 /** Every situational effect of the squad's characters, weapons and sets. `idle` is a weapon to leave out. */
 function condsOf(team, active, idle) {
   const keys = team.map((x) => x.key), squad = { elements: new Set(keys.map(elementOf)), main: elementOf(active), stellar: stellarOf(keys) }, out = {};
@@ -107,7 +139,8 @@ function condsOf(team, active, idle) {
     sheet(described("char", x.key));
     put([x.key, "moonsignAfterSkillBurst"], "on");
     for (const [k, v] of Object.entries(own)) if (v === null) delete out[x.key]?.[k]; else put([x.key, k], v);
-    if (x.weapon.key !== idle) sheet(described("weapon", x.weapon.key));
+    const state = weaponState(x, x.key === active, squad), effects = described("weapon", x.weapon.key);
+    if (x.weapon.key !== idle && state !== null) { if (state) for (const c of effects?.conds || []) put(c.path, state); sheet(effects); }
     const sets = {};
     for (const a of x.artifacts) sets[a.setKey] = (sets[a.setKey] || 0) + 1;
     for (const [s, n] of Object.entries(sets)) if (n >= 2) sheet(described("artifact", s));
@@ -126,7 +159,12 @@ const reactionOf = (el, elements) => REACTS[el]?.find(([other]) => elements.has(
 
 /** The squad once without and once with the reactions its elements make. */
 function run(team, { active, enemy, idle, bonus = {} }) {
-  const elements = new Set(team.map((x) => elementOf(x.key))), conds = condsOf(team, active, idle);
+  const elements = new Set(team.map((x) => elementOf(x.key))), conds = condsOf(team, active, idle), stacking = team.filter((x) => royal(x.weapon.key) && x.weapon.key !== idle);
+  if (stacking.length) {
+    const before = engine.squad(team.map((x) => ({ ...x, bonus: { ...bonus.all, ...bonus[x.key] } })), { active, enemy, conds });
+    bonus = { ...bonus };
+    for (const x of stacking) bonus[x.key] = { ...bonus[x.key], critRate_: (bonus[x.key]?.critRate_ ?? bonus.all?.critRate_ ?? 0) + royalCrit(Math.min(100, Math.max(0, before[x.key].stats.critRate_ * 100)), x.weapon.refinement) };
+  }
   const go = (react) => engine.squad(team.map((x) => ({ ...x, bonus: { ...bonus.all, ...bonus[x.key] }, reaction: react ? reactionOf(elementOf(x.key), elements) || undefined : undefined })), { active, enemy, conds });
   const plain = go(false), some = team.some((x) => reactionOf(elementOf(x.key), elements));
   return { plain, reacted: some ? go(true) : plain };
@@ -137,12 +175,12 @@ const parsed = (text) => once(`hits ${text}`, () => text.split(" ").filter(Boole
 }));
 const linesOf = (key) => once(`lines ${key}`, () => Object.fromEntries(described("char", key).hits.map((h) => [h.path, h.times])));
 
-/** One member's hits in a rotation: [{ path, count, damage, element }]. */
-function hitsOf(result, x, active) {
-  const [, hits, more] = ROTATIONS[x.key], text = !active && more?.off ? more.off : hits, times = linesOf(x.key), { plain, reacted } = result;
+/** One member's hits in a rotation: [{ path, count, damage, element }]. `keys` is the squad, whose elements decide which Lunar hits happen. */
+function hitsOf(result, x, active, keys = [x.key]) {
+  const [, hits, more] = ROTATIONS[x.key], text = !active && more?.off ? more.off : hits, times = linesOf(x.key), { plain, reacted } = result, elements = new Set(keys.map(elementOf)), off = LUNAR_KINDS.filter((k) => !lunar(k, keys, elements));
   return parsed(text).map(([path, n]) => {
     const a = plain[x.key].hits[path], b = reacted[x.key].hits[path];
-    if (!a || !(a.value > 0)) return null;
+    if (!a || !(a.value > 0) || off.includes(a.element)) return null;
     const share = n <= FULL ? 1 : SHARE, one = a.value * (1 - share) + Math.max(a.value, b?.value || 0) * share;
     return { path, count: n, damage: one * n * (times[path] || 1), element: a.element };
   }).filter(Boolean);
@@ -176,7 +214,11 @@ function fightOf(members, target, team = {}, bonuses = []) {
   /** `change` is { key: engine input to replace }. */
   const at = (change = {}, idle = null) => {
     const list = inputs.map((x) => (change[x.key] ? { ...x, ...change[x.key] } : x));
-    return once(JSON.stringify([list, active, enemy, bonus, idle]), () => { const r = run(list, { active, enemy, idle, bonus }); return Object.fromEntries(list.map((x) => [x.key, { hits: hitsOf(r, x, x.key === active), stats: r.plain[x.key].stats }])); });
+    return once(JSON.stringify([list, active, enemy, bonus, idle]), () => {
+      const r = run(list, { active, enemy, idle, bonus }), keys = list.map((x) => x.key), own = list.map((x) => ({ key: x.key, element: elementOf(x.key), hits: hitsOf(r, x, x.key === active, keys), one: (kind) => r.plain[x.key].hits[`reaction.${kind}`]?.value || 0 }));
+      const more = reactionHits(own, stellarOf(keys).ss);
+      return Object.fromEntries(own.map((m) => [m.key, { hits: [...m.hits, ...more[m.key]], stats: r.plain[m.key].stats }]));
+    });
   };
   const damage = (r, key) => r[key].hits.reduce((s, h) => s + h.damage, 0) * taken;
   return { known, active, inputs, taken, at, damage, all: (r) => known.reduce((s, m) => s + damage(r, m.key), 0) };
@@ -194,7 +236,7 @@ export function estimateSquad(members, target, team = {}, bonuses = []) {
     const isWeak = (target.weaknesses || []).includes(m.element), base = { id: m.id, name: m.name, element: m.element, isWeak, turns: 1, bonuses: [] };
     if (!now?.[m.key]) return { ...base, total: 0, steps: [], pace: 0, unknown: true };
     const steps = {};
-    for (const h of now[m.key].hits) { const name = STEPS[h.path.split(".")[0]] || "Passives and Constellations", s = (steps[name] ||= { name, count: 1, damage: 0 }); s.damage += h.damage * f.taken; }
+    for (const h of now[m.key].hits) { const [part, kind] = h.path.split("."), own = part === "reaction", name = own ? REACTION_NAMES[kind] : STEPS[part] || "Passives and Constellations", s = (steps[name] ||= { name, count: own ? h.count : 1, damage: 0 }); s.damage += h.damage * f.taken; }
     const sum = f.damage(now, m.key);
     return { ...base, total: sum, pace: sum, steps: Object.values(steps), assumed: !m.gear?.relics?.length, main: m.key === f.active,
       bonuses: bonuses.filter((b) => { const o = without.get(b); return Math.abs(sum - o.damage(o.at(), m.key)) > 0.5; }).map((b) => b.bonus.id) };

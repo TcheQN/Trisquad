@@ -11,7 +11,7 @@ export function createUpgrades({ game, esc, fightOf }) {
 
   function html(id) {
     turn++;
-    if (!game().formulas) return "";
+    if (!game().formulas?.upgradeBench) return "";
     return `<section id="upgrades" data-id="${esc(id)}"><h3>Upgrades</h3>
       <p class="hint">Compares levels, skills and traces by the damage they would add against the enemy you picked.</p>
       <button class="btn" data-up="find">Suggest upgrades</button><div id="up-out" role="status"></div></section>`;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { GENSHIN } from "../src/gacha/genshin.js";
-import { command, fetchOfficial, readLinks } from "../src/gacha/game-link.js";
+import { command, isCopied, readCopied, script } from "../src/gacha/game-link.js";
 import { join, pack, readFile, readStarDb, summarize, unpack } from "../src/gacha/history.js";
 import { HSR } from "../src/gacha/hsr.js";
 import { ZZZ } from "../src/gacha/zzz.js";
@@ -170,49 +171,45 @@ for (const bad of ["nope", "null", "{}", "[]"]) assert.throws(() => readFile(bad
   assert.deepEqual(summarize({ pools: kept }, HSR.history), summarize({ pools: late }, HSR.history));
 }
 
-// The game's own history page, played by a made-up server.
+// What the Windows script copies.
 {
-  const link = (host, path, key, biz) => `https://${host}/${path}/getGachaLog?authkey_ver=1&sign_type=2&game_biz=${biz}&authkey=${key}&page=1`;
-  const hsr = (key) => link("public-operation-hkrpg-sg.hoyoverse.com", "common/gacha_record/api", key, "hkrpg_global");
-  const { official } = HSR.history;
-  assert.deepEqual(readLinks(`${hsr("OLD")}\r\n${hsr("a%2Fb%2Bc%3D")}\n${hsr("a/b+c=")}`, official).map((k) => k.authkey), ["a/b+c=", "OLD"]);
-  assert.throws(() => readLinks("hello", official), /no history link/);
-  assert.throws(() => readLinks(link("evil.example", "x", "K", "hkrpg_global"), official), /no history link/);
-  assert.throws(() => readLinks(link("evilhoyoverse.com", "x", "K", "hkrpg_global"), official), /no history link/);
-  assert.throws(() => readLinks(hsr("K"), GENSHIN.history.official), /Honkai: Star Rail/);
-
-  const item = (id, extra) => ({ id: String(id), uid: "600000001", time: `2026-12-01 10:00:${String(id % 60).padStart(2, "0")}`, name: "March 7th", item_id: "1001", rank_type: "4", ...extra });
-  const serve = (games, seen = []) => async (address, options) => {
-    const url = new URL(address), q = url.searchParams;
-    seen.push(url);
-    assert.equal(options.credentials, "omit");
-    if (q.get("authkey") !== "GOOD") return { json: async () => ({ retcode: -101, data: null }) };
-    const list = games[q.get("gacha_type") || q.get("real_gacha_type")] || [], from = q.get("end_id") === "0" ? 0 : list.findIndex((p) => p.id === q.get("end_id")) + 1;
-    return { json: async () => ({ retcode: 0, data: { list: list.slice(from, from + 20), region_time_zone: -5, region: "os_usa" } }) };
-  };
-  const pause = async () => {};
-  const list = Array.from({ length: 45 }, (_, i) => item(145 - i, 145 - i === 110 ? { item_id: "1003", name: "Himeko", rank_type: "5" } : {}));
-  const seen = [];
-  const got = await fetchOfficial(`${hsr("GOOD")} ${hsr("EXPIRED")}`, HSR.history, () => {}, { get: serve({ 11: list, 21: [item(1)] }, seen), pause });
-  assert.deepEqual([got.profiles[0].uid, got.profiles[0].pools.character.length, got.profiles[0].pools.fateCharacter.length], ["600000001", 45, 1]);
-  const s = summarize(got.profiles[0], HSR.history).character;
-  assert.deepEqual([s.pity, s.sure, s.fives[0].pity, new Date(s.last).toISOString()], [35, true, 10, "2026-12-01T15:00:25.000Z"]);
-  assert.ok(seen.every((u) => u.hostname === "public-operation-hkrpg-sg.hoyoverse.com" && u.pathname.includes(u.searchParams.get("gacha_type") > 20 ? "getLdGachaLog" : "/getGachaLog")));
-  await assert.rejects(fetchOfficial(hsr("SECRET"), HSR.history, () => {}, { get: serve({}), pause }), (e) => /expired/.test(e.message) && !/SECRET/.test(e.message));
-  await assert.rejects(fetchOfficial(hsr("SECRET"), HSR.history, () => {}, { get: async (u) => { throw new Error(u); }, pause }), (e) => /Could not reach/.test(e.message) && !/SECRET/.test(e.message));
-  // Slowing down is waited out.
-  let calls = 0;
-  const slow = serve({ 11: [item(1)] });
-  await fetchOfficial(hsr("GOOD"), HSR.history, () => {}, { pause, get: (...a) => (calls++ === 0 ? { json: async () => ({ retcode: -110 }) } : slow(...a)) });
-
+  const text = (game, list, more = {}) => JSON.stringify({ kind: "trisquad-pulls", game, uid: "600000001", zone: -5, list, ...more });
+  const item = (id, more) => ({ gacha_type: "11", id: String(id), time: "2026-12-01 10:00:00", item_id: "1001", name: "March 7th", rank_type: "4", ...more });
+  // The game lists the newest first, and a ten-pull shares one time.
+  const got = readCopied(text("hkrpg", [item(103), item(102, { item_id: "1003", name: "Himeko", rank_type: "5" }), item(101), item(50, { gacha_type: "21" })]), HSR.history);
+  assert.equal(got.source, "the game");
+  assert.equal(got.profiles[0].uid, "600000001");
+  const { character, fateCharacter } = summarize(got.profiles[0], HSR.history);
+  assert.deepEqual([character.pity, character.sure, character.fives[0].pity, new Date(character.last).toISOString()], [1, true, 2, "2026-12-01T15:00:00.000Z"]);
+  assert.equal(fateCharacter.total, 1);
   // Genshin sends names only, and its server instead of the time zone.
-  const gi = await fetchOfficial(link("public-operation-hk4e-sg.hoyoverse.com", "gacha_info/api", "GOOD", "hk4e_global"), GENSHIN.history, () => {},
-    { pause, get: serve({ 301: [item(2, { item_id: "", name: "Diluc", rank_type: "5" }), item(1, { item_id: "", name: "Xiangling" })] }) });
+  const gi = readCopied(text("hk4e", [item(2, { gacha_type: "301", item_id: "", name: "Diluc", rank_type: "5" }), item(1, { gacha_type: "301", item_id: "", name: "Xiangling" })], { zone: "os_usa" }), GENSHIN.history);
   const g = summarize(gi.profiles[0], GENSHIN.history).character;
-  assert.deepEqual([g.fives[0].result, g.fives[0].pity, new Date(g.last).toISOString()], ["lost", 2, "2026-12-01T15:00:02.000Z"]);
-  const nap = await fetchOfficial(link("public-operation-nap-sg.hoyoverse.com", "common/gacha_record/api", "GOOD", "nap_global"), ZZZ.history, () => {},
-    { pause, get: serve({ 2: [item(1, { item_id: "1181", name: "Grace", rank_type: "4" })] }) });
+  assert.deepEqual([g.fives[0].result, g.fives[0].pity, new Date(g.last).toISOString()], ["lost", 2, "2026-12-01T15:00:00.000Z"]);
+  const nap = readCopied(text("nap", [item(1, { gacha_type: "2", item_id: "1181", name: "Grace", rank_type: "4" })]), ZZZ.history);
   assert.equal(summarize(nap.profiles[0], ZZZ.history).character.fives.length, 1);
+  // Importing twice adds nothing.
+  assert.equal(join(got.profiles[0].pools, got.profiles[0].pools).added, 0);
+
+  const says = (input, pattern, cfg = HSR.history) => assert.throws(() => readCopied(input, cfg), (e) => pattern.test(e.message) && !/SECRET/.test(e.message));
+  says("", /nothing to paste/);
+  says("hello", /isn't what the script copies/);
+  says('{"kind":"trisquad-pulls"', /isn't what the script copies/);
+  says(command(HSR.history), /line for PowerShell/);
+  says("https://x.hoyoverse.com/getGachaLog?authkey=SECRET", /holds a key/);
+  says(text("nap", []), /Zenless Zone Zero/);
+  assert.ok(isCopied(text("nap", [])) && !isCopied("{}"));
+
+  for (const { history: cfg } of [HSR, GENSHIN, ZZZ]) {
+    const now = script(cfg);
+    assert.equal(command(cfg), `iwr -useb https://trisquad.pages.dev/${cfg.official.short} | iex`);
+    // The served file is the one shown on the page. If this fails, run tools/build-scripts.mjs.
+    assert.equal(readFileSync(new URL(`../scripts/${cfg.official.short}.ps1`, import.meta.url), "utf8"), `${now}\n`);
+    // The key only goes to HoYoverse, and the copied list has no place for it.
+    const hosts = [...now.matchAll(/https:\/\/([\w.-]+)/g)].map((m) => m[1]);
+    assert.ok(hosts.length && hosts.every((h) => h.endsWith(".hoyoverse.com")));
+    assert.ok(!/key|link|url/i.test(/\$list = @\{.*\}/.exec(now)[0]));
+  }
 }
 
 // The breakdown adds up to the projection, and every amount has a source.
@@ -365,7 +362,7 @@ assert.deepEqual(remaining({ id: "x", jade: 680, passes: 4 }, { x: { passes: 1 }
   const hsr = (more = {}) => ({ id: "hsr", copyGains: async ({ kind, id, owned }) => ({ basis: `${kind} ${id} ${owned}`, rows: [{ copies: 3, change: 0.2, notes: ["Note"] }], ...more }) });
   assert.deepEqual(await at("1999", 2, 3, hsr()), { own: 0.2, others: [], notes: ["character 1999 2", "Note"], sources: [] });
   assert.equal(await at("1999", 2, 4, hsr()), null);
-  assert.deepEqual(await at("1999", 2, 3, hsr({ rows: [], reason: "Not modelled." })), { reason: "Not modelled." });
+  assert.deepEqual(await at("1999", 2, 3, hsr({ rows: [], reason: "Not modelled.", source: { name: "Guide", url: "https://example.com" } })), { reason: "Not modelled.", sources: [["Guide", "https://example.com"]] });
   // A weapon's first copy, over what's equipped or over several when that isn't known.
   const weapon = (answer, owned = 0, goal = 1) => gainFor({ game: { id: "genshin", copyGains: async ({ wearer }) => (assert.equal(wearer, "7"), answer) }, item: { pic: "8" }, wearer: "7", isCharacter: false, owned, goal });
   const first = await weapon({ over: "Old Bow R5", basis: "Basis.", source: { name: "Guide", url: "https://example.com" }, rows: [{ copies: 1, change: [0.12, 0.21], teamChange: 0.05 }] });

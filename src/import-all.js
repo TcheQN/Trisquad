@@ -9,18 +9,18 @@ export const SOURCES = [
   { id: "rolls-hsr", gameId: "hsr", name: "Warp history", from: "Pity, guarantees and every warp you've saved on StarDB", ...stardb, page: (uid) => `https://stardb.gg/en/warp-tracker/${uid}`, setup: "https://stardb.gg/en/warp-import" },
   { id: "profile-zzz", gameId: "zzz", name: "Name and picture", from: "Your in-game name, level and profile picture", ...enka, page: (uid) => `https://enka.network/zzz/${uid}` },
   { id: "rolls-zzz", gameId: "zzz", name: "Signal history", from: "Pity, guarantees and every signal you've saved on StarDB", ...stardb, page: (uid) => `https://stardb.gg/en/zzz/signal-tracker/${uid}`, setup: "https://stardb.gg/en/zzz/signal-import" },
-  { id: "profile-genshin", gameId: "genshin", name: "Name and picture", from: "Your in-game name, level and profile picture", ...enka, page: (uid) => `https://enka.network/u/${uid}` },
+  { id: "showcase-genshin", gameId: "genshin", name: "Character showcase", from: "Up to 12 characters with weapons and artifacts. Turn on Show Character Details in your in-game profile.", ...enka, page: (uid) => `https://enka.network/u/${uid}` },
   { id: "rolls-genshin", gameId: "genshin", name: "Wish history", from: "Pity, guarantees and every wish you've saved on StarDB", ...stardb, page: () => "https://stardb.gg/en/genshin/wish-tracker", setup: "https://stardb.gg/en/genshin/wish-import" },
 ];
 
 /** Characters whose saved gear has the game's own stats, which a showcase lacks. */
-export const fullerThan = (found, roster) => found.filter((f) => f.gear && roster[`hsr:${f.character.id}`]?.gear?.sheet);
+export const fullerThan = (found, roster, gameId = "hsr") => found.filter((f) => f.gear && roster[`${gameId}:${f.character.id}`]?.gear?.sheet);
 
 /**
  * Imports one source. Answers { status, message } with status "done", "failed",
  * "no-uid", or "ask" when it would replace something better. An "ask" also has
  * `button`, what the player can press, and `go`, which does it and answers again.
- * `ctx`: { roster(), readShowcase(uid), addShowcase(result), rolls(), profile(gameId) } where
+ * `ctx`: { roster(), readShowcase(uid, gameId), addShowcase(result, gameId), rolls(), profile(gameId) } where
  * rolls() loads the gacha planner's importer.
  */
 export async function importFrom(source, ctx) {
@@ -32,8 +32,8 @@ export async function importFrom(source, ctx) {
       try { p = await ctx.profile(source.gameId); } catch { return { status: "failed", message: "Enka.Network has no public profile for this UID, or didn't answer. Check the UID, or try again later." }; }
       return { status: "done", message: `${p.name}${p.level ? `, level ${p.level}` : ""}.` };
     }
-    if (source.id === "showcase") {
-      const r = await ctx.readShowcase(uid), better = fullerThan(r.found, ctx.roster()), add = async () => ({ status: "done", message: ctx.addShowcase(r) });
+    if (source.id.startsWith("showcase")) {
+      const r = await ctx.readShowcase(uid, source.gameId), better = fullerThan(r.found, ctx.roster(), source.gameId), add = async () => ({ status: "done", message: ctx.addShowcase(r, source.gameId) });
       if (!better.length) return await add();
       const n = better.length, all = r.found.length === n;
       return { status: "ask", go: add, button: `Replace ${n === 1 ? "it" : `those ${n}`} anyway`,

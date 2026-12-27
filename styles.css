@@ -4,6 +4,7 @@
   --accent: #3a3fd6; --accent-ink: #ffffff; --good: #17805a; --warn: #a96a12; --soft: #e6e8f5;
   --e-physical: #8b8f9c; --e-fire: #d9472f; --e-ice: #2a9bd6; --e-lightning: #a455e6;
   --e-wind: #1fae82; --e-quantum: #4a52d9; --e-imaginary: #c79a14;
+  --e-hydro: #1f7fe0; --e-dendro: #5c9a1c;
   --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
@@ -14,6 +15,7 @@
     --accent: #8f95ff; --accent-ink: #0e1121; --good: #4fd1a0; --warn: #e3a64a; --soft: #222844;
     --e-physical: #a9adba; --e-fire: #ff7a62; --e-ice: #5cc2f2; --e-lightning: #c58cff;
     --e-wind: #4fdcae; --e-quantum: #8a91ff; --e-imaginary: #f0c648;
+    --e-hydro: #4cb8ff; --e-dendro: #8fd14f;
     color-scheme: dark;
   }
 }
@@ -126,6 +128,7 @@ main { display: grid; gap: 16px; grid-template-columns: 1fr; }
 .chip.on { color: var(--ink); border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
 .el-physical { --c: var(--e-physical); } .el-fire { --c: var(--e-fire); } .el-ice { --c: var(--e-ice); }
 .el-lightning { --c: var(--e-lightning); } .el-wind { --c: var(--e-wind); } .el-quantum { --c: var(--e-quantum); } .el-imaginary { --c: var(--e-imaginary); }
+.el-pyro { --c: var(--e-fire); } .el-cryo { --c: var(--e-ice); } .el-electro { --c: var(--e-lightning); } .el-anemo { --c: var(--e-wind); } .el-geo { --c: var(--e-imaginary); } .el-hydro { --c: var(--e-hydro); } .el-dendro { --c: var(--e-dendro); }
 
 
 .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }

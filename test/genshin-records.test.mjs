@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { cycleOf, currentModes } from "../src/games/genshin/cycles.js";
 import { abyssPay, importRecords, isOurs, mergeGear, readModes, stygianPay, theaterPay } from "../src/games/genshin/records.js";
+import { missing } from "../src/games/genshin/gear.js";
 import { activeSets, characterOf, gearFromEnka } from "../src/games/genshin/gear.js";
 import { capture } from "../src/hoyolab-capture.js";
 import { GENSHIN_PAGES, SITES, pageUrl } from "../src/hoyolab-pages.js";
@@ -66,6 +67,9 @@ const sent = await run(SITES[1], {
 assert.ok(!/600000001|Somebody|role_id/.test(sent), "no UID or name");
 const data = JSON.parse(sent); assert.ok(isOurs(data)); assert.ok(!isOurs({ kind: "squad-planner-hoyolab" }) && !isOurs(null) && !isOurs({ data: { groups: [] } }));
 const r = importRecords(data, () => now);
+assert.match(r.missing, /number 19999999/);
+assert.equal(missing([10000117, 10000118]), "Manekin and Manekina were left out on purpose, because the planner has no damage formulas for them.");
+assert.equal(missing([]), "");
 assert.deepEqual([r.server, r.bookmark, r.unmapped, r.modes.map((m) => m.earned)], ["europe", 3, [19999999], [700, 900, 300]]);
 assert.deepEqual(r.modes[0].teams, { "first-half": ["anastasya", "traveler-geo"], "second-half": ["varka"] }); assert.deepEqual(r.modes[2].teams, { "boss-1": ["anastasya"] });
 const [a, geo] = r.found;

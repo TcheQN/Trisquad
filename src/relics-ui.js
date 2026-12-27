@@ -27,6 +27,8 @@ export function createRelics({ state, game, save }) {
   const list = () => (state.relics[state.gameId] ||= []);
 
   function render() {
+    root().parentElement.hidden = !game().relicScan;
+    if (!game().relicScan) return;
     const g = game(), all = list(), shown = all.filter((r) => !slot || r.slot === slot);
     root().innerHTML = `<div class="hoyo"><div><b>Spare relics</b><span>Relics nobody wears aren't on HoYoLAB. Take screenshots of them yourself, and the planner reads the pictures.</span></div>
         <button class="btn" data-rl="scan">Add relics from screenshots</button></div>

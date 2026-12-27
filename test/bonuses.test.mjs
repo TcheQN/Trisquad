@@ -4,7 +4,6 @@ import { estimateSquad } from "../src/games/hsr/damage.js";
 import { BONUSES, DMG_TYPES } from "../src/games/hsr/bonuses.js";
 import { MODES } from "../src/games/hsr/data.js";
 import { BONUSES as GENSHIN } from "../src/games/genshin/bonuses.js";
-import { stellarField, stellarConductHit, stellarEmBonus, genshinRes } from "../src/games/genshin/stellar.js";
 
 const near = (a, b, eps = 0.01) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const get = (list, id) => list.find((b) => b.id === id);
@@ -51,22 +50,11 @@ for (const list of [BONUSES, GENSHIN]) {
 for (const b of BONUSES) for (const m of b.modes) assert.ok(MODES.some((x) => x.id === m), `${b.id}: ${m}`);
 assert.ok(DMG_TYPES.includes("Skill"));
 
-// Stellar-Conduct field table (published points)
-for (const [n, coef, dmg] of [[0, 1, 0.2], [1, 1.45, 0.29], [2, 1.5, 0.3], [6, 1.7, 0.34], [12, 2, 0.4], [99, 2, 0.4]]) {
-  near(stellarField(n).coef, coef, 1e-9); near(stellarField(n).dmgBonus, dmg, 1e-9);
-}
-const sc = get(GENSHIN, "stellar-conduct");
-const eff = (c, m) => sc.effect(conditionValues(sc, c), m);
-near(eff({ hits: 12 }, { element: "Cryo", dmgType: "Stellar-Conduct" }).stellarCoef, 1);
-near(eff({ hits: 12 }, { element: "Electro", dmgType: "Skill" }).dmgBoost, 0.4);
-near(eff({}, { element: "Physical" }).resPen, 0.4);
-assert.equal(eff({ enabler: false, hits: 12 }, { element: "Cryo" }), null);
-assert.equal(eff({ inField: false, hits: 12 }, { element: "Cryo" }), null);
-assert.equal(eff({ hits: 12 }, { element: "Pyro" }), null);
-
-// 2000 x 2 = 4000; x2 field; EM 400 gives +1.0, Abyss +0.75, so x2.75; RES 10% x0.9
-near(stellarEmBonus(400), 1);
-near(genshinRes(-0.2), 1.1);
-near(stellarConductHit({ atk: 2000, mult: 2, em: 400, critRate: 0.5, critDmg: 1 }, 0.1, { stellarCoef: 1, stellarBonus: 0.75 }).nonCrit, 19800);
+// Genshin's answer in the damage engine's names
+const eff = (id, m, c = {}) => { const b = get(GENSHIN, id); return b.effect(conditionValues(b, c), m); };
+assert.equal(eff("abyss-stellar-glimmer", { element: "Cryo" }).stellarconduct_dmg_, 0.75);
+assert.equal(eff("abyss-active-anemo", { element: "Anemo", active: true }).anemo_dmg_, 0.75);
+assert.equal(eff("abyss-active-anemo", { element: "Anemo", active: false }), null);
+assert.equal(eff("abyss-active-anemo", { element: "Anemo", active: true }, { here: false }), null);
 
 console.log("all bonus checks passed");

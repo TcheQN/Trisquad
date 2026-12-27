@@ -129,10 +129,12 @@ export const HSR = {
     stardb: { path: "warps", page: "https://stardb.gg/en/warp-import",
       pools: { character: "character", light_cone: "lightCone", collab: "fateCharacter", collab_lc: "fateLightCone", standard: "standard" } },
     official: {
+      short: "warp", title: "Honkai: Star Rail",
       biz: "hkrpg_global", sendBiz: true, types: ["11", "12", "21", "22", "1"], reach: "at least the last 6 months, and 24 months for Fate Warps",
       log: "Cognosphere\\Star Rail\\Player*.log", folder: "StarRail_Data", open: "Warp, then View Details, then the Records tab",
-      // Collaboration warps have their own address.
-      url: (type, renamed) => `https://public-operation-hkrpg-sg.hoyoverse.com/common/${renamed ? "gacha_record" : "hkrpg_gacha_record"}/api/${type === "21" || type === "22" ? "getLdGachaLog" : "getGachaLog"}`,
+      // Collaboration warps have their own address, and so do links from older game versions.
+      url: "https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog", ld: ["21", "22"],
+      oldName: "hkrpg_gacha_record", oldUrl: "https://public-operation-hkrpg-sg.hoyoverse.com/common/hkrpg_gacha_record/api/getGachaLog",
     },
     shared: {
       game: "hkrpg",

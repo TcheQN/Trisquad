@@ -63,7 +63,7 @@ export function createWeapons({ state, game, esc, save, charById, fightOf }) {
 
   function row(r) {
     const w = game().weapons, owner = r.owner && (charById(r.owner)?.name || r.owner), bag = state.bag?.[`${state.gameId}:${r.id}`] || 0;
-    const about = [owner ? `Worn by ${owner}` : r.group === "owned" ? "In your bag" : r.source, r.level && r.level < 80 ? `level ${r.level} now` : "", ...(r.notes || [])].filter(Boolean).join(" · ");
+    const about = [owner ? `Worn by ${owner}` : r.group === "owned" ? "In your bag" : r.source, r.level && r.level < (w.maxLevel || 80) ? `level ${r.level} now` : "", ...(r.notes || [])].filter(Boolean).join(" · ");
     const more = [r.teamChange !== undefined ? `Squad ${signed(r.teamChange)}` : "", r.idle !== undefined && Math.abs(r.idle - r.change) >= 0.0005 ? `${signed(r.idle)} effects off` : "", r.top ? `${signed(r.top.change)} at ${w.rankName(r.top.rank)}` : ""].filter(Boolean);
     return `<li>${plate(r, 44)}<div class="wn"><b>${esc(r.name)} <i>${esc(w.rankName(r.rank))}</i></b><small>${esc(about)}</small>
         ${owner ? "" : `<label>I have it <select data-weapon="${esc(r.id)}" aria-label="I have ${esc(r.name)}"><option value="0">No</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === bag ? "selected" : ""}>${esc(w.rankName(n))}</option>`).join("")}</select></label>`}</div>

@@ -200,6 +200,10 @@ for (const bad of ["nope", "null", "{}", "[]"]) assert.throws(() => readFile(bad
   says(text("nap", []), /Zenless Zone Zero/);
   assert.ok(isCopied(text("nap", [])) && !isCopied("{}"));
 
+  // The line says what's saved, by banner type, on the clock of the server furthest behind.
+  const saved = { character: [{ time: 1 }, { time: Date.parse("2026-12-10T12:00:00Z") }], standard: [{ time: Date.parse("2026-12-01T03:00:00Z") }], weapon: [] };
+  assert.equal(command(GENSHIN.history, saved), "$wish='301=2026-12-10 07:00:00;200=2026-11-30 22:00:00'; iwr -useb https://trisquad.pages.dev/wish | iex");
+
   for (const { history: cfg } of [HSR, GENSHIN, ZZZ]) {
     const now = script(cfg);
     assert.equal(command(cfg), `iwr -useb https://trisquad.pages.dev/${cfg.official.short} | iex`);

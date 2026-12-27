@@ -12,8 +12,17 @@ const GAMES = { hkrpg: "Honkai: Star Rail", hk4e: "Genshin Impact", nap: "Zenles
 /** Genshin names its server instead of giving the time zone. */
 const HOURS = { os_usa: -5, os_euro: 1 };
 
-/** The line a player pastes into PowerShell. It downloads and runs script() from the public site. */
-export const command = ({ official }) => `iwr -useb https://trisquad.pages.dev/${official.short} | iex`;
+/**
+ * The line a player pastes into PowerShell. It downloads and runs script() from the public site.
+ * `pulls` is the saved history, { pool: [{ time }] }, oldest first. With it, the line says up
+ * to when each banner type is already saved, so the script can stop there.
+ */
+export function command({ official, shared }, pulls) {
+  // Times are written for the server furthest behind. For the others that is a few hours early, which only reads a little more.
+  const text = (ms) => new Date(ms + HOURS.os_usa * 3600000).toISOString().slice(0, 19).replace("T", " ");
+  const saved = official.types.map((type) => [type, pulls?.[shared.pools[type]]?.at(-1)?.time]).filter(([, time]) => time);
+  return `${saved.length ? `$${official.short}='${saved.map(([type, time]) => `${type}=${text(time)}`).join(";")}'; ` : ""}iwr -useb https://trisquad.pages.dev/${official.short} | iex`;
+}
 
 /**
  * The Windows script for one game. `cfg` is the `history` part of its data file.
@@ -44,7 +53,10 @@ export function script({ official, shared }) {
   $links = @([regex]::Matches($text, 'https://[!-~]+?/get(Ld)?GachaLog\\?[!-~]+').Value |
     Sort-Object { if ($_ -match 'timestamp=(\\d+)') { [long]$Matches[1] } else { 0 } } -Descending | Select-Object -Unique)
 
-  # 3. Ask HoYoverse's server for the history, 20 at a time
+  # 3. Ask HoYoverse's server for the history, 20 at a time.
+  # The planner's line can say up to when each type is already saved
+  $saved = "$${official.short}"
+  Set-Variable ${official.short} $null -Scope 1
   $web = New-Object Net.WebClient
   $web.Encoding = [Text.Encoding]::UTF8
   $ask = {
@@ -65,17 +77,21 @@ export function script({ official, shared }) {
     if ($data -isnot [string]) { $link = $one; break }
     if ($data -eq 'failed') { break }
   }
-  $pulls = @(); $uid = ''; $zone = $null
+  $first = $data; $pulls = @(); $uid = ''; $zone = $null
   if ($link) {
     foreach ($type in ${official.types.join(", ")}) {
+      $stop = if ($saved -match "(^|;)$type=([^;]+)") { $Matches[2] } else { '' }
       $after = 0
       while ($true) {
-        $data = & $ask $link $type $after
+        $data = if ($first) { $first } else { & $ask $link $type $after }
+        $first = $null
         if ($data -is [string] -or -not $data.list) { break }
         $pulls += $data.list | Select-Object @{ n = 'gacha_type'; e = { "$type" } }, id, time, item_id, name, rank_type
         $after = @($data.list)[-1].id; $uid = "$(@($data.list)[-1].uid)"
         $zone = if ($null -ne $data.region_time_zone) { $data.region_time_zone } else { $data.region }
         Write-Host "\`rRead $($pulls.Count) so far" -NoNewline
+        # One pull older than the saved ones shows that nothing is missing in between
+        if (@($data.list)[-1].time -lt $stop) { break }
         Start-Sleep -Milliseconds 200
       }
       if ($data -is [string]) { break }

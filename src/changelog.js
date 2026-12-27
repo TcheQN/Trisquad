@@ -6,6 +6,13 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Faster import from the game",
+    items: [
+      "**Importing from the game is faster.** After the first import, the next ones only read what's new.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Genshin squads and pulls straight from the game",
     items: [
       "**Plan Genshin squads.** Spiral Abyss, Imaginarium Theater and Stygian Onslaught, with enemies, special conditions and suggested squads.",

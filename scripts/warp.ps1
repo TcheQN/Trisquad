@@ -19,7 +19,10 @@
   $links = @([regex]::Matches($text, 'https://[!-~]+?/get(Ld)?GachaLog\?[!-~]+').Value |
     Sort-Object { if ($_ -match 'timestamp=(\d+)') { [long]$Matches[1] } else { 0 } } -Descending | Select-Object -Unique)
 
-  # 3. Ask HoYoverse's server for the history, 20 at a time
+  # 3. Ask HoYoverse's server for the history, 20 at a time.
+  # The planner's line can say up to when each type is already saved
+  $saved = "$warp"
+  Set-Variable warp $null -Scope 1
   $web = New-Object Net.WebClient
   $web.Encoding = [Text.Encoding]::UTF8
   $ask = {
@@ -42,17 +45,21 @@
     if ($data -isnot [string]) { $link = $one; break }
     if ($data -eq 'failed') { break }
   }
-  $pulls = @(); $uid = ''; $zone = $null
+  $first = $data; $pulls = @(); $uid = ''; $zone = $null
   if ($link) {
     foreach ($type in 11, 12, 21, 22, 1) {
+      $stop = if ($saved -match "(^|;)$type=([^;]+)") { $Matches[2] } else { '' }
       $after = 0
       while ($true) {
-        $data = & $ask $link $type $after
+        $data = if ($first) { $first } else { & $ask $link $type $after }
+        $first = $null
         if ($data -is [string] -or -not $data.list) { break }
         $pulls += $data.list | Select-Object @{ n = 'gacha_type'; e = { "$type" } }, id, time, item_id, name, rank_type
         $after = @($data.list)[-1].id; $uid = "$(@($data.list)[-1].uid)"
         $zone = if ($null -ne $data.region_time_zone) { $data.region_time_zone } else { $data.region }
         Write-Host "`rRead $($pulls.Count) so far" -NoNewline
+        # One pull older than the saved ones shows that nothing is missing in between
+        if (@($data.list)[-1].time -lt $stop) { break }
         Start-Sleep -Milliseconds 200
       }
       if ($data -is [string]) { break }

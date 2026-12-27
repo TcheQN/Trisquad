@@ -11,6 +11,9 @@ import { inTimeOrder, income, moment, mustPrecede, rolls, simulate } from "./mat
 
 const DATA = { hsr: HSR, genshin: GENSHIN, zzz: ZZZ };
 const STORE_KEY = "gacha-planner:v1";
+// HoYoverse's history address refuses requests from a public site's pages. Sending
+// them through a server would hand it players' keys, so only the local app has this.
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
@@ -210,7 +213,7 @@ export function createPage({ root, game, esc }) {
         <form id="gp-stardb" class="gp-get"><label class="f" for="gp-uid"><span>Your UID</span><input id="gp-uid" type="text" inputmode="numeric" autocomplete="off" maxlength="10" value="${esc(getUid(game().id))}"></label>
           <button class="btn" type="submit" ${busy ? "disabled" : ""}>Import from StarDB</button></form>
         <p class="hint">Sends the UID to stardb.gg and reads the public history there. If yours isn't there yet, <a href="${esc(cfg.stardb.page)}" target="_blank" rel="noopener">add it on StarDB</a> first. StarDB shows histories to anyone who has the UID.</p>
-        <h3>From the game, on Windows</h3>
+        ${LOCAL ? `<h3>From the game, on Windows</h3>
         <p class="hint">Reads ${esc(cfg.official.reach)} straight from HoYoverse and adds it to a history you've already imported. For older ${esc(data().rolls)}, import from StarDB or a file first.</p>
         <details id="gp-link" ${linkOpen ? "open" : ""}><summary>Show the steps</summary><ol class="gp-steps">
           <li>On this PC, open the game and go to ${esc(cfg.official.open)}. Wait until the list shows.</li>
@@ -220,7 +223,7 @@ export function createPage({ root, game, esc }) {
           <li><form id="gp-game" class="gp-get"><label class="f" for="gp-pasted"><span>Paste what it copied</span><textarea id="gp-pasted" rows="2" autocomplete="off" spellcheck="false" required></textarea></label>
             <button class="btn" type="submit" ${busy ? "disabled" : ""}>Read my ${esc(data().rolls)}</button></form></li></ol>
           <p class="alert">The link holds a temporary key to your ${esc(data().roll)} records. The planner sends it only to HoYoverse, uses it once and doesn't save it. Don't share it with anyone or post it in a chat.</p>
-          <p class="hint">HoYoverse hasn't approved this. Its terms broadly restrict copying data from its services without permission, though they don't mention ${esc(data().roll)} trackers. Whether to use it is up to you.</p></details>
+          <p class="hint">HoYoverse hasn't approved this. Its terms broadly restrict copying data from its services without permission, though they don't mention ${esc(data().roll)} trackers. Whether to use it is up to you.</p></details>` : ""}
         <h3>From a file</h3>
         <label class="f" for="gp-file"><span>${cfg.paimon ? "Paimon.moe export, or UIGF" : `UIGF${cfg.shared.game === "hkrpg" ? " or SRGF" : ""}, from a history tool`}</span><input id="gp-file" type="file" accept=".json,application/json" data-gp="file"></label>
         <p class="hint">${cfg.paimon ? 'On <a href="https://paimon.moe/settings" target="_blank" rel="noopener">Paimon.moe\'s settings</a>, export your data and pick the downloaded <code>paimon-moe-local-data.json</code>. ' : ""}Files are read in this browser and aren't sent anywhere.</p>`}

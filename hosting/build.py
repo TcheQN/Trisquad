@@ -35,8 +35,6 @@ swap("index.html", "A fan project, not affiliated with HoYoverse.",
 swap("index.html", "Everything you enter stays in this browser.</footer>",
      "What you enter is saved only in this browser. When you import by UID, the UID is sent to Enka.Network (through this site) or StarDB to look it up. "
      '<a href="notices.txt">Licences and credits</a></footer>')
-if (site / "src/gacha/game-link.js").exists():
-    swap("index.html", "or StarDB to look it up. ", "or StarDB to look it up. A pull history link from the game goes only to HoYoverse's own servers and isn't saved. ")
 swap("index.html", '<link rel="icon"',
      '<meta name="robots" content="noindex">\n<meta name="description" content="Unofficial fan-made endgame squad planner for Honkai: Star Rail, Zenless Zone Zero and Genshin Impact.">\n<link rel="icon"')
 

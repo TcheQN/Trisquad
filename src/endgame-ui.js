@@ -1,6 +1,7 @@
 // Endgame state on the page: the part under each mode card, alerts and data updates.
 import { getUid } from "./uids.js";
 import { importRecords as importGenshin, isOurs as isGenshin, mergeGear } from "./games/genshin/records.js";
+import { importRecords as importZenless, isOurs as isZenless } from "./games/zzz/records.js";
 import { GAMES } from "./games/index.js";
 import { cycleStatus, doneKey, gameDay, guessServer, serverClock, serverOfUid, timeLeft } from "./endgame.js";
 
@@ -56,7 +57,7 @@ export function createEndgame(ctx) {
     const f = feed(), last = ctx.importedAt(), files = !!game().fetchCycles;
     root.innerHTML = `<div class="eg-alerts">${alerts()}
       ${LOCAL && files && f.pending ? `<p class="alert">Anomaly Arbitration may have a new cycle. The community data gives no dates for it, so check in game first. <button class="link" data-eg="pending">It's live, load it</button></p>` : ""}</div>
-      <div class="eg-actions"><button class="btn" data-action="hoyolab">${last ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>
+      <div class="eg-actions">${game().noResults ? "" : `<button class="btn" data-action="hoyolab">${last ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>`}
         ${LOCAL && files ? `<button class="btn ghost" data-eg="update" ${busy ? "disabled" : ""}>Check for new data</button>` : ""}</div>
       <p class="hint" id="eg-msg" role="status">${esc(message || [last && `Your results were last updated ${when(last)}.`, files && `Enemy data checked ${when(Math.max(f.checked || 0, game().shipped?.checked || 0))}.`].filter(Boolean).join(" "))}</p>`;
   }
@@ -87,6 +88,7 @@ export function createEndgame(ctx) {
     const clock = (own) => serverClock(own || server(), Date.now());
     let data = null;
     try { data = JSON.parse(text); } catch { /* Star Rail's reader says what is wrong */ }
+    if (isZenless(data)) return importZenless(data);
     return isGenshin(data) ? importGenshin(data, clock) : GAMES.hsr.importRecords(text, clock);
   }
 
@@ -108,9 +110,19 @@ export function createEndgame(ctx) {
     return `Imported ${[n && count(n, "Genshin character"), k && `${count(k, "endgame result")}, which the gacha planner now counts`].filter(Boolean).join(" and ")}.${r.missing ? ` ${r.missing}` : ""}`;
   }
 
+  /** Applies Zenless agents. Someone whose own page wasn't opened keeps the gear they had. */
+  function applyZenless(r) {
+    const at = Date.now(), was = state.hoyo?.zzz || {}, n = r.found.length, geared = r.found.filter((f) => f.gear).length;
+    ctx.addRoster(r.found, "zzz");
+    state.hoyo = { ...state.hoyo, zzz: { ...was, at, ...(n ? { avatars: at } : {}), bookmark: r.bookmark || was.bookmark || 0 } };
+    save(); render();
+    return `Imported ${n} agent${n === 1 ? "" : "s"}, ${geared === n ? "with" : `${geared} of them with`} W-Engines and Drive Discs.${r.missing ? ` ${r.missing}` : ""}`;
+  }
+
   /** Applies what readRecords returned, and says what was imported. */
   function applyRecords(r) {
     if (r.game === "genshin") return applyGenshin(r);
+    if (r.game === "zzz") return applyZenless(r);
     if (r.server) state.server = r.server;
     refreshModes();
     let matched = 0;

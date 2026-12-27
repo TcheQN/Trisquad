@@ -31,7 +31,7 @@ export function createUpgrades({ game, esc, fightOf }) {
 
   function html(id) {
     turn++;
-    const mine = ++drawn, g = game(), levels = !!g.formulas?.upgradeBench, copies = !!g.copyGains && g.words?.rank;
+    const mine = ++drawn, g = game(), levels = !!g.formulas?.upgradeBench, copies = !g.noCopyList && !!g.copyGains && g.words?.rank;
     if (!levels && !copies) return "";
     // The card is on the page once the caller is done.
     if (copies) setTimeout(() => { if (mine === drawn && root()) copiesOf(id, mine); });

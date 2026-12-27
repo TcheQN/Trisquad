@@ -10,7 +10,8 @@ Trisquad is an unofficial, non-commercial fan project. It is not affiliated with
 
 | | Honkai: Star Rail | Genshin Impact | Zenless Zone Zero |
 | --- | --- | --- | --- |
-| Squad planner | Yes | Not yet | Not yet |
+| Character import | Yes | Yes | Yes |
+| Squad planner | Yes | Yes | Yes |
 | Gacha planner | Yes | Yes | Yes |
 
 **Squad planner (Star Rail)**
@@ -74,6 +75,19 @@ Genshin has its own engine in `vendor/genshin-optimizer/engine.js`, about 2 MB, 
 A character's card can search the relics you have for the mix with the most damage against the selected enemy, with their squad and bonuses. It covers damage dealers only, because a support's worth isn't its own damage. By default it keeps the current SPD and Energy Regen, which the damage of one rotation doesn't show, and leaves the relics of characters in this mode's squads alone.
 
 Code: `src/best-relics-ui.js` (the card) and `src/games/hsr/best-relics.js` (the search). The search doesn't try every mix, so a slightly better one can exist. `test/best-relics.test.mjs` compares it with trying everything on small collections.
+
+## Zenless
+
+The damage engine is `vendor/genshin-optimizer/zenless-engine.js`, about 2 MB, from the same project as Genshin's. It loads the first time a squad needs it. Eleven newer agents are empty in that project, so their kits are the planner's own, in `vendor/genshin-optimizer/build/zzz-kits.ts`.
+
+- `src/games/zzz/rotations.js` holds a simplified round of about 40 seconds for each agent, and `formulas.js` turns it into damage. How often Attribute Anomalies, Disorder, Vortex and Abloom happen is worked out from the buildup, and is a rough guess.
+- Kafka, Robin and Sunbringer have no formulas yet, and some W-Engines and Drive Disc sets are missing too. The damage table names them.
+- Modes, enemies and suggested squads are written by hand in `cycles.js`, `bonuses.js` and `squads.js`, with their sources at the top. Both modes change every two weeks. A cycle that isn't written down shows empty enemies.
+- Without a listed squad that fits, **Suggest a squad** tries teammates for the best damage dealers and keeps the mix with the most estimated damage. Code: `buildSquad` in `src/suggest.js`.
+- HoYoLAB brings every agent, but gear is on each agent's own page, so the bookmark opens those one after another. Endgame results aren't read. Code: `records.js`.
+- Public showcases come from Enka.Network, with W-Engines, Drive Discs and skill levels. Code: `src/games/zzz/enka.js` and `gear.js`, which works out Drive Disc values with the formulas in Enka's API-docs.
+- `people.js`, `gear-names.js` and `art.js` in that folder are generated. Run `node tools/update-zenless.mjs` after a new version.
+- The local servers and the public site's worker must forward Zenless without `?info`, which leaves the agents out.
 
 ## Upgrades
 
@@ -184,6 +198,7 @@ Included in this repository:
 | [tesseract.js](https://github.com/naptha/tesseract.js) and [tesseract.js-core](https://github.com/naptha/tesseract.js-core), with the English model | Reading relic screenshots | Apache-2.0, in `vendor/tesseract/` |
 | [MocStats](https://github.com/LvlUrArti/MocStats) by LvlUrArti | Character roles and names | MIT, `hosting/lic/mocstats.txt` |
 | [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer) by frzyc, with skill numbers from [Enka's API docs](https://github.com/EnkaNetwork/API-docs) | Genshin damage formulas, and character, weapon and artifact lists | MIT, `vendor/genshin-optimizer/LICENSE` |
+| Genshin Optimizer's Zenless icons, with names and numbers from Enka's API docs | Zenless attribute and stat icons, and agent, W-Engine and Drive Disc lists | MIT, `vendor/genshin-optimizer/LICENSE` |
 | [Paimon.moe](https://github.com/MadeBaruna/paimon-moe) by Made Baruna | Genshin item names | MIT, `hosting/lic/paimon.txt` |
 | [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) | English enemy and stage names from the game's text files | Game text belongs to HoYoverse |
 
@@ -193,11 +208,12 @@ Loaded or contacted while you use the planner:
 | --- | --- |
 | [MocDataProcessed](https://huggingface.co/datasets/LvlUrArti/MocDataProcessed) by LvlUrArti (MIT), the data behind [Prydwen](https://www.prydwen.gg/star-rail/memory-of-chaos)'s endgame pages | Squads players used |
 | [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) | New cycles, enemies and weaknesses |
-| [Enka.Network](https://enka.network) | Star Rail characters by UID, in-game names and profile pictures for all three games, and banner pictures for Genshin Impact and Zenless Zone Zero |
+| [Enka.Network](https://enka.network) | Characters by UID for all three games, in-game names and profile pictures for all three games, and banner pictures for Genshin Impact and Zenless Zone Zero |
 | [StarDB](https://stardb.gg) | Pull history by UID |
 | HoYoLAB and HoYoverse's pull history address | Imports you start yourself |
 | HSR Optimizer and [StarRailRes](https://github.com/Mar-7th/StarRailRes) (AGPL-3.0) | Star Rail icons and art, and StarRailRes data for UID imports |
-| [StarRailTextures](https://github.com/umaichanuwu/StarRailTextures) and [Nanoka](https://nanoka.cc) | Enemy pictures |
+| [StarRailTextures](https://github.com/umaichanuwu/StarRailTextures) and [Nanoka](https://nanoka.cc) | Star Rail enemy pictures |
+| Nanoka and [Project Yatta](https://gi.yatta.moe) | Genshin enemy pictures and endgame mode badges |
 | Apple's App Store | Game icons |
 | Google Fonts | Bricolage Grotesque, IBM Plex Sans and IBM Plex Mono |
 

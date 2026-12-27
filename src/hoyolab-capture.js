@@ -1,5 +1,5 @@
 // Runs on the HoYoLAB battle records page, started by the user from a bookmark.
-// Star Rail and Genshin have separate pages, and it reads whichever one is open.
+// Each game has its own page, and it reads whichever one is open.
 // Its box links to each page to visit. Pressed on any other site, it only offers those links.
 // It watches the answers the page itself loads and keeps endgame results and
 // characters with their gear. It hands them only to the planner page that made the
@@ -15,7 +15,7 @@ export function capture(planner, sites, version) {
   // A box left by the first bookmark, from before it had a number.
   for (const el of [...document.body.children]) if (Number(el.style?.zIndex) > 2e9 && el.firstChild?.textContent === "Squad Planner") el.remove();
   const site = sites.find((s) => location.origin === new URL(s.records).origin && location.pathname === new URL(s.records).pathname), right = !!site;
-  const { pages, first } = site || { pages: [] }, genshin = site?.id === "genshin";
+  const { pages, first } = site || { pages: [] }, genshin = site?.id === "genshin", zenless = site?.id === "zzz";
   const out = { kind: "squad-planner-hoyolab", game: site?.id, bookmark: version, server: null, records: {}, avatars: [] };
   const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
   const group = (g) => pick(g, ["begin_time", "end_time"]);
@@ -69,8 +69,32 @@ export function capture(planner, sites, version) {
     draw();
   }
 
+  /* Zenless. The list has levels and Mindscapes, and each agent's own page has their gear. */
+  let whose = "", refused = false;
+  const value = (p) => pick(p || {}, ["property_id", "base", "level"]);
+  function takeZenless(url, body) {
+    const m = /\/zzz\/avatar\/(basic|info)(?:\?|$)/.exec(url);
+    if (!m) return;
+    let d = null;
+    try { d = (typeof body === "string" ? JSON.parse(body) : body)?.data; } catch { /* not an answer */ }
+    if (!d?.avatar_list) { refused = true; return; }
+    const query = new URL(url, location.href).searchParams;
+    out.server = query.get("server") || out.server;
+    // The site's own links to these pages say whose they are. That stays here and isn't sent.
+    if (query.get("role_id")) whose = `?role_id=${encodeURIComponent(query.get("role_id"))}&server=${encodeURIComponent(query.get("server") || "")}`;
+    const add = (key, now) => { const ids = new Set(now.map((a) => a.id)); out[key] = [...(out[key] || []).filter((a) => !ids.has(a.id)), ...now]; };
+    if (m[1] === "basic") out.avatars = d.avatar_list.map((a) => pick(a, ["id", "level", "rank"]));
+    else add("details", d.avatar_list.map((a) => ({
+      ...pick(a, ["id", "level", "rank"]), weapon: a.weapon ? pick(a.weapon, ["id", "name", "level", "star", "rarity"]) : null,
+      equip: (a.equip || []).map((e) => ({ ...pick(e, ["id", "level", "rarity", "equipment_type"]), equip_suit: pick(e.equip_suit, ["suit_id"]), main_properties: (e.main_properties || []).map(value), properties: (e.properties || []).map(value) })),
+      skills: (a.skills || []).map((s) => pick(s, ["skill_type", "level"])),
+    })));
+    draw();
+  }
+
   function take(url, body) {
     if (genshin) { takeGenshin(url, body); return; }
+    if (zenless) { takeZenless(url, body); return; }
     const m = /\/hkrpg\/[\w/]*?\b(challenge_story|challenge_boss|challenge_peak|challenge|avatar\/info)(?:\?|$)/.exec(url);
     if (!m) return;
     const query = new URL(url, location.href).searchParams;
@@ -154,10 +178,38 @@ export function capture(planner, sites, version) {
   const has = (p) => (p.key === "avatars" ? out.avatars.length : out.records[p.key]);
   const here = () => right && pages.find((p) => location.hash.split("?")[0] === p.hash);
   let slow = 0, stuck = false;
+  /** Agents whose gear isn't here yet. */
+  const bare = () => { const got = new Set((out.details || []).map((a) => a.id)); return zenless ? out.avatars.filter((a) => !got.has(a.id)) : []; };
+  /** Opens each agent's page in turn, as slowly as a quick reader would. Pressed again, it stops. If HoYoLAB refuses, it stops and asks for nothing more. */
+  let walking = false, blocked = false;
+  const tried = new Set();
+  async function walk() {
+    if (walking) { walking = false; return; }
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms)), page = pages.find((p) => p.each);
+    let missed = 0;
+    walking = true; blocked = refused = false;
+    if (bare().every((a) => tried.has(a.id))) tried.clear();
+    for (let a; walking && (a = bare().find((x) => !tried.has(x.id)));) {
+      tried.add(a.id); draw();
+      const got = () => !bare().some((x) => x.id === a.id);
+      const to = page.each.replace("{id}", a.id) + whose;
+      location.hash = to;
+      for (let i = 0; i < 32 && walking && !got() && !refused; i++) {
+        await wait(250);
+        // The site may keep showing the agent before, so leave the page once and come back.
+        if (i === 11 && !got() && !refused) { location.hash = first; await wait(700); if (walking) location.hash = to; }
+      }
+      missed = got() ? 0 : missed + 1;
+      if (refused || missed >= 3) { blocked = true; break; }
+      await wait(700);
+    }
+    walking = false; draw();
+  }
   /** Opens a page inside the site, which keeps this box. The site loads a page's data only on arrival. */
   function go(p) {
     stuck = false; clearTimeout(slow);
-    slow = setTimeout(() => { if (!has(p)) { stuck = true; draw(); } }, 8000);
+    const late = () => { if (!has(p)) { stuck = true; draw(); } };
+    slow = setTimeout(() => { if (has(p) || !p.also) { late(); return; } location.hash = p.also; slow = setTimeout(late, 8000); }, 8000);
     if (here() === p) { location.hash = first; setTimeout(() => { location.hash = p.hash; }, 700); }
     else location.hash = p.hash;
   }
@@ -179,9 +231,16 @@ export function capture(planner, sites, version) {
     next.style.display = !right || !left.length ? "none" : "";
     next.textContent = to === at ? `Load ${to?.name}` : `Next: ${to?.name}`;
     next.onclick = () => go(to);
-    for (const b of [send, copy]) b.style.display = right && left.length < pages.length ? "" : "none";
-    send.style.background = left.length ? "#2a3054" : "#8f95ff"; send.style.color = left.length ? "#e8eaf7" : "#0e1121";
-    send.textContent = left.length ? "Send what's ready" : "Send to planner"; copy.textContent = "Copy instead"; status.textContent = "";
+    const waiting = !left.length ? bare().length : 0, all = out.avatars.length;
+    if (waiting) {
+      help.textContent = walking ? `Opening each agent's page. ${all - waiting} of ${all} done. Leave this tab open.`
+        : blocked ? `Some pages didn't load, so W-Engines and discs are here for ${all - waiting} of ${all} agents. Wait a few minutes and go on, or send what's ready.`
+        : `Found ${all} agents. Their W-Engines, discs and skills are on each agent's own page. The button opens those one after another, which takes a second or two each.`;
+      next.style.display = ""; next.textContent = walking ? "Stop" : `Read ${waiting} agent${waiting === 1 ? "'s" : "s'"} gear`; next.onclick = walk;
+    }
+    for (const b of [send, copy]) b.style.display = right && (left.length < pages.length || out.details?.length) ? "" : "none";
+    send.style.background = left.length || waiting ? "#2a3054" : "#8f95ff"; send.style.color = left.length || waiting ? "#e8eaf7" : "#0e1121";
+    send.textContent = left.length || waiting ? "Send what's ready" : "Send to planner"; copy.textContent = "Copy instead"; status.textContent = "";
     send.title = `Opens ${host} with your data`;
   }
   draw();
@@ -191,5 +250,5 @@ export function capture(planner, sites, version) {
 }
 
 /** The script for one planner address, which is where "Send to planner" goes. */
-export const script = (planner) => `(${capture.toString()})(${[planner, SITES.map((s) => ({ ...s, pages: s.pages.map(({ key, name, hash }) => ({ key, name, hash })) })), BOOKMARK].map((x) => JSON.stringify(x)).join()})`;
+export const script = (planner) => `(${capture.toString()})(${[planner, SITES.map((s) => ({ ...s, pages: s.pages.map(({ key, name, hash, also, each }) => ({ key, name, hash, also, each })) })), BOOKMARK].map((x) => JSON.stringify(x)).join()})`;
 export const bookmarklet = (planner) => `javascript:${encodeURIComponent(script(planner))}`;

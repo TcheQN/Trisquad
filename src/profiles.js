@@ -40,13 +40,6 @@ export async function fetchProfile(gameId, uid) {
   return { name: String(name).slice(0, 40), level: Number(level) || null, icon };
 }
 
-/** Reads the saved UID's profile now, and keeps it. Throws when there is none. */
-export async function lookUp(gameId) {
-  const uid = getUid(gameId), p = { ...(await fetchProfile(gameId, uid)), uid, at: Date.now() };
-  if (getUid(gameId) === uid) keep(gameId, p);
-  return p;
-}
-
 const asking = new Map();
 /** Looks up a game's profile when it is missing or a week old, or always with `force`. True when something changed. */
 export function refreshProfile(gameId, force = false) {

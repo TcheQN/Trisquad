@@ -6,8 +6,8 @@
 const COMPARE = 12;
 const clamp = (v) => Math.max(0, Math.min(1, v));
 
-/** How ready a character is, from 0 to 1: level, then gear. */
-export const readiness = (entry) => clamp((entry?.level || 1) / 80) * (entry?.gear ? 0.6 + 0.4 * clamp((entry.gear.relics?.length || 0) / 6) : 0.85);
+/** How ready a character is, from 0 to 1: level, then gear. `full` is the level that counts as done. */
+export const readiness = (entry, full = 80) => clamp((entry?.level || 1) / full) * (entry?.gear ? 0.6 + 0.4 * clamp((entry.gear.relics?.length || 0) / 6) : 0.85);
 
 /**
  * pool: [{ id, role, element, power, ready }], without characters used elsewhere.
@@ -17,9 +17,10 @@ export const readiness = (entry) => clamp((entry?.level || 1) / 80) * (entry?.ge
  * damageOf(ids): estimated damage of a squad with its own gear, or null when unknown.
  * Returns { ids, team, swap, weak } or null. `team` is the index in `teams`, and
  * `swap` is { out, in } when one character was replaced. `compared` counts the
- * squads whose estimated damage was compared.
+ * squads whose estimated damage was compared. With `unrated`, a listed squad whose
+ * damage isn't known stays in, and counts as doing that share of the best one's.
  */
-export function suggestSquad({ pool, weak, teams = [], lower = false, last = [], damageOf = null, size = 4, roleOf = () => null }) {
+export function suggestSquad({ pool, weak, teams = [], lower = false, last = [], damageOf = null, size = 4, roleOf = () => null, unrated = 0 }) {
   if (!pool.length) return null;
   const by = new Map(pool.map((c) => [c.id, c]));
   const results = teams.map((t) => t[2]).filter((v) => v !== null);
@@ -55,7 +56,8 @@ export function suggestSquad({ pool, weak, teams = [], lower = false, last = [],
     const close = found.slice(0, COMPARE).map((x) => ({ ...x, damage: damageOf ? damageOf(x.ids) : null }));
     const known = close.filter((x) => x.damage !== null), most = Math.max(...known.map((x) => x.damage), 1);
     for (const x of known) x.score += 0.35 * (x.damage / most);
-    const best = (known.length ? known : close).sort((a, b) => b.score - a.score)[0];
+    if (known.length) for (const x of close) if (x.damage === null) x.score += 0.35 * unrated;
+    const best = (known.length && !unrated ? known : close).sort((a, b) => b.score - a.score)[0];
     return { ids: best.ids, team: best.team, swap: best.swap, compared: known.length };
   }
 
@@ -65,4 +67,35 @@ export function suggestSquad({ pool, weak, teams = [], lower = false, last = [],
   const picks = [...dps.slice(0, 1), ...support.slice(0, size - 2), ...sustain.slice(0, 1)];
   for (const c of [...dps, ...support, ...sustain]) { if (picks.length >= size) break; if (!picks.includes(c)) picks.push(c); }
   return { ids: picks.slice(0, size).map((c) => c.id), team: -1, swap: null };
+}
+
+const TRIED = 8, KEPT = 4;
+/**
+ * A squad of three for when no listed one fits: the best damage dealers with the
+ * teammates that add the most estimated damage. Tries pairs first, then a third for
+ * the best pairs. `pause` lets the page draw between estimates. Same input and
+ * answer as suggestSquad. null when there is no damage dealer with a known kit.
+ */
+export async function buildSquad({ pool, weak, damageOf, pause = () => {} }) {
+  const rank = (c) => c.ready + (weak.has(c.element) ? 0.1 : 0), best = (list, n) => [...list].sort((a, b) => rank(b) - rank(a)).slice(0, n);
+  const leads = best(pool.filter((c) => c.role === "dps" && damageOf([c.id]) !== null), 2), tried = new Map();
+  if (!leads.length) return null;
+  const rate = async (ids) => {
+    const key = [ids[0], ...ids.slice(1).sort()].join();
+    if (!tried.has(key)) { await pause(); tried.set(key, { ids, damage: damageOf(ids) }); }
+    return tried.get(key);
+  };
+  const sorted = (list) => list.filter((x) => x.damage !== null).sort((a, b) => b.damage - a.damage);
+  let top = null;
+  for (const lead of leads) {
+    const others = pool.filter((c) => c.id !== lead.id), helpers = others.filter((c) => c.role !== "dps");
+    const mates = [...best(helpers, TRIED - 2), ...best(others.filter((c) => c.role === "dps"), 2)];
+    const pairs = [];
+    for (const c of mates) pairs.push(await rate([lead.id, c.id]));
+    const [first, ...rest] = sorted(pairs), trios = [];
+    for (const x of rest.slice(0, KEPT)) trios.push(await rate([lead.id, first.ids[1], x.ids[1]]));
+    const found = sorted(trios)[0] || first || (await rate([lead.id]));
+    if (!top || found.damage > top.damage) top = found;
+  }
+  return { ids: top.ids, team: -1, swap: null, built: true, compared: tried.size };
 }

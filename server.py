@@ -12,9 +12,8 @@ import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-# The only lookups that are forwarded. Star Rail's and Genshin's answers
-# include the showcase. ZZZ asks for the profile alone.
-ENKA = {"hsr": "https://enka.network/api/hsr/uid/{}", "zzz": "https://enka.network/api/zzz/uid/{}?info",
+# The only lookups that are forwarded. Each answer has the profile and the showcase.
+ENKA = {"hsr": "https://enka.network/api/hsr/uid/{}", "zzz": "https://enka.network/api/zzz/uid/{}",
         "genshin": "https://enka.network/api/uid/{}"}
 UID = re.compile(r"/api/(hsr|zzz|genshin)/uid/(\d{9,10})")
 CACHE_SECONDS = 60

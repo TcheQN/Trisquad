@@ -18,6 +18,5 @@ assert.deepEqual(await importFrom(by("rolls-hsr"), ctx), { status: "done", messa
 const other = await importFrom(by("rolls-zzz"), ctx); assert.equal(other.status, "ask"); assert.deepEqual(await other.go(), { status: "done", message: "zzz true" });
 assert.equal((await importFrom(by("rolls-genshin"), ctx)).status, "no-uid");
 assert.deepEqual(await importFrom(by("showcase"), { ...ctx, readShowcase: async () => { throw new Error("Rate limited."); } }), { status: "failed", message: "Rate limited." });
-assert.deepEqual(await importFrom(by("profile-zzz"), { ...ctx, profile: async () => ({ name: "Someone", level: 60 }) }), { status: "done", message: "Someone, level 60." });
-assert.equal((await importFrom(by("profile-zzz"), { ...ctx, profile: async () => { throw new Error("404"); } })).status, "failed");
+assert.deepEqual(await importFrom(by("showcase-zzz"), { ...ctx, roster: () => ({}), readShowcase: async (uid, gameId) => ({ found: [hero(`${gameId}${uid}`)] }), addShowcase: (r, gameId) => `${gameId} ${r.found[0].character.id}` }), { status: "done", message: "zzz zzz1000000002" });
 console.log("all import-everything checks passed");

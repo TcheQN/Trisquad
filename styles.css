@@ -95,6 +95,8 @@ button { cursor: pointer; }
 main { display: grid; gap: 16px; grid-template-columns: 1fr; }
 @media (min-width: 900px) { main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .wide { grid-column: 1 / -1; } }
 .stack { display: grid; gap: 16px; min-width: 0; }
+/* A game that has characters but no squads yet. */
+#page-soon { margin-bottom: 16px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
 .lede { margin: 0; color: var(--muted); }
 .conds { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
@@ -128,6 +130,7 @@ main { display: grid; gap: 16px; grid-template-columns: 1fr; }
 .chip.on { color: var(--ink); border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
 .el-physical { --c: var(--e-physical); } .el-fire { --c: var(--e-fire); } .el-ice { --c: var(--e-ice); }
 .el-lightning { --c: var(--e-lightning); } .el-wind { --c: var(--e-wind); } .el-quantum { --c: var(--e-quantum); } .el-imaginary { --c: var(--e-imaginary); }
+.el-electric { --c: var(--e-hydro); } .el-ether { --c: var(--e-lightning); } .el-lumiflux { --c: var(--e-imaginary); }
 .el-pyro { --c: var(--e-fire); } .el-cryo { --c: var(--e-ice); } .el-electro { --c: var(--e-lightning); } .el-anemo { --c: var(--e-wind); } .el-geo { --c: var(--e-imaginary); } .el-hydro { --c: var(--e-hydro); } .el-dendro { --c: var(--e-dendro); }
 
 
@@ -273,7 +276,7 @@ dialog > .chead { align-items: center; justify-content: flex-start; }
 #rs-list textarea { display: block; width: 100%; margin: 6px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: inherit; font: .9rem/1.4 var(--mono); }
 #character summary { cursor: pointer; font-weight: 600; margin: 8px 0; }
 
-.dmg td small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.5; margin-top: 2px; white-space: normal; } .dmg td small span { white-space: nowrap; } @media (max-width: 480px) { .dmg .bar { width: 60px; min-width: 0; margin-left: auto; } }
+.dmg td small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.5; margin-top: 2px; white-space: normal; } .dmg td small span:not(.warn) { white-space: nowrap; } @media (max-width: 480px) { .dmg .bar { width: 60px; min-width: 0; margin-left: auto; } }
 .dmg td small b { font-family: var(--mono); font-weight: 500; }
 
 .best-opts { display: grid; gap: 10px; align-items: end; justify-items: start; } .best-opts select { max-width: 100%; }

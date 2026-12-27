@@ -48,7 +48,7 @@ const SQUAD = [
     if (!$("#settings").open) { await h.click('#topmenu [data-action="settings"]'); h.top(); }
     await h.click('#settings [data-set="page"][data-id="uids"]');
   }, leave: closeDialogs, text: "<p>The server under <b>General</b> sets when cycles end for you. Save your UIDs under <b>My UIDs and imports</b>, then <b>Import everything</b> brings in your Star Rail showcase and your pull histories at once.</p><p>They're saved only in this browser, and sent to Enka.Network or StarDB to look up your data.</p>" },
-  { title: "You're ready", text: "<p>Start by importing your characters. <b>How to use</b> in the menu opens this guide again.</p><p>The squad planner covers Honkai: Star Rail and Genshin Impact. The gacha planner covers all three games.</p>", next: "gacha", nextLabel: "See the gacha planner" },
+  { title: "You're ready", text: "<p>Start by importing your characters. <b>How to use</b> in the menu opens this guide again.</p><p>The squad planner and the gacha planner cover all three games.</p>", next: "gacha", nextLabel: "See the gacha planner" },
 ];
 
 const GACHA = [

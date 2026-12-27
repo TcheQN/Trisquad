@@ -37,10 +37,10 @@ export function createRoster(ctx) {
       <button data-ro="all" data-where="${where}" data-key="${key}" class="${f[key].length ? "" : "on"}" aria-pressed="${!f[key].length}" title="Any">✱</button>
       ${items.map(([v, html, name]) => `<button data-ro="filter" data-where="${where}" data-key="${key}" data-v="${v}" class="${f[key].includes(v) ? "on" : ""}" aria-pressed="${f[key].includes(v)}" title="${esc(name)}">${html}</button>`).join("")}</div>`;
     return `<div class="filters"><input type="search" id="${where}-search" data-ro="search" data-where="${where}" placeholder="Search characters…" aria-label="Search characters" value="${esc(f.text)}" autocomplete="off">
-      ${group("rarity", g.rarities.map((r) => [r, `<b class="s${r}">${r}★</b>`, `${r} stars`]))}
+      ${group("rarity", g.rarities.map((r) => (g.rarityName ? [r, `<b class="s${r}">${g.rarityName(r)}</b>`, `${g.rarityName(r)}-Rank`] : [r, `<b class="s${r}">${r}★</b>`, `${r} stars`])))}
       ${group("element", g.elements.map((e) => [e, el(e), e]))}
       ${group("type", g.types.map((t) => [t, img(g.icons.type(t), { alt: t, cls: "ic white", size: 22 }), t]))}
-      ${group("role", Object.entries(ROLES).map(([k, v]) => [k, v, v]))}
+      ${group("role", Object.entries(g.roles || ROLES).map(([k, v]) => [k, v, v]))}
       <button class="reset" data-ro="reset" data-where="${where}">✕ Reset</button></div>`;
   }
 
@@ -72,7 +72,7 @@ export function createRoster(ctx) {
         ${g.importRecords ? `<div class="hoyo"><div><b>${last ? "Update your characters" : "Import all your characters"}</b><span>${last ? `Saved in this browser. Last updated ${esc(new Date(last).toLocaleString())}.` : esc(g.words.hoyolab)}</span></div>
           <span class="acts"><button class="btn" data-action="hoyolab">${last ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>${last ? ' <button class="btn ghost" data-action="hoyolab-status">What\'s missing</button>' : ""}</span></div>` : ""}
         <form class="import" id="import-form">
-          <label class="f" for="uid"><span>Or import your public showcase by UID</span><input id="uid" inputmode="numeric" autocomplete="off" placeholder="9 or 10 digit UID" value="${esc(getUid(state.gameId))}"></label>
+          <label class="f" for="uid"><span>${g.importRecords ? "Or import" : "Import"} your public showcase by UID</span><input id="uid" inputmode="numeric" autocomplete="off" placeholder="9 or 10 digit UID" value="${esc(getUid(state.gameId))}"></label>
           <button class="btn ghost" type="submit">Import</button></form>
       </div>
       <p class="hint" id="import-msg" role="status"></p>
@@ -101,7 +101,7 @@ export function createRoster(ctx) {
     const field = (key, label, v, step = 1) => `<label class="f" for="r-${key}"><span>${label}</span><input id="r-${key}" data-action="stat" data-id="${esc(c.id)}" data-k="${key}" type="number" step="${step}" value="${v}"></label>`;
     const sheet = Object.entries(r.gear?.sheet || {}), real = g.formulas && r.gear?.relics?.length;
     const info = `<h2 id="h-char">${esc(c.name)}</h2><p>${el(c.element, 26)} ${esc(c.element)} ${img(g.icons.type(g.typeOf(c)), { cls: "ic white", size: 26, name: " " })} ${esc(g.typeOf(c))}</p>
-        <p>${"★".repeat(c.rarity || 5)} · ${ROLES[g.roleOf(c)]}${mine ? ` · <span id="r-now">${esc(levels(r))}</span>` : ""}</p>`;
+        <p>${[g.rarityName ? `${g.rarityName(c.rarity)}-Rank` : "★".repeat(c.rarity || 5), (g.roles || ROLES)[g.roleOf(c)]].filter(Boolean).join(" · ")}${mine ? ` · <span id="r-now">${esc(levels(r))}</span>` : ""}</p>`;
     box.innerHTML = `${ctx.art.html(`${state.gameId}:${c.id}`, c.rarity || 5, g.icons.splash(c, mine), info, img(g.icons.portrait(c, mine), { cls: "portrait", size: 150, name: c.name }))}
       ${mine ? `<div class="cbody">
         ${sheet.length ? `<h3>Stats</h3><ul class="sheet">${sheet.map(([k, v]) => `<li>${img(g.icons.stat(k), { cls: "ic white", size: 20, name: " " })}<span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : ""}

@@ -13,12 +13,12 @@ export function createImport({ read, apply, changed = () => {} }) {
   const body = document.createElement("div");
   box.append(body);
   body.innerHTML = `
-    <p class="note">Brings in all your characters with stats, skill levels, light cones and relics, plus your endgame stars and squads. For Genshin it reads characters, Constellations, weapons and endgame results. You sign in on HoYoLAB itself, so this planner never sees your login.</p>
+    <p class="note">Brings in all your characters with stats, skill levels, light cones and relics, plus your endgame stars and squads. For Genshin it reads characters, Constellations, weapons and endgame results. For Zenless it reads agents, Mindscapes, W-Engines, Drive Discs and skills. You sign in on HoYoLAB itself, so this planner never sees your login.</p>
     <ol class="hy-steps">
       <li><b>Once:</b> drag this to your bookmarks bar. <a class="btn ghost" id="hy-mark" href="#">Trisquad import</a>
-        <p class="hint">Ctrl+Shift+B shows the bar.${/Firefox\//.test(navigator.userAgent) ? " You can also right-click it and choose Bookmark Link." : ""} <b>Already have a bookmark from before?</b> Delete it and drag this one instead, because the old one can't read Genshin.</p></li>
-      <li>Open your battle records on HoYoLAB, and sign in there if it asks: <a class="btn" href="${HOME.hsr}" target="_blank" rel="noopener">Star Rail</a> <a class="btn" href="${HOME.genshin}" target="_blank" rel="noopener">Genshin</a> If the page was already open, reload it.</li>
-      <li>Press the bookmark. A small box shows each page to open, with links. Press <b>Next</b> until all are ticked. Each game is a separate trip.</li>
+        <p class="hint">Ctrl+Shift+B shows the bar.${/Firefox\//.test(navigator.userAgent) ? " You can also right-click it and choose Bookmark Link." : ""} <b>Already have a bookmark from before?</b> Delete it and drag this one instead, because the old one can't read Zenless.</p></li>
+      <li>Open your battle records on HoYoLAB, and sign in there if it asks: <a class="btn" href="${HOME.hsr}" target="_blank" rel="noopener">Star Rail</a> <a class="btn" href="${HOME.genshin}" target="_blank" rel="noopener">Genshin</a> <a class="btn" href="${HOME.zzz}" target="_blank" rel="noopener">Zenless</a> If the page was already open, reload it.</li>
+      <li>Press the bookmark. A small box shows each page to open, with links. Press <b>Next</b> until all are ticked. For Zenless, also press <b>Read agents' gear</b>. Each game is a separate trip.</li>
       <li>Press <b>Send to planner</b>. Your data opens here, ready to confirm. It is copied too, so if nothing arrives, press this: <button class="btn ghost" data-hy="paste">Paste</button></li></ol>
     <p id="hy-msg" role="status"></p>
     <footer><button class="btn" data-hy="import" disabled>Import</button></footer>

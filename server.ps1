@@ -11,9 +11,8 @@ $sep = [IO.Path]::DirectorySeparatorChar
 $root = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd($sep) + $sep
 $types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.json' = 'application/json'; '.png' = 'image/png'; '.jpg' = 'image/jpeg'; '.svg' = 'image/svg+xml' }
 $cache = @{}
-# The only lookups that are forwarded. Star Rail's and Genshin's answers include the showcase.
-# ZZZ asks for the profile alone.
-$enka = @{ 'hsr' = 'https://enka.network/api/hsr/uid/{0}'; 'zzz' = 'https://enka.network/api/zzz/uid/{0}?info'; 'genshin' = 'https://enka.network/api/uid/{0}' }
+# The only lookups that are forwarded. Each answer has the profile and the showcase.
+$enka = @{ 'hsr' = 'https://enka.network/api/hsr/uid/{0}'; 'zzz' = 'https://enka.network/api/zzz/uid/{0}'; 'genshin' = 'https://enka.network/api/uid/{0}' }
 
 function Send-Bytes($context, [int]$status, [string]$type, [byte[]]$body) {
   $response = $context.Response

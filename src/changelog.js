@@ -6,6 +6,17 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "The Zenless squad planner",
+    items: [
+      "**Plan squads for Shiyu Defense and Deadly Assault.** You see each boss with its weaknesses and special conditions, squads that suit it, and a suggestion from the agents you own.",
+      "**Damage estimates use your agents' real gear.** They count skills, Mindscapes, W-Engines, Drive Discs, squad buffs and the current endgame effects.",
+      "**Import all your Zenless agents from HoYoLAB.** Make the bookmark again first, because the old one can't read Zenless.",
+      "**Import your Zenless Zone Zero showcase by UID.** It brings in the agents on your in-game profile, with their Mindscapes, W-Engines and Drive Discs.",
+      "**The gacha planner counts those agents and W-Engines** as ones you already have.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Battle pass picks and your guarantee",
     items: [
       "**See which battle pass weapon to pick.** The gacha planner ranks the ones on the paid pass by what each adds for your characters, and tells you when a free weapon does as much. For Star Rail and Genshin.",

@@ -1,5 +1,5 @@
 // What the HoYoLAB import has brought in, and what is missing, for the HoYoLAB tab in Settings.
-import { BOOKMARK, GENSHIN_PAGES, PAGES, pageUrl } from "./hoyolab-pages.js";
+import { BOOKMARK, GENSHIN_PAGES, PAGES, ZENLESS_PAGES, pageUrl } from "./hoyolab-pages.js";
 
 const names = (list) => (list.length > 5 ? `${list.slice(0, 4).join(", ")} and ${list.length - 4} more` : list.join(", ").replace(/, ([^,]*)$/, " and $1"));
 
@@ -49,6 +49,15 @@ export function genshinStatus({ people, modes, last, saved = {} }) {
     rows.push({ id: m.id, name: p.name, at: got ? r.at || last : null, tone: got ? "ok" : "none", text: got ? `${did}. ${paid}.` : "Not imported for the current cycle.", ...(got && r.earned >= r.of ? {} : { link: pageUrl(p), linkText: got ? "Open to update" : `Open ${p.name}` }) });
   }
   return rows;
+}
+
+/** The same rows for Zenless. Its endgame results aren't read. */
+export function zenlessStatus({ people, saved = {} }) {
+  const at = saved.avatars || null, n = at ? people.length : 0, link = pageUrl(ZENLESS_PAGES[0]), geared = at ? people.filter((p) => p.gear).length : 0, all = n > 0 && geared === n;
+  return [
+    { id: "characters", name: "Agents, levels and Mindscapes", tone: n ? "ok" : "none", text: n ? `${n} agent${n === 1 ? "" : "s"}.` : "Not imported yet.", at, ...(n ? {} : { link, linkText: "Open your agents" }) },
+    { id: "gear", name: "W-Engines, Drive Discs and skills", tone: all ? "ok" : geared ? "part" : "none", text: geared ? `${all ? `All ${n}` : `${geared} of ${n}`} agents.${all ? "" : " Press Read agents' gear in the bookmark's box to get the rest."}` : "Not imported yet. Press Read agents' gear in the bookmark's box.", at: geared ? at : null, ...(all || !n ? {} : { link, linkText: "Open your agents" }) },
+  ];
 }
 
 /** Whether the last import may have come from a bookmark that should be replaced. Older versions didn't note which one it was. 0 means none was used. */

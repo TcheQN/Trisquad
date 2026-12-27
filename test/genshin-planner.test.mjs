@@ -10,9 +10,11 @@ assert.deepEqual(Object.keys(g.words).filter((k) => !(k in GAMES.hsr.words)), []
 // Every day has a stage and an enemy to show, also in cycles that aren't written down yet
 for (const day of ["2026-12-27", "2027-01-05", "2027-01-20", "2027-06-01"]) for (const m of g.cyclesFor(day)) {
   assert.ok(m.stages.length, `${m.id} ${day}`);
+  assert.ok(g.icons.mode(m.id).length, `${m.id} has a badge`);
   for (const s of m.stages) {
     assert.ok(s.name && s.buff && s.enemies.length);
     for (const e of s.enemies) assert.ok(e.weaknesses.every((x) => g.elements.includes(x)), e.id);
+    for (const e of s.enemies) assert.ok(e.id === "unknown" || g.icons.enemy(e).length, `${e.id} needs a picture in icons.js`);
     for (const n of s.only?.guests || []) assert.ok(names.has(n), n);
   }
 }

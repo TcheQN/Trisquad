@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 const data = new Map(); globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
 const { setUid } = await import("../src/uids.js");
-const { fetchProfile, lookUp, profileOf, refreshProfile } = await import("../src/profiles.js");
+const { fetchProfile, profileOf, refreshProfile } = await import("../src/profiles.js");
 let calls = [], fail = false;
 const answers = [[/\/api\/hsr\//, { detailInfo: { nickname: "Star", level: 70, headIcon: 11 } }], [/\/api\/zzz\//, { PlayerInfo: { SocialDetail: { ProfileDetail: { Nickname: "Proxy", Level: 60, ProfileId: 22 } } } }],
   [/\/api\/genshin\//, { playerInfo: { nickname: "Wind", level: 58, profilePicture: { id: 33 } } }], [/avatars\.json/, { 11: { icon: "icon/avatar/11.png" } }], [/zzz\/pfps/, { 22: { Icon: "/ui/zzz/P22.png" } }], [/gi\/pfps/, { 33: { IconPath: "https://evil.example/x.png" } }]];
@@ -14,7 +14,7 @@ calls = []; assert.equal(await refreshProfile("hsr"), false); assert.equal(calls
 setUid("hsr", "600000001"); assert.equal(await refreshProfile("hsr"), true); assert.equal(profileOf("hsr").name, "Star");
 calls = []; assert.equal(await refreshProfile("hsr"), false); assert.equal(calls.length, 0, "a fresh one is kept");
 // A failed look keeps the name, and another UID never shows it
-fail = true; await refreshProfile("hsr", true); assert.equal(profileOf("hsr").name, "Star"); await assert.rejects(lookUp("hsr"));
+fail = true; await refreshProfile("hsr", true); assert.equal(profileOf("hsr").name, "Star");
 setUid("hsr", "600000009"); assert.equal(profileOf("hsr"), null); await refreshProfile("hsr"); assert.equal(profileOf("hsr").name, "");
 setUid("hsr", ""); await refreshProfile("hsr"); assert.equal(profileOf("hsr"), null);
 console.log("all profile checks passed");

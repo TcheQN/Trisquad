@@ -15,7 +15,14 @@ Do this when a game updates. Star Rail and Genshin Impact update about every six
 1. Update the damage engine as described in `vendor/fribbels/README.md`. Wait for Fribbels' optimizer to support the new version first.
 2. Check that new characters show up with an icon, a path and a role in `src/games/hsr/people.js`, and new light cones and relic sets in `gear-names.js`.
 
-## 3. Gacha planner
+## 3. Zenless
+
+1. Run `node tools/update-zenless.mjs`. It writes the agents, W-Engines and Drive Disc sets, and stops with a message if the game added an attribute it doesn't know.
+2. If it does, or there is a new specialty, add it to the script and to `elements` or `types` in `src/games/zzz/index.js`.
+3. Every two weeks, add the new Shiyu Defense or Deadly Assault cycle to `cycles.js`, its effects to `bonuses.js` and its squads to `squads.js`, all in `src/games/zzz/`.
+4. Update the damage engine as `vendor/genshin-optimizer/README.md` says, and add new agents to `rotations.js`.
+
+## 4. Gacha planner
 
 For each game that updated, edit its file in `src/gacha/`: `hsr.js`, `genshin.js` or `zzz.js`.
 
@@ -28,21 +35,21 @@ For each game that updated, edit its file in `src/gacha/`: `hsr.js`, `genshin.js
 5. Battle pass weapons, in `src/games/hsr/battle-pass.js` and `src/games/genshin/battle-pass.js`. Check `weapons` against the sources listed there, then update `checked`. The number of each weapon is in `gear-names.js`, or in `cones()` of the damage engine.
    - Star Rail, checked 2026-12-27: 17 light cones, two for each path and Today's Good Luck for Elation. The full lists are from versions 4.3 and 4.7, and nothing found says 4.8 added one.
    - Genshin Impact, checked 2026-12-27: 15 weapons, three for each type. Version 7.0 added the last five.
-   - Zenless Zone Zero: not available until agents can be imported. Its New Eridu City Fund offered 7 W-Engines in version 3.3, without a full list found yet.
+   - Zenless Zone Zero: not available until the planner compares W-Engines. Its New Eridu City Fund offered 7 W-Engines in version 3.3, without a full list found yet.
 
-## 4. Tell people
+## 5. Tell people
 
 Add an entry at the top of `src/changelog.js`: the date, a short title, and one plain sentence for each change. Don't use names or data of real players.
 
-## 5. Check
+## 6. Check
 
 1. Run every file in `test/` with `node`.
 2. Open the planner and look at each endgame mode, one character's page, and the gacha planner for each game.
 3. Run both guides from **How to use**.
 
-## 6. Publish
+## 7. Publish
 
-1. Copy the files to the planner's folder on the PC. Restart `start.bat` only if `server.ps1` changed.
+1. Copy the files to the planner's folder on the PC. Restart `start.bat` only if `server.ps1` changed, as it did for the Zenless agent import.
 2. Look through the changes for names, UIDs and keys, because the repository is public. Then commit and push.
 3. Build and publish the public site.
 4. Open the public site and check that What's new shows the new entry.

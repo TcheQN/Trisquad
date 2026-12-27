@@ -1,12 +1,11 @@
 // Game registry. Each game exposes the same shape so the UI stays game-agnostic:
 //   elements, characters, modes, roleOf(character), estimateSquad(...), importRoster(...),
 //   bonuses (see ../bonuses.js), dmgTypes
-// `words` holds the text that differs between games. Genshin is in ./genshin/index.js.
-// ZZZ has only the gacha planner (../gacha/). Its squad planner would plug in here.
+// `words` holds the text that differs between games. Genshin is in ./genshin/index.js
+// and Zenless in ./zzz/index.js.
 import { ELEMENTS, PATHS, CHARACTERS, CYCLES, MODES, PATH_ROLE, currentModes } from "./hsr/data.js";
 import { estimateSquad } from "./hsr/damage.js";
 import * as formulas from "./hsr/formulas.js";
-import { copyGains as zenlessCopyGains } from "./zzz/w-engines.js";
 import { BATTLE_PASS } from "./hsr/battle-pass.js";
 import { copyGains } from "./hsr/copy-gains.js";
 import { compare as compareCones } from "./hsr/weapons.js";
@@ -21,6 +20,7 @@ import { icons } from "./hsr/icons.js";
 import { SLOTS, activeSets, setName } from "./hsr/gear.js";
 import { BONUSES, DMG_TYPES } from "./hsr/bonuses.js";
 import { GENSHIN } from "./genshin/index.js";
+import { ZENLESS } from "./zzz/index.js";
 
 // icon: the official App Store artwork, loaded from Apple.
 export const GAMES = {
@@ -77,8 +77,6 @@ export const GAMES = {
       noGuess: "Rough guess: no relics saved",
     },
   },
-  zzz: { id: "zzz", name: "Zenless Zone Zero", short: "ZZZ", ready: false, copyGains: zenlessCopyGains,
-    battlePass: { name: "New Eridu City Fund", reason: "This isn't available for Zenless Zone Zero yet, because the planner can't import your agents." },
-    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ee/ae/db/eeaedbac-7857-3798-b6ff-de536ff16c77/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg" },
+  zzz: ZENLESS,
   genshin: GENSHIN,
 };

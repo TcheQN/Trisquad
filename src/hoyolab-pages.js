@@ -1,4 +1,4 @@
-// The HoYoLAB pages the planner uses, for Star Rail and Genshin. The addresses are the site's own and hold
+// The HoYoLAB pages the planner uses, for each game. The addresses are the site's own and hold
 // nothing about an account: whoever is signed in sees their own records.
 export const RECORDS = "https://act.hoyolab.com/app/community-game-records-sea/rpg/index.html";
 
@@ -18,19 +18,26 @@ export const GENSHIN_PAGES = [
   { key: "role_combat", name: "Imaginarium Theater", hash: "#/ys/role-combat", mode: "imaginarium-theater" },
   { key: "hard_challenge", name: "Stygian Onslaught", hash: "#/ys/challenge", mode: "stygian-onslaught" },
 ];
+const ZENLESS = "https://act.hoyolab.com/app/zzz-game-record/index.html";
+/**
+ * The list has no gear, so the bookmark also opens each agent's own page, `each`. The
+ * list's address is worked out from that one, so `also` is tried when it brings nothing.
+ */
+export const ZENLESS_PAGES = [{ key: "avatars", name: "Agents", hash: "#/zzz/roles", also: "#/zzz", each: "#/zzz/roles/{id}/detail" }];
 /** Every game the bookmark reads. `first` is the page its records open on. */
 export const SITES = [
   { id: "hsr", name: "Star Rail", records: RECORDS, first: "#/hsr", pages: PAGES },
   { id: "genshin", name: "Genshin", records: GENSHIN, first: "#/ys", pages: GENSHIN_PAGES },
+  { id: "zzz", name: "Zenless", records: ZENLESS, first: "#/zzz", pages: ZENLESS_PAGES },
 ];
 export const pageUrl = (page) => SITES.find((s) => s.pages.includes(page)).records + page.hash;
 
-/** Each game's records on HoYoLAB. The planner reads Star Rail's and Genshin's. */
+/** Each game's records on HoYoLAB. */
 export const HOME = {
   hsr: `${RECORDS}#/hsr`,
-  zzz: "https://act.hoyolab.com/app/zzz-game-record/index.html#/zzz",
+  zzz: `${ZENLESS}#/zzz`,
   genshin: `${GENSHIN}#/ys`,
 };
 
 /** Raised when the bookmark changes enough that people need to make it again. */
-export const BOOKMARK = 3;
+export const BOOKMARK = 4;

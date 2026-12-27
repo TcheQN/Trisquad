@@ -3,13 +3,13 @@ import { SERVERS } from "./endgame.js";
 import { getUid, setUid } from "./uids.js";
 import { SOURCES, importFrom } from "./import-all.js";
 import { HOME } from "./hoyolab-pages.js";
-import { genshinStatus, hoyolabStatus, oldBookmark } from "./hoyolab-status.js";
+import { genshinStatus, hoyolabStatus, oldBookmark, zenlessStatus } from "./hoyolab-status.js";
 import { ENEMY_SOURCES, SQUAD_COUNTS, moveSource } from "./settings.js";
 
 const MARK = { done: "✓", failed: "✕", ask: "?", "no-uid": "–" };
 
-/** `ctx`: { state, games, esc, save, apply, server, addShowcase, hoyolab, player, playerBadge, profile, hoyolabState, openRelics } from app.js. */
-export function createSettings({ state, games, esc, save, apply, server, addShowcase, hoyolab, player, playerBadge, profile, hoyolabState, openRelics }) {
+/** `ctx`: { state, games, esc, save, apply, server, addShowcase, hoyolab, player, playerBadge, hoyolabState, openRelics } from app.js. */
+export function createSettings({ state, games, esc, save, apply, server, addShowcase, hoyolab, player, playerBadge, hoyolabState, openRelics }) {
   const box = document.querySelector("#settings");
   let page = "general", tab = "enemy", uidTab = "uids", uidsChanged = false, running = false;
   const results = {}; // What each import answered, until the page reloads.
@@ -46,9 +46,10 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
       <p>${!st.last ? "Nothing imported from HoYoLAB yet." : `Last import ${esc(when(st.last))}. ${left ? `${left} thing${left === 1 ? "" : "s"} to get.` : "Nothing is missing."}`}</p>
       <ul class="froms">${rows.map((r) => `<li><span class="mark ${MARKS[r.tone][1]}" aria-hidden="true">${MARKS[r.tone][0]}</span><div><b>${esc(r.name)}</b><span>${esc(r.text)}</span>${r.at ? `<small>Imported ${esc(when(r.at))}</small>` : ""}</div>
         ${r.link ? away(r.link, esc(r.linkText)) : "<span></span>"}</li>`).join("")}</ul>`; };
-    const hsr = hoyolabState("hsr"), genshin = hoyolabState("genshin");
-    return `${[hsr, genshin].some((st) => oldBookmark(st.last, st.saved)) ? '<p class="alert">Your bookmark is an older one. Replace it with the one below to read Genshin too.</p>' : ""}
-      ${(state.gameId === "genshin" ? (x) => x.reverse() : (x) => x)([one("Honkai: Star Rail", hsr, hoyolabStatus(hsr)), one("Genshin Impact", genshin, genshinStatus(genshin))]).join("")}
+    const hsr = hoyolabState("hsr"), genshin = hoyolabState("genshin"), zenless = hoyolabState("zzz");
+    const rows = { hsr: one("Honkai: Star Rail", hsr, hoyolabStatus(hsr)), genshin: one("Genshin Impact", genshin, genshinStatus(genshin)), zzz: one("Zenless Zone Zero", zenless, zenlessStatus(zenless)) };
+    return `${[hsr, genshin, zenless].some((st) => oldBookmark(st.last, st.saved)) ? '<p class="alert">Your bookmark is an older one. Replace it with the one below to read Zenless too.</p>' : ""}
+      ${[state.gameId, ...Object.keys(rows).filter((id) => id !== state.gameId)].map((id) => rows[id]).join("")}
       <p class="hint">Open a page from here to look at it. To bring it in, press the bookmark there first.</p>`;
   }
   const hoyo = () => `<div id="hoyo-status">${status()}</div>
@@ -57,7 +58,7 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
       <li>Relics nobody wears. <button class="link" data-set="relics">Add them from screenshots</button></li>
       <li>Light cones nobody wears. The planner has no way to add these yet.</li>
       <li>Warp history and pity. They come from StarDB, under <button class="link" data-set="tab" data-id="uids">UIDs</button>.</li>
-      <li>Zenless Zone Zero. HoYoLAB has records for it, but the planner doesn't read them yet. ${away(HOME.zzz, "Zenless Zone Zero page")}</li></ul>`;
+      <li>Zenless Zone Zero's endgame results. HoYoLAB has them, but the planner doesn't read them yet. ${away(HOME.zzz, "Zenless Zone Zero page")}</li></ul>`;
   const uids = () => `${tabs([["uids", "UIDs"], ["hoyolab", "HoYoLAB"]], uidTab)}${uidTab === "hoyolab" ? hoyo() : myUids()}`;
   /** One source, with what its last import answered. */
   function from(x) {
@@ -72,7 +73,7 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
     const all = box.querySelector("[data-set=import-all]");
     if (all) { all.disabled = running || !SOURCES.some((x) => getUid(x.gameId)); all.textContent = running ? "Importing…" : "Import everything"; }
   }
-  const ctx = { roster: () => state.roster, readShowcase: (uid, gameId) => games.find((g) => g.id === gameId).importRoster(uid), addShowcase, rolls: () => import("./gacha/saved.js"), profile };
+  const ctx = { roster: () => state.roster, readShowcase: (uid, gameId) => games.find((g) => g.id === gameId).importRoster(uid), addShowcase, rolls: () => import("./gacha/saved.js") };
   /** Runs `work` for one source and shows its answer. */
   async function one(x, work = () => importFrom(x, ctx)) {
     results[x.id] = { busy: true }; drawFroms();

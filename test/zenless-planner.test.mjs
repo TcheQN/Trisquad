@@ -4,6 +4,8 @@ import { GAMES } from "../src/games/index.js";
 import { hitsOf, stat } from "../src/games/zzz/formulas.js";
 import { ROTATIONS } from "../src/games/zzz/rotations.js";
 import { listed } from "../src/games/zzz/squads.js";
+import { icons } from "../src/games/zzz/icons.js";
+import { currentModes } from "../src/games/zzz/cycles.js";
 import { buildSquad, suggestSquad } from "../src/suggest.js";
 
 const g = GAMES.zzz, ids = new Set(g.characters.map((c) => c.id)), known = (c) => Object.keys(ROTATIONS).some((k) => k.toLowerCase() === c.id.replaceAll("-", ""));
@@ -85,4 +87,6 @@ assert.deepEqual([built.ids[0], built.ids.length, new Set(built.ids).size], ["el
 assert.ok(damageOf(built.ids) >= damageOf(["ellen", "ben", "pulchra"]));
 assert.equal(await buildSquad({ pool: pool("lycaon ben"), weak, damageOf }), null);
 assert.deepEqual((await buildSquad({ pool: pool("ellen"), weak, damageOf })).ids, ["ellen"]);
+// Every mode has a picture on its button
+assert.ok(currentModes("2026-12-27").every((m) => icons.mode(m.id).length === 1));
 console.log("ok");

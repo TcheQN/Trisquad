@@ -70,18 +70,27 @@ export function capture(planner, sites, version) {
   }
 
   /* Zenless. The list has levels and Mindscapes, and each agent's own page has their gear. */
-  let whose = "", refused = false;
+  let whose = "", refused = false, code = 0;
+  const owner = (query) => (query.get("role_id") ? `?role_id=${encodeURIComponent(query.get("role_id"))}&server=${encodeURIComponent(query.get("server") || "")}` : "");
+  /** The same from the page's address, or from what the page loaded before the bookmark was pressed. */
+  function account() {
+    const seen = [location.hash, ...(window.performance?.getEntriesByType?.("resource") || []).map((x) => x.name).filter((x) => /\/zzz\//.test(x))];
+    for (const x of seen) if (!whose && x.includes("?")) whose = owner(new URLSearchParams(x.slice(x.indexOf("?") + 1)));
+    return whose;
+  }
   const value = (p) => pick(p || {}, ["property_id", "base", "level"]);
   function takeZenless(url, body) {
     const m = /\/zzz\/avatar\/(basic|info)(?:\?|$)/.exec(url);
     if (!m) return;
-    let d = null;
-    try { d = (typeof body === "string" ? JSON.parse(body) : body)?.data; } catch { /* not an answer */ }
-    if (!d?.avatar_list) { refused = true; return; }
+    let x = null;
+    try { x = typeof body === "string" ? JSON.parse(body) : body; } catch { /* not an answer */ }
+    const d = x?.data;
+    // An error code is a refusal, and so is something that isn't an answer. Only an empty answer isn't.
+    if (!d?.avatar_list) { if (!x || Number(x.retcode)) { refused = true; code = Number(x?.retcode) || 0; } return; }
     const query = new URL(url, location.href).searchParams;
     out.server = query.get("server") || out.server;
     // The site's own links to these pages say whose they are. That stays here and isn't sent.
-    if (query.get("role_id")) whose = `?role_id=${encodeURIComponent(query.get("role_id"))}&server=${encodeURIComponent(query.get("server") || "")}`;
+    whose = owner(query) || whose;
     const add = (key, now) => { const ids = new Set(now.map((a) => a.id)); out[key] = [...(out[key] || []).filter((a) => !ids.has(a.id)), ...now]; };
     if (m[1] === "basic") out.avatars = d.avatar_list.map((a) => pick(a, ["id", "level", "rank"]));
     else add("details", d.avatar_list.map((a) => ({
@@ -121,14 +130,26 @@ export function capture(planner, sites, version) {
     draw();
   }
 
+  /** Any request of the page names the account. */
+  const note = (url) => { if (zenless && !whose && /\/zzz\//.test(url)) whose = owner(new URL(url, location.href).searchParams); };
+  /** How many answers this box waits for are on their way. */
+  let loading = 0;
+  const wanted = (url) => /\/zzz\/avatar\/(basic|info)|\/genshin\/api\/(character\/|spiralAbyss|role_combat|hard_challenge)|\/hkrpg\/[\w/]*?(challenge|avatar\/info)/.test(url);
+  const started = () => { loading++; draw(); }, ended = () => { loading--; draw(); };
   const realFetch = window.fetch;
   if (right) window.fetch = async function (...args) {
-    const res = await realFetch.apply(this, args);
+    const mine = wanted(String(args[0]?.url || args[0]));
+    note(String(args[0]?.url || args[0]));
+    if (mine) started();
+    let res;
+    try { res = await realFetch.apply(this, args); } finally { if (mine) ended(); }
     try { const url = String(args[0]?.url || args[0]); res.clone().text().then((t) => take(url, t), () => {}); } catch { /* the page goes on */ }
     return res;
   };
   const realOpen = XMLHttpRequest.prototype.open;
   if (right) XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+    note(String(url));
+    if (wanted(String(url))) { this.addEventListener("loadstart", started); this.addEventListener("loadend", ended); }
     this.addEventListener("load", () => {
       try { take(String(url), this.responseType === "" || this.responseType === "text" ? this.responseText : this.response); } catch { /* the page goes on */ }
     });
@@ -173,7 +194,11 @@ export function capture(planner, sites, version) {
     status.textContent = "Sent. Confirm it in the planner's tab.";
   });
   copy.onclick = async () => { status.textContent = await toClipboard() ? `Copied. Open ${host} and press Paste in its HoYoLAB window.` : "The browser refused to copy."; };
-  box.append(head, help, list, next, send, copy, close, status);
+  const track = document.createElement("div"), bar = document.createElement("div");
+  track.style.cssText = "display:none;height:6px;margin-top:10px;border-radius:3px;background:#2a3054;overflow:hidden";
+  bar.style.cssText = "height:100%;width:0;background:#8f95ff;transition:width .4s";
+  track.append(bar);
+  box.append(head, help, list, track, next, send, copy, close, status);
 
   const has = (p) => (p.key === "avatars" ? out.avatars.length : out.records[p.key]);
   const here = () => right && pages.find((p) => location.hash.split("?")[0] === p.hash);
@@ -187,17 +212,20 @@ export function capture(planner, sites, version) {
     if (walking) { walking = false; return; }
     const wait = (ms) => new Promise((done) => setTimeout(done, ms)), page = pages.find((p) => p.each);
     let missed = 0;
-    walking = true; blocked = refused = false;
+    walking = true; blocked = refused = false; code = 0;
     if (bare().every((a) => tried.has(a.id))) tried.clear();
     for (let a; walking && (a = bare().find((x) => !tried.has(x.id)));) {
       tried.add(a.id); draw();
-      const got = () => !bare().some((x) => x.id === a.id);
-      const to = page.each.replace("{id}", a.id) + whose;
-      location.hash = to;
-      for (let i = 0; i < 32 && walking && !got() && !refused; i++) {
+      const got = () => !bare().some((x) => x.id === a.id), to = page.each.replace("{id}", a.id) + account(), between = page.hash + account();
+      // Straight from one agent to the next, the site keeps showing the first one. So it goes back to the list in between.
+      const visit = async () => {
+        if (location.hash !== between) { location.hash = between; await wait(300); for (let i = 0; i < 40 && walking && loading; i++) await wait(250); await wait(300); }
+        if (walking && !refused) location.hash = to;
+      };
+      await visit();
+      for (let i = 0; (i < 32 || (loading && i < 100)) && walking && !got() && !refused; i++) {
         await wait(250);
-        // The site may keep showing the agent before, so leave the page once and come back.
-        if (i === 11 && !got() && !refused) { location.hash = first; await wait(700); if (walking) location.hash = to; }
+        if (i === 15 && !loading && !got() && !refused) await visit();
       }
       missed = got() ? 0 : missed + 1;
       if (refused || missed >= 3) { blocked = true; break; }
@@ -205,18 +233,49 @@ export function capture(planner, sites, version) {
     }
     walking = false; draw();
   }
+  /** The page being opened: { p, since, long }. */
+  let going = null;
+  const LONG = 8000;
   /** Opens a page inside the site, which keeps this box. The site loads a page's data only on arrival. */
   function go(p) {
-    stuck = false; clearTimeout(slow);
-    const late = () => { if (!has(p)) { stuck = true; draw(); } };
-    slow = setTimeout(() => { if (has(p) || !p.also) { late(); return; } location.hash = p.also; slow = setTimeout(late, 8000); }, 8000);
-    if (here() === p) { location.hash = first; setTimeout(() => { location.hash = p.hash; }, 700); }
-    else location.hash = p.hash;
+    clearTimeout(slow);
+    stuck = false; going = { p, since: Date.now(), long: 2 * LONG };
+    const mine = () => going?.p === p;
+    const open = () => {
+      const to = p.hash + (zenless ? account() : "");
+      if (location.hash.split("?")[0] === p.hash) { location.hash = first; setTimeout(() => { if (mine()) location.hash = to; }, 700); }
+      else location.hash = to;
+      slow = setTimeout(() => late(0), LONG);
+    };
+    // A slow answer that is on its way is worth waiting for.
+    const late = (waited) => { if (has(p)) return; if (loading && waited < 5) { slow = setTimeout(() => late(waited + 1), LONG / 2); return; } stuck = true; going = null; draw(); };
+    // The list needs the account in its address. The game's first page asks for it, so that says it.
+    const ask = (n) => { if (account() || n > 16) open(); else slow = setTimeout(() => ask(n + 1), 500); };
+    if (zenless && !account()) { location.hash = p.hash; setTimeout(() => { if (mine() && !whose) location.hash = first; }, 700); ask(0); } else open();
+    draw(); tick();
+  }
+  let ticking = false;
+  /** Shows that something is going on, for as long as it does. */
+  function tick() {
+    if (ticking) return;
+    ticking = true;
+    const step = () => { progress(); if (going || walking || loading) setTimeout(step, 500); else ticking = false; };
+    step();
+  }
+  function progress() {
+    const all = out.avatars.length, done = all - bare().length, since = going ? Math.round((Date.now() - going.since) / 1000) : 0;
+    const part = walking ? done / all : going ? Math.min(0.95, (Date.now() - going.since) / going.long) : loading ? 0.5 : 0;
+    track.style.display = part || walking ? "" : "none"; bar.style.width = `${Math.max(4, part * 100)}%`;
+    if (walking) status.textContent = `Reading agent ${Math.min(done + 1, all)} of ${all}…`;
+    else if (going) status.textContent = `${loading ? "Loading" : "Opening"} ${going.p.name}… ${since} s. HoYoLAB can be slow.`;
+    else if (loading) status.textContent = "HoYoLAB is loading…";
   }
   function draw() {
+    if (going && has(going.p)) { going = null; clearTimeout(slow); }
     const at = here(), left = pages.filter((p) => !has(p)), to = left.includes(at) && !stuck ? at : left.find((p) => p !== at) || left[0];
     help.textContent = !right ? "Your records are on another page. Pick a game, sign in there if it asks, then press this bookmark again on that page."
       : !left.length ? `Everything is ready. Send it to ${host}.`
+      : stuck && zenless ? "HoYoLAB didn't open your agents by itself. Open the list of all your agents on this page yourself. This box keeps watching and goes on when it has loaded."
       : stuck ? "That page didn't load. Sign in if it asks. If it says too many requests, wait a few minutes before you try again."
       : `Open each page below. They tick off as they load. ${pages.length - left.length} of ${pages.length} done.`;
     list.replaceChildren(...(right ? pages : sites).map((p) => {
@@ -230,18 +289,21 @@ export function capture(planner, sites, version) {
     }));
     next.style.display = !right || !left.length ? "none" : "";
     next.textContent = to === at ? `Load ${to?.name}` : `Next: ${to?.name}`;
-    next.onclick = () => go(to);
+    next.onclick = () => go(to); next.disabled = false;
+    if (going) { next.textContent = `Opening ${going.p.name}…`; next.disabled = true; }
+    next.style.opacity = next.disabled ? ".6" : "";
     const waiting = !left.length ? bare().length : 0, all = out.avatars.length;
     if (waiting) {
       help.textContent = walking ? `Opening each agent's page. ${all - waiting} of ${all} done. Leave this tab open.`
-        : blocked ? `Some pages didn't load, so W-Engines and discs are here for ${all - waiting} of ${all} agents. Wait a few minutes and go on, or send what's ready.`
-        : `Found ${all} agents. Their W-Engines, discs and skills are on each agent's own page. The button opens those one after another, which takes a second or two each.`;
+        : blocked ? `${refused ? `HoYoLAB refused the last page${code ? ` (code ${code})` : ""}. If it asks you to confirm something, do that. Otherwise wait a few minutes and go on` : "Three pages in a row didn't load. Go on to try again"}, or send what's ready. W-Engines and discs are here for ${all - waiting} of ${all} agents.`
+        : `Found ${all} agents. Their W-Engines, discs and skills are on each agent's own page. The button opens those one after another, which takes a few seconds each.`;
       next.style.display = ""; next.textContent = walking ? "Stop" : `Read ${waiting} agent${waiting === 1 ? "'s" : "s'"} gear`; next.onclick = walk;
     }
     for (const b of [send, copy]) b.style.display = right && (left.length < pages.length || out.details?.length) ? "" : "none";
     send.style.background = left.length || waiting ? "#2a3054" : "#8f95ff"; send.style.color = left.length || waiting ? "#e8eaf7" : "#0e1121";
     send.textContent = left.length || waiting ? "Send what's ready" : "Send to planner"; copy.textContent = "Copy instead"; status.textContent = "";
     send.title = `Opens ${host} with your data`;
+    progress(); if (going || walking || loading) tick();
   }
   draw();
   if (right) addEventListener("hashchange", draw);
@@ -250,5 +312,5 @@ export function capture(planner, sites, version) {
 }
 
 /** The script for one planner address, which is where "Send to planner" goes. */
-export const script = (planner) => `(${capture.toString()})(${[planner, SITES.map((s) => ({ ...s, pages: s.pages.map(({ key, name, hash, also, each }) => ({ key, name, hash, also, each })) })), BOOKMARK].map((x) => JSON.stringify(x)).join()})`;
+export const script = (planner) => `(${capture.toString()})(${[planner, SITES.map((s) => ({ ...s, pages: s.pages.map(({ key, name, hash, each }) => ({ key, name, hash, each })) })), BOOKMARK].map((x) => JSON.stringify(x)).join()})`;
 export const bookmarklet = (planner) => `javascript:${encodeURIComponent(script(planner))}`;

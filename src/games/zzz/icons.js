@@ -4,13 +4,15 @@ import { SETS, W_ENGINES } from "./gear-names.js";
 
 const UI = "https://enka.network/ui/zzz/";
 const COLORS = { Physical: "#f0c23c", Fire: "#ff6a3d", Ice: "#7fe6ee", Electric: "#4fb0ff", Ether: "#ff5b8f", Wind: "#7cc4fb", Lumiflux: "#fee08a" };
+/** The badges the game gives for clearing each mode. */
+const MODES = { "shiyu-defense": "Shiyu01", "deadly-assault": "Assault01" };
 const draw = ([box, shapes], color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" fill="${color}">${shapes}</svg>`)}`;
 const at = (file) => (file ? [`${UI}${encodeURIComponent(file)}.png`] : []);
 
 export const icons = {
   element: (el) => (ELEMENT_ART[el] ? [draw(ELEMENT_ART[el], COLORS[el])] : []),
   type: (specialty) => at(`Icon${specialty}`),
-  mode: () => [],
+  mode: (id) => at(MODES[id]),
   enemy: () => [],
   character: (c) => at(c.face),
   portrait: (c) => at(c.face),

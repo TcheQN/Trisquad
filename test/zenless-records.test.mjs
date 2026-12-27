@@ -6,6 +6,7 @@ import { zenlessStatus } from "../src/hoyolab-status.js";
 import { levelsRaised } from "../src/games/zzz/gear.js";
 import { importRecords, isOurs } from "../src/games/zzz/records.js";
 
+const home = "https://sg-public-api.hoyolab.com/event/game_record_zzz/api/zzz/index?role_id=1000000001&server=prod_gf_us";
 const site = SITES.find((s) => s.id === "zzz"), api = (path) => `https://sg-public-api.hoyolab.com/event/game_record_zzz/api/zzz/avatar/${path}server=prod_gf_us&role_id=1000000001`, secret = { uid: "1000000001", nickname: "Somebody" };
 const prop = (property_id, base, level) => ({ property_name: "x", property_id, base, ...(level && { level }) }), skill = (skill_type, level) => ({ skill_type, level, items: [{ title: "x", text: "y" }] });
 const list = [{ id: 1191, level: 60, rank: 3, name_mi18n: "Ellen", avatar_profession: 1 }, { id: 1031, level: 50, rank: 0, avatar_profession: 4 }, { id: 9999, level: 1, rank: 0, avatar_profession: 1 }];
@@ -17,21 +18,23 @@ const details = {
 const answer = (data) => JSON.stringify({ retcode: 0, data }), answers = { [api("basic?")]: answer({ avatar_list: list, ...secret }), ...Object.fromEntries(Object.entries(details).map(([id, a]) => [api(`info?id_list[]=${id}&`), answer({ avatar_list: [a] })])) };
 
 /** A made-up page that loads what its address asks for, as the site does, with the bookmark's box in it. */
-function open(replies = answers) {
+function open(replies = answers, hold = () => null) {
   const nodes = [], el = () => { const n = { style: {}, children: [], append() {}, replaceChildren() {}, setAttribute() {}, remove() {} }; nodes.push(n); return n; }, seen = [];
-  const { origin, pathname, href } = new URL(site.records), w = { fetch: async (url) => ({ clone: () => ({ text: async () => replies[url] }) }) }; let hash = site.first, sent = "";
+  const { origin, pathname, href } = new URL(site.records), w = { fetch: async (url) => { await hold(url); return { clone: () => ({ text: async () => replies[url] }) }; } }; let hash = site.first, sent = "";
   const page = { origin, pathname, href, get hash() { return hash; }, set hash(h) {
+    const id = /roles\/(\d+)\/detail/.exec(h)?.[1], stays = /detail/.test(hash) && id;
     hash = h; seen.push(h);
-    if (h.split("?")[0] === "#/zzz/roles") w.fetch(api("basic?"));
-    const id = /roles\/(\d+)\/detail/.exec(h)?.[1];
-    if (details[id]) w.fetch(api(`info?id_list[]=${id}&`));
+    // As in the site's own code: the list needs the account in its address, and going from one agent to another loads nothing
+    if (h === "#/zzz") w.fetch(home);
+    if (h.split("?")[0] === "#/zzz/roles/all") w.fetch(api(/role_id=1/.test(h) ? "basic?" : "none?"));
+    if (details[id] && !stays) w.fetch(api(`info?id_list[]=${id}&`));
   } };
   const names = { window: w, location: page, document: { body: { children: [], append() {} }, createElement: el }, XMLHttpRequest: { prototype: { open() {} } }, addEventListener() {}, navigator: { clipboard: { writeText: async (x) => { sent = x; } } },
     // The page's waits pass at once
     setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout };
   new Function(...Object.keys(names), `(${capture})("http://localhost:8000/", ${JSON.stringify(SITES)}, 4)`)(...Object.values(names));
   const button = (text) => nodes.find((n) => n.onclick && text.test(n.textContent)), tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-  return { seen, button, tick, said: (text) => nodes.some((n) => text.test(n.textContent)), async copy() { await button(/Copy/).onclick(); return sent; } };
+  return { seen, at(h) { hash = h; }, button, tick, said: (text) => nodes.some((n) => text.test(n.textContent)), async copy() { await button(/Copy/).onclick(); return sent; } };
 }
 const p = open();
 p.button(/^Next: Agents/).onclick(); await p.tick();
@@ -39,10 +42,25 @@ assert.match(p.button(/^Read 3 agents' gear/).textContent, /gear/);
 await p.button(/^Read 3/).onclick();
 assert.deepEqual(p.seen.filter((h) => /detail/.test(h)).map((h) => /roles\/(\d+)/.exec(h)[1]), ["1191", "1031", "9999", "9999"], "each agent's page once, and a second try for one that didn't load");
 
+// The list's page is asked for with the account the site's own address names, and the box says what it's doing
+{
+  const x = open({}); x.at("#/zzz?role_id=1000000001&server=prod_gf_us"); x.button(/^Next: Agents/).onclick();
+  assert.ok(x.seen.includes("#/zzz/roles/all?role_id=1000000001&server=prod_gf_us") && x.said(/^Opening Agents…/) && x.button(/^Opening Agents/).disabled);
+  await x.tick(400);
+  // With no answer it says what to do
+  assert.ok(x.said(/didn't open your agents by itself/));
+}
+{
+  let answer; const x = open(answers, (url) => (/basic/.test(url) ? new Promise((done) => { answer = done; }) : null));
+  x.button(/^Next: Agents/).onclick(); await x.tick(250);
+  assert.ok(x.said(/^Loading Agents…/) && x.seen.at(-1).startsWith("#/zzz/roles/all?"), "a slow answer isn't left behind");
+  answer(); await x.tick(); assert.ok(x.button(/^Read 3 agents' gear/));
+}
+
 // When HoYoLAB refuses, it stops at once. The next press goes on with the other agents
 const no = JSON.stringify({ retcode: 10101, message: "x", data: null }), first = api("info?id_list[]=1191&"), busy = open({ ...answers, [first]: no }), asked = () => busy.seen.filter((h) => /detail/.test(h)).map((h) => /roles\/(\d+)/.exec(h)[1]);
 busy.button(/^Next: Agents/).onclick(); await busy.tick(); await busy.button(/^Read 3/).onclick();
-assert.deepEqual(asked(), ["1191"], "nothing more is asked after a refusal"); assert.ok(busy.said(/didn't load/));
+assert.deepEqual(asked(), ["1191"], "nothing more is asked after a refusal"); assert.ok(busy.said(/refused the last page \(code 10101\)/));
 await busy.button(/^Read 3/).onclick(); assert.deepEqual(asked().slice(0, 2), ["1191", "1031"]);
 
 const sent = await p.copy();

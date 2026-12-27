@@ -8,10 +8,13 @@ export const CHANGES = [
     date: "2026-12-27",
     title: "W-Engine comparison for Zenless",
     items: [
+      "**The Zenless import from HoYoLAB reads all your agents.** It opened a wrong page for the list, and stopped after a few agents. Make the bookmark again to get this.",
+      "**The HoYoLAB box shows what it's doing,** with a bar and a count, and it waits for slow pages.",
       "**Compare W-Engines on an agent's card.** It shows how much more or less damage each one would do for that agent with their own Drive Discs, starting with the ones you have.",
       "**See what each Mindscape adds.** The card lists the ones you don't have yet, and the gacha planner shows the gain for the W-Engines and agents on banners.",
       "**See which City Fund W-Engine to pick.** The gacha planner ranks all seven by what each adds for your agents, and tells you when a free one does as much.",
       "**Zenless damage estimates are faster**, and a W-Engine's effect now only counts for agents who can trigger it.",
+      "**Shiyu Defense and Deadly Assault have their own icons** on the mode buttons.",
     ],
   },
   {

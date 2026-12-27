@@ -20,10 +20,11 @@ export const GENSHIN_PAGES = [
 ];
 const ZENLESS = "https://act.hoyolab.com/app/zzz-game-record/index.html";
 /**
- * The list has no gear, so the bookmark also opens each agent's own page, `each`. The
- * list's address is worked out from that one, so `also` is tried when it brings nothing.
+ * The list has no gear, so the bookmark also opens each agent's own page, `each`. Both
+ * addresses are in the site's own code, read 2026-12-27, and both need `?role_id=…&server=…`
+ * after them, which the bookmark adds from the page itself.
  */
-export const ZENLESS_PAGES = [{ key: "avatars", name: "Agents", hash: "#/zzz/roles", also: "#/zzz", each: "#/zzz/roles/{id}/detail" }];
+export const ZENLESS_PAGES = [{ key: "avatars", name: "Agents", hash: "#/zzz/roles/all", each: "#/zzz/roles/{id}/detail" }];
 /** Every game the bookmark reads. `first` is the page its records open on. */
 export const SITES = [
   { id: "hsr", name: "Star Rail", records: RECORDS, first: "#/hsr", pages: PAGES },
@@ -40,4 +41,4 @@ export const HOME = {
 };
 
 /** Raised when the bookmark changes enough that people need to make it again. */
-export const BOOKMARK = 4;
+export const BOOKMARK = 5;

@@ -6,6 +6,13 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Pull import fix",
+    items: [
+      "**Importing from the game finds your history in more cases,** and tells you what went wrong when it can't.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Best Drive Discs for Zenless",
     items: [
       "**Find the best Drive Discs for an agent.** Their card tries the discs your agents wear and shows the mix with the most damage against the boss you picked, with their squad, and who wears each disc now.",

@@ -3,21 +3,35 @@
   # It changes nothing in the game.
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  # 1. Find where the game is installed, from its own log
-  $log = "$env:USERPROFILE\AppData\LocalLow\Cognosphere\Star Rail\Player*.log"
-  $found = Select-String -Path $log -Pattern '[A-Z]:[^:"]+?[/\\]StarRail_Data' -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $found) { Write-Host 'Game not found. Open the game once, then try again.'; return }
-  $game = $found.Matches[0].Value
+  Write-Host 'Looking for your Honkai: Star Rail warp history'
 
-  # 2. Find the history links in the cache of the game's built-in browser
-  $cache = Get-ChildItem "$game/webCaches/*/Cache/Cache_Data/data_2" -ErrorAction SilentlyContinue |
-    Sort-Object { $_.Directory.Parent.Parent.Name -as [version] } | Select-Object -Last 1
-  if (-not $cache) { Write-Host 'Open the history in the game, then try again.'; return }
-  $file = [IO.File]::Open($cache.FullName, 'Open', 'Read', 'ReadWrite, Delete')
-  $text = (New-Object IO.StreamReader $file).ReadToEnd()
-  $file.Close()
-  $links = @([regex]::Matches($text, 'https://[!-~]+?/get(Ld)?GachaLog\?[!-~]+').Value |
-    Sort-Object { if ($_ -match 'timestamp=(\d+)') { [long]$Matches[1] } else { 0 } } -Descending | Select-Object -Unique)
+  # 1. Find where the game is installed, from its own logs. Older logs can name an older place, so keep them all
+  $log = "$env:USERPROFILE\AppData\LocalLow\Cognosphere\Star Rail\Player*.log"
+  $games = @(Select-String -Path $log -Pattern '[A-Z]:[^:"]+?[/\\]StarRail_Data' -ErrorAction SilentlyContinue |
+    ForEach-Object { $_.Matches[0].Value } | Select-Object -Unique)
+  if (-not $games) { Write-Host 'Game not found. Open Honkai: Star Rail once, then try again.'; return }
+
+  # 2. Find the history links in the caches of the game's built-in browser
+  $caches = @(foreach ($game in $games) {
+    foreach ($folder in @("$game/webCaches") + @((Get-ChildItem -LiteralPath "$game/webCaches" -Directory -ErrorAction SilentlyContinue).FullName)) {
+      if ($folder) { foreach ($n in 1..3) { Get-Item -LiteralPath "$folder/Cache/Cache_Data/data_$n" -ErrorAction SilentlyContinue } }
+    }
+  }) | Sort-Object LastWriteTime -Descending
+  $links = @(foreach ($cache in $caches) {
+    try { $file = [IO.File]::Open($cache.FullName, 'Open', 'Read', 'ReadWrite, Delete') } catch { continue }
+    $text = (New-Object IO.StreamReader $file).ReadToEnd()
+    $file.Close()
+    @([regex]::Matches($text, 'https://[!-~]+?[?&]authkey=[!-~]+').Value) -match 'gacha'
+  })
+  # Opening the history leaves many links with one key. Keep one of each, newest first
+  $seen = @{}
+  $links = @($links | Sort-Object { if ($_ -match '[?&]timestamp=(\d+)') { [long]$Matches[1] } else { 0 } } -Descending |
+    Where-Object { $_ -match '[?&]authkey=([^&#]+)' -and -not $seen[$Matches[1]] } | ForEach-Object { $seen[$Matches[1]] = $true; $_ })
+  if (-not $links) {
+    Write-Host "No history link found in $(@($caches).Count) cache files."
+    Write-Host 'In Honkai: Star Rail, go to Warp, then View Details, then the Records tab, turn a page, wait 10 seconds and leave it open. Then try again.'
+    return
+  }
 
   # 3. Ask HoYoverse's server for the history, 20 at a time.
   # The planner's line can say up to when each type is already saved
@@ -27,23 +41,26 @@
   $web.Encoding = [Text.Encoding]::UTF8
   $ask = {
     param($link, $type, $after)
-    $key = [regex]::Matches($link, '(?<=[?&])(authkey|authkey_ver|sign_type)=[^&]+').Value -join '&' -replace '\+', '%2B'
+    # Everything the game's own link says, except what is set below
+    $key = @(($link -replace '^[^?]+\?|#.*$').Split('&') -notmatch '^(lang|size|page|game_biz|gacha_type|real_gacha_type|end_id|begin_id)=') -join '&' -replace '\+', '%2B'
     foreach ($try in 1..5) {
       $url = 'https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog'
       if ($link -match '/hkrpg_gacha_record/') { $url = 'https://public-operation-hkrpg-sg.hoyoverse.com/common/hkrpg_gacha_record/api/getGachaLog' }
       if ($type -in 21, 22) { $url = $url -replace 'getGachaLog', 'getLdGachaLog' }
       try { $answer = $web.DownloadString("${url}?$key&lang=en&game_biz=hkrpg_global&size=20&gacha_type=$type&end_id=$after") | ConvertFrom-Json } catch { $answer = $null }
       if ($answer.retcode -eq 0) { return $answer.data }
-      if ($answer.retcode -in -100, -101) { return 'expired' }
+      # -110 means too many requests, so wait and try again
+      if ($answer -and $answer.retcode -ne -110) { return "$($answer.retcode) $($answer.message)".Trim() }
       Start-Sleep -Seconds $try
     }
     'failed'
   }
-  $link = $null; $data = 'expired'
-  foreach ($one in $links | Select-Object -First 8) {
+  $link = $null
+  foreach ($one in $links) {
     $data = & $ask $one 11 0
     if ($data -isnot [string]) { $link = $one; break }
     if ($data -eq 'failed') { break }
+    Start-Sleep -Milliseconds 200
   }
   $first = $data; $pulls = @(); $uid = ''; $zone = $null
   if ($link) {
@@ -66,8 +83,12 @@
     }
     Write-Host ''
   }
-  if ($data -eq 'expired') { Write-Host 'The link has expired. Open the history in the game again, then try again.'; return }
   if ($data -eq 'failed') { Write-Host 'HoYoverse did not answer. Wait a minute, then try again.'; return }
+  if ($data -is [string]) {
+    Write-Host "HoYoverse refused the history links ($($links.Count) found, newest cache from $($caches[0].LastWriteTime.ToString('MMM d, HH:mm'))). It said: $data"
+    Write-Host 'Close the history, open it again, turn a page and wait 10 seconds. Then try again while it is open.'
+    return
+  }
   if (-not $pulls) { Write-Host 'The game shows no history yet.'; return }
 
   # 4. Copy the finished list. The key isn't in it

@@ -382,7 +382,7 @@ export function createPage({ root, game, esc }) {
       : `<h3>From the game, on Windows</h3>
         <p class="hint">Reads ${esc(cfg.official.reach)} from HoYoverse and adds what's new to your saved history. You don't need another site.</p>
         <details id="gp-link" ${linkOpen ? "open" : ""}><summary>Show the steps</summary><ol class="gp-steps">
-          <li>On your PC, open the game and go to ${esc(cfg.official.open)}. Wait until the list shows.</li>
+          <li>On your PC, open the game and go to ${esc(cfg.official.open)}. When the list shows, turn a page and leave it open.</li>
           <li>Open PowerShell from the Start menu, paste this line and press Enter. ${mine().history?.pulls ? "It only reads what's new since your saved history." : "The first time can take a minute or two."}
             <pre id="gp-command" tabindex="0" aria-label="Line for PowerShell">${esc(command(cfg, history(game().id)?.pulls))}</pre>
             <button class="btn" data-gp="copy">Copy the line</button></li>

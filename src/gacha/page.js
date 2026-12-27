@@ -5,7 +5,7 @@ import { img } from "../icons.js";
 import { getUid, setUid } from "../uids.js";
 import { byMonth, byPity, columns, watch } from "./charts.js";
 import { endgame, readRecords } from "./endgame.js";
-import { gainFor, gainText } from "./gains.js";
+import { gainFor, gainText, noGain } from "./gains.js";
 import { command, fetchOfficial } from "./game-link.js";
 import { fetchStarDb, readFile, summarize } from "./history.js";
 import { earnings, inTimeOrder, income, leftovers, moment, mustPrecede, rate, remaining, rolls, simulate } from "./math.js";
@@ -84,26 +84,40 @@ export function createPage({ root, game, esc }) {
 
   /* ---------- estimated gains ---------- */
 
-  let gains = Promise.resolve();
+  let gains = Promise.resolve(), gainsFor = "";
+  const gainsKnown = new Map();
+  const NO_GAIN = "No estimate of the damage gain yet.";
+  function gainHtml(level, x) {
+    if (!x || x.reason) return esc(x?.reason || NO_GAIN);
+    const list = [...x.others.map((o) => `Over ${o.over}: ${gainText({ ...o, over: "" })}`), ...x.notes];
+    return `<b class="${noGain(x) ? "none" : ""}">${esc(`${level}: ${gainText(x)}`)}</b>${x.others.length ? ", depending on what it replaces" : ""}
+      <details><summary>What this assumes</summary>${list.map((s) => `<p>${esc(s)}</p>`).join("")}${x.sources.length ? `<p>Source: ${x.sources.map(([name, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`).join(", ")}</p>` : ""}</details>`;
+  }
   /** Fills the places left for gains, one at a time, since the damage engine takes a moment. */
   function fillGains(box) {
-    const g = game(), items = new Map(banners().flatMap((b) => b.items).map((i) => [i.id, i]));
+    const g = game(), items = new Map(banners().flatMap((b) => b.items.map((i) => [i.id, { ...i, wearer: b.items[0].pic }])));
+    // They change only with the characters the squad planner has saved.
+    const now = JSON.stringify(squadData().roster || {});
+    if (now !== gainsFor) { gainsFor = now; gainsKnown.clear(); }
     for (const el of $(box).querySelectorAll("[data-gain]")) {
-      const { gain: id, owned: n, goal, full, level } = el.dataset, item = items.get(id);
+      const { gain: id, owned: n, goal, level } = el.dataset, item = items.get(id), key = [g.id, id, n, goal].join();
+      if (gainsKnown.has(key)) { el.innerHTML = gainHtml(level, gainsKnown.get(key)); continue; }
       gains = gains.then(async () => {
         if (!el.isConnected) return;
         let x = null;
-        try { x = await gainFor({ game: g, item, isCharacter: !!data().pools[item.pool].copy, owned: Number(n), goal: Number(goal) }); } catch { /* no estimate, so none is shown */ }
-        if (!el.isConnected || !x) return;
-        if (x.reason) { if (full) el.textContent = x.reason; return; }
-        el.innerHTML = `<b>${esc(`${level}: ${gainText(x)}`)}</b>${full ? `<details><summary>What this assumes</summary>${x.notes.map((s) => `<p>${esc(s)}</p>`).join("")}${x.sources.length ? `<p>Source: ${x.sources.map(([name, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`).join(", ")}</p>` : ""}</details>` : ""}`;
+        try { x = await gainFor({ game: g, item, wearer: item.wearer, isCharacter: !!DATA[g.id].pools[item.pool].copy, owned: Number(n), goal: Number(goal) }); } catch { /* shown as no estimate */ }
+        if (now === gainsFor) gainsKnown.set(key, x);
+        if (el.isConnected) el.innerHTML = gainHtml(level, x);
       });
     }
   }
-  /** A place for one item's gain. Empty until there's an estimate. */
-  const gainSlot = (i, n, goal, full) => (n && goal > n ? `<div class="gp-gain" data-gain="${esc(i.id)}" data-owned="${n}" data-goal="${goal}" data-level="${levelOf(i, goal)}" ${full ? 'data-full="1"' : ""}>${full ? "No estimate of the damage gain yet." : ""}</div>` : "");
+  /** A place for one item's gain. A character's first copy has nothing to be compared with. */
+  const gainSlot = (i, n, goal) => (goal > n && (n || !data().pools[i.pool].copy) ? `<div class="gp-gain" data-gain="${esc(i.id)}" data-owned="${n}" data-goal="${goal}" data-level="${levelOf(i, goal)}">Working out the damage gain…</div>` : "");
 
   /* ---------- rendering ---------- */
+
+  /** Marks an item that has had a banner before. It comes from published banner lists, not the player's history. */
+  const rerunTag = (i) => (i.rerun ? `<span class="gp-tag again">Rerun, first in ${esc(i.rerun)}</span>` : "");
 
   /** What the player has of one banner item, which they can correct. */
   function haveRow(i, only) {
@@ -111,9 +125,9 @@ export function createPage({ root, game, esc }) {
     const from = { roster: "From your imported characters", history: `From your ${d.roll} history`, you: "Set by you" }[x.from]
       || (x.known ? `Not in your ${[x.roster !== null && "imported characters", x.history !== null && `${d.roll} history`].filter(Boolean).join(" or ")}` : "");
     const none = x.from === "you" ? "None" : x.known ? "None found" : "Not set";
-    return `<div class="gp-have ${x.n ? "yes" : ""}"><label for="${esc(id)}">${only ? "You have" : p.copy ? "Character" : esc(i.name)}</label>
+    return `<div class="gp-have ${x.n ? "yes" : ""}"><label for="${esc(id)}">${only ? "You have" : p.copy ? "Character" : esc(i.name)}${only || p.copy ? "" : ` ${rerunTag(i)}`}</label>
       <select id="${esc(id)}" data-gp="have" data-id="${esc(i.id)}" aria-label="${esc(`What you have of ${i.name}`)}">${Array.from({ length: p.max + 1 }, (_, n) => `<option value="${n}" ${n === x.n ? "selected" : ""}>${n ? levelOf(i, n) : none}</option>`).join("")}</select>
-      ${from ? `<small>${esc(from)}</small>` : ""}${gainSlot(i, x.n, x.n + 1)}</div>`;
+      ${from ? `<small>${esc(from)}</small>` : ""}${x.n < p.max ? gainSlot(i, x.n, x.n + 1) : ""}</div>`;
   }
 
   function bannerCard(b) {
@@ -125,7 +139,7 @@ export function createPage({ root, game, esc }) {
     const art = b.items.map((i, n) => img(picture(game().id, { id: i.pic, name: i.name }, true), { cls: n ? "gp-arm" : "gp-art", size: n ? 60 : 124, name: i.name.replace(" •", "") })).join("");
     return `<article class="gp-card ${live ? "live" : ""}">
       <div class="gp-pics">${art}</div>
-      <header><h4>${esc(b.items[0].name)}</h4>${b.estimated ? '<span class="gp-tag">Dates not official</span>' : ""}
+      <header><h4>${esc(b.items[0].name)}</h4>${rerunTag(b.items[0])}${b.estimated ? '<span class="gp-tag">Dates not official</span>' : ""}
         ${b.custom ? `<button class="gp-link" data-gp="uncustom" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.items[0].name)}">Delete</button>` : ""}</header>
       <p class="gp-sub">${esc([b.items[0].about, b.version].filter(Boolean).join(" · "))}</p>
       <p class="gp-time">${esc(time)}</p>
@@ -175,10 +189,11 @@ export function createPage({ root, game, esc }) {
   function modeRow(m) {
     const d = data(), { id, name } = m.mode, r = m.record, box = (key, label, value, max, after) =>
       `<label for="gp-m-${id}-${key}"><span>${esc(label)}</span> <input id="gp-m-${id}-${key}" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${value}" data-gp="mode" data-id="${id}" data-key="${key}" aria-label="${esc(`${name}: ${label}`)}"> ${esc(after)}</label>`;
-    const known = r && r.stars !== null, extra = known && r.extra > 0 ? ", plus an extra star that the planner takes for the Prismatic Star" : "";
-    const state = known ? `<b>${num(m.earned)} ${esc(d.money)} earned, ${num(m.left)} left.</b> ${r.stars} of ${m.mode.stars} stars${extra}${r.at ? `, imported ${date(r.at)}` : ""}.${r.done && r.stars < m.mode.stars && !m.ownLeft ? " You marked it done." : ""}`
-      : r?.done ? "<b>Done.</b> Marked in the squad planner." : m.mode.pays ? "No battle record imported for this cycle." : "";
-    return `<div class="gp-mode"><h4>${esc(name)}</h4><p class="gp-sub">Resets ${when(m.next)}, then ${m.mode.monthly ? "monthly" : `every ${m.mode.every} days`}.</p>${state ? `<p>${state}</p>` : ""}
+    const known = m.earned !== null, extra = known && m.mode.pays && r.extra > 0 ? ", plus an extra star that the planner takes for the Prismatic Star" : "";
+    const state = known ? `<b>${num(m.earned)} ${esc(d.money)} earned, ${num(m.left)} left.</b> ${m.mode.pays ? `${r.stars} of ${m.mode.stars} stars${extra}${r.at ? `, imported ${date(r.at)}` : ""}.` : r.at ? `Imported ${date(r.at)}.` : ""}${m.mode.pays && r.done && r.stars < m.mode.stars && !m.ownLeft ? " You marked it done." : ""}`
+      : r?.done ? "<b>Done.</b> Marked in the squad planner."
+        : r?.at ? `Your record from ${date(r.at)} doesn't settle what this paid, so set what's left yourself.` : m.mode.pays || (m.mode.record && game().modes?.some((x) => x.id === m.mode.record)) ? "No battle record imported for this cycle." : "";
+    return `<div class="gp-mode"><h4>${esc(name)}</h4><p class="gp-sub">${m.mode.days ? `${m.closes > Date.now() ? `Closes ${when(m.closes)}. ` : "Closed now. "}The next one opens about ${date(m.next)}.` : `Resets ${when(m.next)}, then ${m.mode.monthly ? "monthly" : `every ${m.mode.every} days`}.`}${m.mode.note ? ` ${esc(m.mode.note)}` : ""}</p>${state ? `<p>${state}</p>` : ""}
       <div class="gp-left">${box("left", "Left this cycle", m.left, m.full, `of ${num(m.full)} ${d.money}`)}
         ${m.mode.pays ? box("stars", "Next cycles", m.stars, m.mode.stars, `of ${m.mode.stars} stars, ${num(m.per)} ${d.money}`) : box("per", "Next cycles", m.per, m.mode.jade, `of ${num(m.mode.jade)} ${d.money}`)}
         ${m.mode.starward ? `<label for="gp-m-${id}-starward"><input id="gp-m-${id}-starward" type="checkbox" ${m.starward ? "checked" : ""} data-gp="mode" data-id="${id}" data-key="starward"> Prismatic Star too, +${m.mode.starward}</label>` : ""}</div></div>`;
@@ -198,7 +213,8 @@ export function createPage({ root, game, esc }) {
       <h2>What you'll earn</h2>
       ${inc.recurring.map((r) => check(`gp-r-${r.id}`, `${r.label}: ${amount(r)} a ${r.every}`, s.recurring[r.id] ?? r.on, `data-gp="recurring" data-id="${r.id}"`)).join("")}
       <h3>Endgame modes</h3>
-      <p class="hint">${game().id === "hsr" ? "What's left comes from the battle records you import from HoYoLAB, so import again after you play. Next cycles start from your best result." : "The planner can't read your results for this game yet, so set what's left yourself."}</p>
+      <p class="hint">${game().id === "hsr" ? "What's left comes from the battle records you import from HoYoLAB, so import again after you play. Next cycles start from your best result."
+        : game().modes?.some((x) => inc.modes.some((m) => m.record === x.id)) ? "What's left comes from the battle records you import from HoYoLAB, so import again after you play. Records show what you've earned, not what you've claimed. If you haven't claimed some in game yet, add it to Left this cycle." : "The planner can't read your results for this game yet, so set what's left yourself."}</p>
       ${modes().map(modeRow).join("")}
       ${inc.noModes ? `<p class="hint">${esc(inc.noModes)}</p>` : ""}
       ${live ? `<h3>Still to collect in ${esc(inc.version)}</h3><p class="hint">Tick what you haven't collected yet. If you've collected part of it, set how much is left.</p>
@@ -300,7 +316,7 @@ export function createPage({ root, game, esc }) {
           ${pityRow(t, todo.slice(0, i).findLast((y) => y.pool === t.pool))}
           <p>You'll have <b>${rollCount(caps[i])}</b> in total ${by}. ${i ? "Everything down to here" : "This"} takes ${num(r.p50)} or fewer half the time, and ${num(r.p90)} or fewer nine times in ten.</p>
           <p class="${short > 0 ? "gp-short" : "gp-ok"}">${short > 0 ? `${rollCount(short, "more ")} (${num(short * d.jadePerRoll)} ${d.money}) would ${i ? "get you everything down to here" : "get you this"} nine times in ten.` : "Your rolls cover at least nine times in ten."}</p>
-          ${t.has ? `<p>You have ${levelOf(t, t.has)}, so this counts ${t.need} more ${t.need === 1 ? "copy" : "copies"}.</p>` : ""}${gainSlot(t, t.has, goal, true)}
+          ${t.has ? `<p>You have ${levelOf(t, t.has)}, so this counts ${t.need} more ${t.need === 1 ? "copy" : "copies"}.</p>` : ""}${gainSlot(t, t.has, goal)}
           ${leftTable(t, r, caps[i], i, i === todo.length - 1, list)}`}
           <div class="gp-row"><label for="gp-n-${esc(t.id)}">Goal</label><select id="gp-n-${esc(t.id)}" data-gp="copies" data-id="${esc(t.id)}">${Array.from({ length: p.max }, (_, n) => n + 1).filter((n) => n >= t.has).map((n) =>
             `<option value="${n}" ${n === goal ? "selected" : ""}>${levelOf(t, n)} (${n === t.has ? "you have it" : `${n - t.has} ${t.has ? "more " : ""}${n - t.has === 1 ? "copy" : "copies"}`})</option>`).join("")}</select>

@@ -2,9 +2,11 @@
 //   elements, characters, modes, roleOf(character), estimateSquad(...), importRoster(...),
 //   bonuses (see ../bonuses.js), dmgTypes
 // ZZZ and Genshin have only the gacha planner (../gacha/). Their squad planners would plug in here.
+// Genshin already has its characters and cycles, for the HoYoLAB import.
 import { ELEMENTS, PATHS, CHARACTERS, CYCLES, MODES, PATH_ROLE, currentModes } from "./hsr/data.js";
 import { estimateSquad } from "./hsr/damage.js";
 import * as formulas from "./hsr/formulas.js";
+import { copyGains as zenlessCopyGains } from "./zzz/w-engines.js";
 import { copyGains } from "./hsr/copy-gains.js";
 import { compare as compareCones } from "./hsr/weapons.js";
 import { findBest } from "./hsr/best-relics.js";
@@ -18,6 +20,9 @@ import { icons } from "./hsr/icons.js";
 import { SLOTS, activeSets, setName } from "./hsr/gear.js";
 import { BONUSES, DMG_TYPES } from "./hsr/bonuses.js";
 import { BONUSES as GENSHIN_BONUSES } from "./genshin/bonuses.js";
+import { CHARACTERS as GENSHIN_CHARACTERS } from "./genshin/people.js";
+import { currentModes as genshinModes } from "./genshin/cycles.js";
+import { copyGains as genshinGains } from "./genshin/copy-gains.js";
 
 // icon: the official App Store artwork, loaded from Apple.
 export const GAMES = {
@@ -62,8 +67,9 @@ export const GAMES = {
     defaults: { level: 80, atk: 2400, critRate: 0.5, critDmg: 1.2, dmgBoost: 0.3, mult: 3, hits: 2, dmgType: "Skill" },
     squadSize: 4,
   },
-  zzz: { id: "zzz", name: "Zenless Zone Zero", short: "ZZZ", ready: false,
+  zzz: { id: "zzz", name: "Zenless Zone Zero", short: "ZZZ", ready: false, copyGains: zenlessCopyGains,
     icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ee/ae/db/eeaedbac-7857-3798-b6ff-de536ff16c77/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg" },
   genshin: { id: "genshin", name: "Genshin Impact", short: "Genshin", ready: false,
-    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/61/14/5a/61145a81-aa5b-4976-ad4a-1e2c686f4925/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg", bonuses: GENSHIN_BONUSES },
+    icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/61/14/5a/61145a81-aa5b-4976-ad4a-1e2c686f4925/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg", bonuses: GENSHIN_BONUSES,
+    characters: GENSHIN_CHARACTERS, modes: genshinModes(new Date().toISOString().slice(0, 10)), cyclesFor: (day) => genshinModes(day), canonicalId: (id) => id, copyGains: genshinGains },
 };

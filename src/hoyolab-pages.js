@@ -1,4 +1,4 @@
-// The HoYoLAB pages the planner uses. The addresses are the site's own and hold
+// The HoYoLAB pages the planner uses, for Star Rail and Genshin. The addresses are the site's own and hold
 // nothing about an account: whoever is signed in sees their own records.
 export const RECORDS = "https://act.hoyolab.com/app/community-game-records-sea/rpg/index.html";
 
@@ -10,14 +10,27 @@ export const PAGES = [
   { key: "challenge_boss", name: "Apocalyptic Shadow", hash: "#/hsr/forgotten_hall/boss", mode: "apocalyptic-shadow" },
   { key: "challenge_peak", name: "Anomaly Arbitration", hash: "#/hsr/arbitration/current", mode: "anomaly-arbitration" },
 ];
-export const pageUrl = (page) => RECORDS + page.hash;
 
-/** Each game's records on HoYoLAB. The planner reads only Star Rail's. */
+const GENSHIN = "https://act.hoyolab.com/app/community-game-records-sea/index.html";
+export const GENSHIN_PAGES = [
+  { key: "avatars", name: "Characters", hash: "#/ys/role/all" },
+  { key: "spiral_abyss", name: "Spiral Abyss", hash: "#/ys/abyss", mode: "spiral-abyss" },
+  { key: "role_combat", name: "Imaginarium Theater", hash: "#/ys/role-combat", mode: "imaginarium-theater" },
+  { key: "hard_challenge", name: "Stygian Onslaught", hash: "#/ys/challenge", mode: "stygian-onslaught" },
+];
+/** Every game the bookmark reads. `first` is the page its records open on. */
+export const SITES = [
+  { id: "hsr", name: "Star Rail", records: RECORDS, first: "#/hsr", pages: PAGES },
+  { id: "genshin", name: "Genshin", records: GENSHIN, first: "#/ys", pages: GENSHIN_PAGES },
+];
+export const pageUrl = (page) => SITES.find((s) => s.pages.includes(page)).records + page.hash;
+
+/** Each game's records on HoYoLAB. The planner reads Star Rail's and Genshin's. */
 export const HOME = {
   hsr: `${RECORDS}#/hsr`,
   zzz: "https://act.hoyolab.com/app/zzz-game-record/index.html#/zzz",
-  genshin: "https://act.hoyolab.com/app/community-game-records-sea/index.html#/ys",
+  genshin: `${GENSHIN}#/ys`,
 };
 
 /** Raised when the bookmark changes enough that people need to make it again. */
-export const BOOKMARK = 2;
+export const BOOKMARK = 3;

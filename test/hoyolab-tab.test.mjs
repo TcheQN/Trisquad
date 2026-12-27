@@ -25,7 +25,7 @@ assert.equal(r.characters.tone, "part"); assert.match(r.characters.text, /^1 cha
 // A hand-ticked mode has no result from HoYoLAB
 assert.equal(hoyolabStatus({ people: [], modes: [{ id: "pure-fiction", result: { done: true } }], last: 5 }).at(-1).tone, "none");
 
-assert.deepEqual([oldBookmark(null, {}), oldBookmark(5, {}), oldBookmark(5, { bookmark: 1 }), oldBookmark(5, { bookmark: 2 }), oldBookmark(5, { bookmark: 0 })], [false, true, true, false, false]);
+assert.deepEqual([oldBookmark(null, {}), oldBookmark(5, {}), oldBookmark(5, { bookmark: 1 }), oldBookmark(5, { bookmark: 3 }), oldBookmark(5, { bookmark: 0 })], [false, true, true, false, false]);
 // The addresses hold nothing about an account, and the script gets them all
 assert.ok(PAGES.every((p) => /^#\/hsr\/[a-z_/]+$/.test(p.hash)) && !/\d{6}/.test(RECORDS));
 assert.ok(PAGES.every((p) => script("http://localhost:8000/").includes(p.hash)));

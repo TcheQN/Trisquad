@@ -3,10 +3,26 @@
 // `copyGains`. Genshin's are community estimates. Without either there is no number.
 import { CONSTELLATIONS, constellationGain } from "../games/genshin/constellations.js";
 
-const shares = (own, team) => (Number.isFinite(own) || Number.isFinite(team) ? { own, team } : null);
-const signed = (x) => `${x < 0 ? "−" : "+"}${(Math.abs(x) * 100).toFixed(Math.abs(x) < 0.0995 ? 1 : 0)}%`;
-/** "about +12% own damage, +5% team damage" */
-export const gainText = ({ own, team }) => `about ${[Number.isFinite(own) && `${signed(own)} own damage`, Number.isFinite(team) && `${signed(team)} team damage`].filter(Boolean).join(", ")}`;
+// A share is a number, or [low, high] when sources differ.
+const ends = (x) => (Array.isArray(x) ? x : [x, x]);
+const known = (x) => ends(x).every(Number.isFinite);
+const shares = (own, team) => (known(own) || known(team) ? { ...(known(own) && { own }), ...(known(team) && { team }) } : null);
+const none = (x) => Math.abs(x) < 0.0005;
+const signed = (x) => none(x) ? "0%" : `${x < 0 ? "−" : "+"}${(Math.abs(x) * 100).toFixed(Math.abs(x) < 0.0995 ? 1 : 0).replace(/\.0$/, "")}%`;
+const written = (x) => { const [low, high] = ends(x).map(signed); return low === high ? low : `${low} to ${high}`; };
+/** True when a gain is nothing or a loss. */
+export const noGain = ({ own, team }) => [own, team].filter((x) => x !== undefined).every((x) => ends(x)[1] < 0.0005);
+/**
+ * "about +12% own damage, +5% team damage over Jade Vista R5". Alone, `own` is just
+ * "damage", because for a support it can be someone else's. The notes say whose.
+ */
+export const gainText = ({ own, team, over }) => [own, team].filter((x) => x !== undefined).every((x) => ends(x).every(none)) ? `about the same damage${over ? ` as ${over}` : ""}` : `about ${[own !== undefined && `${written(own)} ${team === undefined ? "" : "own "}damage`, team !== undefined && `${written(team)} team damage`].filter(Boolean).join(", ")}${over ? ` over ${over}` : ""}`;
+
+/** The lowest and highest of several gains, for when it isn't known which one applies. */
+function span(list) {
+  const over = (k) => { const all = list.filter((x) => x[k] !== undefined).flatMap((x) => ends(x[k])); return all.length ? [Math.min(...all), Math.max(...all)] : undefined; };
+  return shares(over("own"), over("team"));
+}
 
 function genshin(item, from, to) {
   const c = CONSTELLATIONS[item.pic];
@@ -14,23 +30,26 @@ function genshin(item, from, to) {
   if (!c || (c.kind !== "total" && to - from > 1)) return null;
   const x = constellationGain(item.pic, from, to), gain = x && shares(x.own, x.team);
   if (!gain) return null;
-  const y = c.also?.gains[to], z = from ? c.also?.gains[from] : {};
-  const ratio = (k) => (y?.[k] !== undefined && (!from || z?.[k] !== undefined) ? (1 + y[k]) / (1 + (z[k] || 0)) - 1 : undefined);
-  const other = c.also && shares(ratio("own"), ratio("team"));
-  return { ...gain, notes: [`A community estimate. ${c.basis}.`, ...(other ? [`${c.also.source[0]} says ${gainText(other)}. ${c.also.basis}.`] : [])],
-    sources: [c.source, ...(other ? [c.also.source] : [])] };
+  return { ...gain, others: [], notes: [`A community estimate. ${c.basis}.`], sources: [c.source] };
 }
 
 /**
- * What going from `owned` copies to `goal` copies adds, as { own, team, notes, sources },
- * { reason } when the engine says why it can't tell, or null. One copy is E0, C0 or S1.
+ * What going from `owned` copies to `goal` copies adds: { own, team, over, others, notes, sources },
+ * { reason } when the game says why it can't tell, or null. One copy is E0, C0 or S1.
+ * `wearer` is the banner's character. A weapon's first copy is compared with what that
+ * character has equipped, named in `over`. When that isn't known, the gain is the range
+ * over the weapons in `others`, each { over, own, team }.
  */
-export async function gainFor({ game, item, isCharacter, owned, goal, pause = () => new Promise((done) => setTimeout(done)) }) {
-  if (!item.pic || !owned) return null;
+export async function gainFor({ game, item, wearer, isCharacter, owned, goal, pause = () => new Promise((done) => setTimeout(done)) }) {
+  if (!item.pic || (isCharacter && !owned)) return null;
   if (game.copyGains) {
-    const x = await game.copyGains({ kind: isCharacter ? "character" : "weapon", id: item.pic, name: item.name, owned, pause });
+    const x = await game.copyGains({ kind: isCharacter ? "character" : "weapon", id: item.pic, name: item.name, owned, wearer, pause });
     const row = x?.rows?.find((r) => r.copies === goal), gain = row && shares(row.change, row.teamChange);
-    if (gain) return { ...gain, notes: [x.basis, ...(x.assumes || []), ...(row.notes || [])].filter(Boolean), sources: x.source ? [[x.source.name, x.source.url]] : [] };
+    const more = { notes: [x?.basis, ...(x?.assumes || []), ...(row?.notes || [])].filter(Boolean), sources: (x?.sources || [x?.source]).filter(Boolean).map((s) => [s.name, s.url]) };
+    if (gain) return { ...gain, ...(!owned && x.over && { over: x.over }), others: [], ...more };
+    // Only the first copy is compared with other weapons.
+    const others = owned || goal > 1 ? [] : (x?.others || []).map((o) => ({ over: o.over, ...shares(o.change, o.teamChange) })).filter((o) => known(o.own) || known(o.team));
+    if (others.length) return { ...span(others), others, ...more };
     if (x?.reason) return { reason: x.reason };
   }
   return game.id === "genshin" && isCharacter ? genshin(item, owned - 1, goal - 1) : null;

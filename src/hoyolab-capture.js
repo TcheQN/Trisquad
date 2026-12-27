@@ -1,4 +1,5 @@
 // Runs on the HoYoLAB battle records page, started by the user from a bookmark.
+// Star Rail and Genshin have separate pages, and it reads whichever one is open.
 // Its box links to each page to visit. Pressed on any other site, it only offers those links.
 // It watches the answers the page itself loads and keeps endgame results and
 // characters with their gear. It hands them only to the planner page that made the
@@ -7,14 +8,15 @@
 //
 // This function is turned into text, so it must not use anything outside itself.
 
-import { BOOKMARK, PAGES, RECORDS } from "./hoyolab-pages.js";
+import { BOOKMARK, SITES } from "./hoyolab-pages.js";
 
-export function capture(planner, pages, records, version) {
+export function capture(planner, sites, version) {
   if (window.__trisquadImport) { window.__trisquadImport.show(); return; }
   // A box left by the first bookmark, from before it had a number.
   for (const el of [...document.body.children]) if (Number(el.style?.zIndex) > 2e9 && el.firstChild?.textContent === "Squad Planner") el.remove();
-  const right = location.origin === new URL(records).origin && location.pathname === new URL(records).pathname;
-  const out = { kind: "squad-planner-hoyolab", bookmark: version, server: null, records: {}, avatars: [] };
+  const site = sites.find((s) => location.origin === new URL(s.records).origin && location.pathname === new URL(s.records).pathname), right = !!site;
+  const { pages, first } = site || { pages: [] }, genshin = site?.id === "genshin";
+  const out = { kind: "squad-planner-hoyolab", game: site?.id, bookmark: version, server: null, records: {}, avatars: [] };
   const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
   const group = (g) => pick(g, ["begin_time", "end_time"]);
 
@@ -26,7 +28,49 @@ export function capture(planner, pages, records, version) {
   const team = (n) => ({ avatars: (n?.avatars || []).map((a) => pick(a, ["id"])) });
   const floor = (f) => Object.fromEntries(Object.entries(f || {}).filter(([k]) => /^node_\d$/.test(k)).map(([k, n]) => [k, team(n)]));
 
+  /* Genshin. Its answers repeat the UID, so only named parts are kept. */
+  const prop = (p) => (p ? pick(p, ["property_type", "value", "times"]) : null), final = (list) => (list || []).map((p) => pick(p, ["property_type", "final"]));
+  const weapon = (w) => (w ? pick(w, ["id", "name", "level", "rarity", "affix_level"]) : null);
+  const hero = (a) => pick(a || {}, ["id", "element", "level", "actived_constellation_num"]);
+  const dates = (s) => ({ ...pick(s, ["start_time", "end_time"]), ...Object.fromEntries(["start_date_time", "end_date_time"].filter((k) => s?.[k]).map((k) => [k, pick(s[k], ["year", "month", "day", "hour", "minute"])])) });
+  const GENSHIN = {
+    "character/list": (d) => { out.avatars = (d.list || []).map((a) => ({ ...hero(a), weapon: weapon(a.weapon) })); },
+    "character/detail": (d) => {
+      const now = (d.list || []).map((a) => ({
+        ...hero(a.base || a), weapon: weapon(a.weapon || a.base?.weapon),
+        relics: (a.relics || []).map((x) => ({ ...pick(x, ["id", "name", "pos", "rarity", "level"]), set: pick(x.set, ["id", "name"]), main_property: prop(x.main_property), sub_property_list: (x.sub_property_list || []).map(prop) })),
+        skills: (a.skills || []).map((x) => pick(x, ["skill_id", "level"])),
+        properties: final([...(a.selected_properties || []), ...(a.base_properties || []), ...(a.extra_properties || []), ...(a.element_properties || [])]),
+      })), ids = new Set(now.map((a) => a.id));
+      // The page may ask for a few characters at a time.
+      out.details = [...(out.details || []).filter((a) => !ids.has(a.id)), ...now];
+    },
+    spiralAbyss: (d, query) => {
+      // 2 is the previous cycle.
+      if (query.get("schedule_type") === "2") return;
+      out.records.spiral_abyss = { ...pick(d, ["start_time", "end_time", "total_star"]), floors: (d.floors || []).map((f) => ({ ...pick(f, ["index", "star"]),
+        levels: Number(f.index) === 12 ? (f.levels || []).map((l) => ({ ...pick(l, ["index", "star"]), battles: (l.battles || []).map((b) => ({ index: b.index, avatars: (b.avatars || []).map((a) => pick(a, ["id"])) })) })) : [] })) };
+    },
+    role_combat: (d) => { out.records.role_combat = (d.data || []).map((x) => ({ has_data: x.has_data, schedule: dates(x.schedule), stat: pick(x.stat, ["difficulty_id", "max_round_id", "tarot_finished_cnt"]) })); },
+    hard_challenge: (d) => {
+      out.records.hard_challenge = (d.data || []).map((x) => ({ schedule: dates(x.schedule), single: { best: pick(x.single?.best, ["difficulty", "second"]),
+        challenge: (x.single?.challenge || []).map((c) => ({ teams: (c.teams || []).map((a) => pick(a, ["avatar_id"])) })) } }));
+    },
+  };
+  function takeGenshin(url, body) {
+    const m = /\/genshin\/api\/(character\/list|character\/detail|spiralAbyss|role_combat|hard_challenge)(?:\?|$)/.exec(url);
+    if (!m) return;
+    let d;
+    try { d = (typeof body === "string" ? JSON.parse(body) : body)?.data; } catch { return; }
+    if (!d) return;
+    const query = new URL(url, location.href).searchParams;
+    out.server = query.get("server") || out.server;
+    GENSHIN[m[1]](d, query);
+    draw();
+  }
+
   function take(url, body) {
+    if (genshin) { takeGenshin(url, body); return; }
     const m = /\/hkrpg\/[\w/]*?\b(challenge_story|challenge_boss|challenge_peak|challenge|avatar\/info)(?:\?|$)/.exec(url);
     if (!m) return;
     const query = new URL(url, location.href).searchParams;
@@ -114,27 +158,27 @@ export function capture(planner, pages, records, version) {
   function go(p) {
     stuck = false; clearTimeout(slow);
     slow = setTimeout(() => { if (!has(p)) { stuck = true; draw(); } }, 8000);
-    if (here() === p) { location.hash = "#/hsr"; setTimeout(() => { location.hash = p.hash; }, 700); }
+    if (here() === p) { location.hash = first; setTimeout(() => { location.hash = p.hash; }, 700); }
     else location.hash = p.hash;
   }
   function draw() {
     const at = here(), left = pages.filter((p) => !has(p)), to = left.includes(at) && !stuck ? at : left.find((p) => p !== at) || left[0];
-    help.textContent = !right ? "Your records are on another page. Open it, sign in there if it asks, then press this bookmark again on that page."
+    help.textContent = !right ? "Your records are on another page. Pick a game, sign in there if it asks, then press this bookmark again on that page."
       : !left.length ? `Everything is ready. Send it to ${host}.`
       : stuck ? "That page didn't load. Sign in if it asks. If it says too many requests, wait a few minutes before you try again."
       : `Open each page below. They tick off as they load. ${pages.length - left.length} of ${pages.length} done.`;
-    list.replaceChildren(...pages.map((p) => {
-      const row = document.createElement("div"), a = document.createElement("a"), done = has(p);
-      a.textContent = p.name; a.href = right ? p.hash : records + p.hash;
+    list.replaceChildren(...(right ? pages : sites).map((p) => {
+      const row = document.createElement("div"), a = document.createElement("a"), done = right && has(p);
+      a.textContent = right ? p.name : `${p.name} battle records`; a.href = right ? p.hash : p.records + p.first;
       a.style.cssText = "color:#b9bdff;text-decoration:underline;font:inherit";
       if (right) a.onclick = (e) => { e.preventDefault(); go(p); }; else { a.target = "_blank"; a.rel = "noopener"; }
       row.style.cssText = `padding:3px 6px;border-radius:6px;${p === at ? "background:#2a3054" : ""}`;
       row.append(right ? `${done ? "✓" : "○"} ` : "", a, `${p.key === "avatars" && done ? ` (${done})` : ""}${p === at ? ", you're here" : ""}`);
       return row;
     }));
-    next.style.display = right && !left.length ? "none" : "";
-    next.textContent = !right ? "Open my battle records" : to === at ? `Load ${to.name}` : `Next: ${to?.name}`;
-    next.onclick = () => { if (right) go(to); else window.open(`${records}#/hsr`, "_blank", "noopener"); };
+    next.style.display = !right || !left.length ? "none" : "";
+    next.textContent = to === at ? `Load ${to?.name}` : `Next: ${to?.name}`;
+    next.onclick = () => go(to);
     for (const b of [send, copy]) b.style.display = right && left.length < pages.length ? "" : "none";
     send.style.background = left.length ? "#2a3054" : "#8f95ff"; send.style.color = left.length ? "#e8eaf7" : "#0e1121";
     send.textContent = left.length ? "Send what's ready" : "Send to planner"; copy.textContent = "Copy instead"; status.textContent = "";
@@ -147,5 +191,5 @@ export function capture(planner, pages, records, version) {
 }
 
 /** The script for one planner address, which is where "Send to planner" goes. */
-export const script = (planner) => `(${capture.toString()})(${[planner, PAGES.map(({ key, name, hash }) => ({ key, name, hash })), RECORDS, BOOKMARK].map((x) => JSON.stringify(x)).join()})`;
+export const script = (planner) => `(${capture.toString()})(${[planner, SITES.map((s) => ({ ...s, pages: s.pages.map(({ key, name, hash }) => ({ key, name, hash })) })), BOOKMARK].map((x) => JSON.stringify(x)).join()})`;
 export const bookmarklet = (planner) => `javascript:${encodeURIComponent(script(planner))}`;

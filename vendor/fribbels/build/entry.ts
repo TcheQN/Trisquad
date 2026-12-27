@@ -28,8 +28,10 @@ export const statNames = STATS
 export const currentId = (id: string) => (db().characters[`${id}b1`] ? `${id}b1` : db().characters[id] ? String(id) : null)
 export const knowsCone = (id: string) => !!db().lightCones[id]
 
+/** Released on 23 December 2026, but the optimizer's data still marks them as upcoming. */
+const OUT_NOW = ['23066', '23067']
 /** Light cones the game has now, as { id, name, path, rarity }. */
-export const cones = () => Object.values(db().lightCones).filter((c: any) => !c.unreleased).map(({ id, name, path, rarity }: any) => ({ id: String(id), name, path, rarity }))
+export const cones = () => Object.values(db().lightCones).filter((c: any) => !c.unreleased || OUT_NOW.includes(String(c.id))).map(({ id, name, path, rarity }: any) => ({ id: String(id), name, path, rarity }))
 export const pathOf = (id: string) => db().characters[id]?.path
 /** Minor traces of a character, as [{ point, stat, value }]. `point` is the last three digits of the trace's number. */
 export function minorTraces(id: string) {

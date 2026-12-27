@@ -32,14 +32,15 @@ async function build(c, entry, score, pause) {
   return { member: make(list, m.gear?.cone || best(cones, (cone) => make(list, cone))), standard: true };
 }
 
-/** The character's fight: alone, or for a support through the player's strongest damage dealer. */
+/** The character's fight: alone, or for a support through the player's strongest damage dealer. `team` when others' damage counts. */
 async function benchOf(c, roster, pause) {
   const target = against(c), entry = roster[c.id], alone = (m) => formulas.upgradeBench(m, [], target);
-  const { member, standard } = await build(c, entry, (m) => { const b = alone(m); return b?.own ? b.score() : 0; }, pause);
-  const bench = alone(member);
+  const { member: made, standard } = await build(c, entry, (m) => { const b = alone(m); return b?.own ? b.score() : 0; }, pause);
+  const member = { ...made, standard }, bench = alone(member);
   if (!bench) return { reason: UNKNOWN };
   const built = standard ? `${entry ? "No relics are saved for this character" : "You don't have this character yet"}, so this uses a standard build with ${member.gear.cone?.name || "no light cone"}. Your numbers will differ.` : "Uses the light cone, relics and levels you have saved.";
-  if (bench.own) return { bench, built, whose: `${c.name}'s own damage` };
+  // Someone whose role is damage counts alone, and a support with a damage dealer when there is one.
+  if (bench.own && (c.role || "dps") === "dps") return { bench, member, built, whose: `${c.name}'s own damage` };
   let most = 0, found = null;
   for (const [other, e] of Object.entries(roster)) {
     const x = other !== c.id && e.gear?.relics?.length && CHARACTERS.find((y) => y.id === other);
@@ -48,8 +49,37 @@ async function benchOf(c, roster, pause) {
     if (s > most) { most = s; found = b; }
     await pause();
   }
-  return found ? { bench: found, built, whose: `the damage of ${found.through[0].name}, your strongest damage dealer with ${c.name}` }
-    : { reason: `${c.name} mainly helps others. Import a damage dealer with relics to see what each copy adds to their damage.` };
+  if (found) return { bench: found, member, built, team: true, whose: `the damage of ${found.names.length > 1 ? `${c.name} and ` : ""}${found.through[0].name}, your strongest damage dealer with ${c.name}` };
+  return bench.own ? { bench, member, built, whose: `${c.name}'s own damage, without what they add to others` } : { reason: `${c.name} mainly helps others. Import a damage dealer with relics to see what each copy adds to their damage.` };
+}
+
+/** Each superimposition of a light cone, all at level 80: over the copies owned, or over what the character wears. */
+async function coneGains({ id, owned, c, bench, member, built, whose, team, pause }) {
+  const all = formulas.cones(), cone = all.find((x) => x.id === id);
+  if (!cone) return { reason: "The damage formulas don't cover this light cone yet." };
+  if (cone.path !== bench.path) return { reason: `${c.name} can't use this light cone's effect.` };
+  const at = (cone, rank) => bench.score({ cone, rank, coneLevel: 80 }), assumes = [built];
+  let over = null, now;
+  if (owned) now = at(id, owned);
+  else {
+    const on = member.gear.cone, saved = on && !member.standard && all.find((x) => x.id === String(on.id));
+    let from = saved && saved.id !== id ? { ...saved, rank: Number(on.rank) || 1 } : null;
+    if (!from) {
+      // Nothing to compare with, so the best 4-star one stands in.
+      for (const x of all) if (x.rarity === 4 && x.path === bench.path) { const s = at(x.id, 1); if (!from || s > from.score) from = { ...x, rank: 1, score: s }; }
+      if (!member.standard) assumes.push(`No other light cone is saved for ${c.name}, so this compares with the best 4-star one for them.`);
+    }
+    now = at(from.id, from.rank);
+    over = `${from.name} S${from.rank}`;
+    if (member.standard) assumes[0] = `${built.split(", so")[0]}, so this uses a standard build with ${over}. Your numbers will differ.`;
+  }
+  const rows = [];
+  for (let n = owned + 1; n <= 5; n++) { const gain = at(id, n) / now - 1; rows.push({ copies: n, [team ? "teamChange" : "change"]: gain, notes: !owned && gain < 0.03 ? ["Much of what this light cone does may not show here, such as SPD, extra turns or Skill Points"] : [] }); await pause(); }
+  return {
+    basis: `Change in ${whose}, in one rotation against one enemy weak to their element.`,
+    assumes: [...assumes, "Light cones count at level 80 with their situational effects active. More turns, energy, healing and shields don't show in the numbers."],
+    source: null, rows, ...(over ? { over } : {}),
+  };
 }
 
 /** This game's saved characters, as { id: entry }. The guide's made-up player works too, as it replaces localStorage. */
@@ -62,30 +92,34 @@ function savedRoster() {
 
 /**
  * kind: "character" or "weapon". id: the game's number, such as "1308". owned:
- * copies the player has, so 1 is E0 or S1. Returns null, { reason }, or
- *   { basis, assumes: [sentences], source: null, rows: [{ copies, change, notes }] }
+ * copies the player has, so 1 is E0 or S1. wearer: for a light cone, the number of
+ * the character it is for. Returns null, { reason }, or
+ *   { basis, assumes: [sentences], source: null, over, rows: [{ copies, change or teamChange, notes }] }
+ * A light cone the player doesn't have is compared with the one `wearer` has on,
+ * and `over` names that one. Otherwise there is no `over`.
  * with one row for each total above `owned`. change is the share gained over the
  * copies owned now. Without a copy, characters compare with E0, and `basis` says so.
  */
-export async function copyGains({ kind, id, owned = 0, roster = savedRoster(), pause = () => new Promise((done) => setTimeout(done)) }) {
+export async function copyGains({ kind, id, owned = 0, wearer = null, roster = savedRoster(), pause = () => new Promise((done) => setTimeout(done)) }) {
   const hero = kind === "character", most = hero ? 7 : 5, from = Math.max(1, owned);
-  if (owned >= most || (!hero && !owned)) return null;
+  if (owned >= most) return null;
   let c = null;
   if (hero) c = CHARACTERS.find((x) => String(x.avatar) === String(id));
   else {
     const wearers = Object.entries(roster).filter(([, e]) => String(e.gear?.cone?.id) === String(id) && e.gear.relics?.length).sort((a, b) => b[1].gear.cone.rank - a[1].gear.cone.rank);
-    c = wearers.length && CHARACTERS.find((x) => x.id === wearers[0][0]);
+    c = (wearers.length && owned ? CHARACTERS.find((x) => x.id === wearers[0][0]) : null) || (wearer && CHARACTERS.find((x) => String(x.avatar) === String(wearer)));
     if (!c) return { reason: "None of your characters with relics wears this light cone, so there is nothing to measure it with." };
   }
   if (!c) return { reason: UNKNOWN };
   await formulas.load();
-  const { bench, built, whose, reason } = await benchOf(c, roster, pause);
+  const { bench, member, built, whose, team, reason } = await benchOf(c, roster, pause);
   if (reason) return { reason };
-  const at = (n) => bench.score(hero ? { eidolon: n - 1 } : { rank: n }), now = at(from), rows = [];
+  if (!hero) return coneGains({ id: String(id), owned, c, bench, member, built, whose, team, pause });
+  const at = (n) => bench.score({ eidolon: n - 1 }), now = at(from), rows = [];
   let before = now;
   for (let n = from + 1; n <= most; n++) {
     const s = at(n), same = Math.abs(s / before - 1) < 0.0005;
-    rows.push({ copies: n, change: s / now - 1, notes: same ? [hero ? `E${n - 1}'s own effect doesn't show in this number` : "This step doesn't show in this number"] : [] });
+    rows.push({ copies: n, [team ? "teamChange" : "change"]: s / now - 1, notes: same ? [`E${n - 1}'s own effect doesn't show in this number`] : [] });
     before = s; await pause();
   }
   return {

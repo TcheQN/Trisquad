@@ -24,7 +24,7 @@ export function inRoster(roster, gameId, characters = [], item, isCharacter) {
   let best = 0;
   for (const [key, r] of mine) {
     if (!isCharacter) {
-      const w = r.gear?.cone;
+      const w = r.gear?.cone || r.gear?.weapon;
       if (w && same(item, w.id, w.name)) best = Math.max(best, Number(w.rank) || 1);
       continue;
     }

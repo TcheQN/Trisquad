@@ -20,6 +20,7 @@ Do this when a game updates. Star Rail and Genshin Impact update about every six
 For each game that updated, edit its file in `src/gacha/`: `hsr.js`, `genshin.js` or `zzz.js`.
 
 1. Banners: names, dates, phase and picture number. Mark dates that aren't official.
+   - Reruns: look up each character, light cone, weapon and W-Engine in a published banner history. If it had a banner before, set `rerun` to the version of the first one, such as `rerun: "4.5"`. Check weapons on their own, because one can be new when its character isn't. Don't use a player's pull history for this.
 2. Income for the version, each entry with its source.
 3. Characters added to the permanent pool, so they count as a lost 50/50.
 4. Refresh `pictures-data.js` if there are new 5-star items or S-ranks.

@@ -46,7 +46,7 @@ export async function compare({ fight, owned = new Map(), pause = async () => {}
   const mates = others.filter((m) => !bench.through.includes(m)).map((m) => m.name);
   return {
     equipped: info ? { id: info.id, name: worn.name || info.name, rarity: info.rarity, rank: me.rank, level: worn.level || 80, next: me.rank < 5 ? { rank: me.rank + 1, change: change(me.cone, me.rank + 1) } : null } : null,
-    basis: `${bench.own ? `${member.name}'s damage` : `The damage of ${list(bench.through.map((m) => m.name))}, because ${member.name} mainly helps others,`} in one rotation against ${targetName}${mates.length ? `, with ${list(mates)}` : others.length ? "" : ", without teammates"}.`,
+    basis: `${bench.own ? `${member.name}'s damage` : `The damage of ${list(bench.names)}, because ${member.name} mainly helps others,`} in one rotation against ${targetName}${mates.length ? `, with ${list(mates)}` : others.length ? "" : ", without teammates"}.`,
     assumes: [
       "Every light cone counts at level 80, yours too, with the relics worn now.",
       "Situational effects, such as stacks, count as active, the way Fribbels' optimizer sets them. “Effects off” shows the change without them.",

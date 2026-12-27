@@ -5,7 +5,10 @@
 // Times: "...Z" is a fixed moment for every server. Without the Z it is the
 // server's own clock. `end: null` means no end date was announced.
 // `estimated: true` means HoYoverse hasn't announced the dates.
+// `rerun` on an item is the version of its first banner. Leave it out for new ones.
 // Sources, read 2026-12-27:
+//   https://allthings.how/honkai-star-rail-banner-history/ and
+//   https://dotesports.com/honkai/guides/honkai-star-rail-4-5-banners (first banners)
 //   https://timesaver.gg/blog/hsr-banner-schedule (quotes the 4.8 notices)
 //   https://outputlag.com/guides/honkai-star-rail-4-8/
 //   https://beebom.com/honkai-star-rail-banners-all-next-and-current/ (5.0 dates)
@@ -56,11 +59,11 @@ export const HSR = {
       { id: "astra-yao", pic: "1515", name: "Astra Yao", pool: "character", about: "Quantum, Harmony" },
       { id: "astra-yao-lc", pic: "23067", name: "Shine Bright Like Her", pool: "lightCone" }] },
     { id: "robin-summeretto", version: "4.8, phase 1", title: "Summer Chorus", start: "2026-12-23T03:00Z", end: "2027-01-13T11:59", items: [
-      { id: "robin-summeretto", pic: "1512", name: "Robin • Summeretto", pool: "character", about: "Wind, Remembrance" },
-      { id: "robin-summeretto-lc", pic: "23063", name: "Rise and Sing", pool: "lightCone" }] },
+      { id: "robin-summeretto", pic: "1512", name: "Robin • Summeretto", rerun: "4.5", pool: "character", about: "Wind, Remembrance" },
+      { id: "robin-summeretto-lc", pic: "23063", name: "Rise and Sing", rerun: "4.5", pool: "lightCone" }] },
     { id: "aventurine-waveflair", version: "4.8, phase 2", title: "Over the Gilded Tides", start: "2027-01-13T12:00", end: "2027-01-31T19:59Z", items: [
-      { id: "aventurine-waveflair", pic: "1513", name: "Aventurine • Waveflair", pool: "character", about: "Quantum, Elation" },
-      { id: "aventurine-waveflair-lc", pic: "23064", name: "Summer Rides the Surf", pool: "lightCone" }] },
+      { id: "aventurine-waveflair", pic: "1513", name: "Aventurine • Waveflair", rerun: "4.5", pool: "character", about: "Quantum, Elation" },
+      { id: "aventurine-waveflair-lc", pic: "23064", name: "Summer Rides the Surf", rerun: "4.5", pool: "lightCone" }] },
     { id: "firefly-afterflare", version: "5.0, phase 1", start: "2027-02-01T03:00Z", end: "2027-02-24T11:59", estimated: true,
       note: "The character is official. The dates and phase are not.", items: [
       { id: "firefly-afterflare", name: "Firefly • Afterflare", pool: "character", about: "Fire, Finality" },

@@ -44,7 +44,7 @@ export function createUpgrades({ game, esc, fightOf }) {
     if (!(r.now > 0)) return '<p class="hint">This character does no damage in this fight, so upgrades can\'t be compared.</p>';
     const rest = others.filter((m) => !bench.through.includes(m)).map((m) => m.name);
     const squad = rest.length ? `, with ${esc(list(rest))}` : others.length ? "" : ", without teammates";
-    const whose = bench.own ? `${name}'s damage` : `the damage of ${esc(list(bench.through.map((m) => m.name)))}, because ${name} mainly helps others`;
+    const whose = bench.own ? `${name}'s damage` : `the damage of ${esc(list(bench.names))}, because ${name} mainly helps others`;
     const notes = [
       r.unknownSkills ? "Skill levels aren't saved for this character, so they count as maxed and aren't in the list. Import by UID or from HoYoLAB again to add them. For HoYoLAB, make the bookmark again first, because older ones skip skill levels." : "",
       r.locked ? `${r.locked === 1 ? "One bonus ability is" : `${r.locked} bonus abilities are`} still locked in the traces. The estimate counts them as unlocked, so get ${r.locked === 1 ? "it" : "them"} first.` : "",

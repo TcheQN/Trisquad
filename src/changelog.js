@@ -6,6 +6,17 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Genshin battle records and weapon gains",
+    items: [
+      "**Import your Genshin battle records from HoYoLAB.** It reads Spiral Abyss, Imaginarium Theater and Stygian Onslaught, and your characters with Constellations and weapons. The gacha planner then counts only the primogems you have left.",
+      "**Replace your bookmark once.** The old one can't read Genshin. Drag the new one from the HoYoLAB tab in Settings.",
+      "**Stygian Onslaught** now counts with the other Genshin endgame modes in the gacha planner.",
+      "**Banners show about how much damage a weapon or light cone adds** over what the character has equipped, including the first copy. Where there's no estimate, they say so.",
+      "**Banners that have run before are marked Rerun,** with the version they first ran in. Weapons are marked on their own.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Boss pictures and an easier HoYoLAB import",
     items: [
       "**An empty or old HoYoLAB copy now says what to do.** If you still have the bookmark called Squad Planner import, delete it and drag the new one from Settings.",

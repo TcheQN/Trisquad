@@ -1,5 +1,5 @@
 // What the HoYoLAB import has brought in, and what is missing, for the HoYoLAB tab in Settings.
-import { BOOKMARK, PAGES, pageUrl } from "./hoyolab-pages.js";
+import { BOOKMARK, GENSHIN_PAGES, PAGES, pageUrl } from "./hoyolab-pages.js";
 
 const names = (list) => (list.length > 5 ? `${list.slice(0, 4).join(", ")} and ${list.length - 4} more` : list.join(", ").replace(/, ([^,]*)$/, " and $1"));
 
@@ -31,6 +31,22 @@ export function hoyolabStatus({ people, modes, last, saved = {} }) {
     rows.push({ id: m.id, name: p.name, at: got ? r.at || last : null, tone: got ? "ok" : "none",
       text: got ? `${r.stars} of ${r.max} stars${r.extra ? `, plus ${r.extra} extra` : ""}${r.teams ? ", with the squads you used" : r.stars ? "" : ". HoYoLAB had no result for this cycle yet"}.`
         : "Not imported for the current cycle.", ...(got && r.stars >= r.max ? {} : { link: pageUrl(p), linkText: got ? "Open to update" : `Open ${p.name}` }) });
+  }
+  return rows;
+}
+
+/** The same rows for Genshin. Its characters come with weapons, and with artifacts only once their details were opened. */
+export function genshinStatus({ people, modes, last, saved = {} }) {
+  const at = saved.avatars || null, n = at ? people.length : 0, link = pageUrl(GENSHIN_PAGES[0]), linkText = "Open your characters", full = people.filter((p) => p.gear?.relics).length;
+  const rows = [
+    { id: "characters", name: "Characters, Constellations and weapons", tone: n ? "ok" : "none", text: n ? `${n} character${n === 1 ? "" : "s"}.` : "Not imported yet.", at, ...(n ? {} : { link, linkText }) },
+    { id: "artifacts", name: "Artifacts and talents", tone: full && full === people.length ? "ok" : full ? "part" : "none", text: full ? `${full === people.length ? `All ${full}` : `${full} of ${people.length}`} characters.` : "Not imported yet. Open a character's details on HoYoLAB with the bookmark's box showing.", at: full ? at : null },
+  ];
+  for (const m of modes) {
+    const p = GENSHIN_PAGES.find((x) => x.mode === m.id), r = m.result, got = r?.max > 0;
+    const did = !got ? "" : m.id === "imaginarium-theater" ? `Act ${r.stars} of ${r.max}${r.extra ? `, plus ${r.extra} Arcana Challenge${r.extra === 1 ? "" : "s"}` : ""}` : m.id === "stygian-onslaught" ? (r.stars ? `Difficulty ${r.stars} of ${r.max}, solo` : "No solo clear yet") : `${r.stars} of ${r.max} stars`;
+    const paid = got && (Number.isFinite(r.earned) ? `${r.earned} of ${r.of} primogems earned` : "The stars don't show how many primogems that paid");
+    rows.push({ id: m.id, name: p.name, at: got ? r.at || last : null, tone: got ? "ok" : "none", text: got ? `${did}. ${paid}.` : "Not imported for the current cycle.", ...(got && r.earned >= r.of ? {} : { link: pageUrl(p), linkText: got ? "Open to update" : `Open ${p.name}` }) });
   }
   return rows;
 }

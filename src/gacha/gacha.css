@@ -13,6 +13,7 @@
 .gacha .gp-sub { color: var(--muted); font-size: .88rem; }
 .gacha .gp-time { font-size: .9rem; }
 .gacha .gp-tag { color: var(--warn); border: 1px solid currentColor; border-radius: 4px; padding: 0 6px; font-size: .75rem; }
+.gacha .gp-tag.again { color: var(--accent); white-space: nowrap; }
 .gacha .gp-adds { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
 .gacha .gp-adds .btn { padding: 5px 10px; font-size: .88rem; text-align: left; }
 .gacha details { margin-top: 16px; }
@@ -90,6 +91,7 @@
 .gacha .gp-have small, .gacha .gp-have .gp-gain { grid-column: 1 / -1; font-size: .8rem; }
 .gacha .gp-have small, .gacha .gp-gain { color: var(--muted); }
 .gacha .gp-gain b { color: var(--good); }
+.gacha .gp-gain b.none { color: var(--ink); }
 .gacha .gp-gain a { color: var(--accent); }
 .gacha .gp-gain details { margin-top: 4px; }
 

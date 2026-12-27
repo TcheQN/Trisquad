@@ -29,9 +29,10 @@ export const starPay = (mode, stars) => mode.pays.reduce((sum, [n, jade]) => sum
 
 /**
  * Battle records from the squad planner's saved data, by mode:
- * { id: { reset, now: { stars, max, extra, done, at } or null, best: { stars, extra } or null } }.
+ * { id: { reset, now: { stars, max, extra, earned, done, at } or null, best: { stars, extra } or null, usual } }.
  * `now` is only set when the record belongs to the cycle that is live. `best` is
- * the most stars in any cycle. `reset` is the next reset when the planner knows it.
+ * the most stars in any cycle. `earned` is what a record says was paid, for modes
+ * where stars don't settle it, and `usual` the most of that in an earlier cycle. `reset` is the next reset when the planner knows it.
  */
 export function readRecords(gameId, modes, done, server, time) {
   const out = {};
@@ -39,11 +40,13 @@ export function readRecords(gameId, modes, done, server, time) {
     const from = m.window?.start ? moment(`${m.window.start}T04:00`, server) : null, to = m.window?.end ? moment(`${m.window.end}T04:00`, server) + DAY : null;
     const live = from !== null && from <= time && to !== null && time < to, r = live && done?.[doneKey(gameId, m)];
     const all = Object.entries(done || {}).filter(([k, x]) => k.startsWith(`${gameId}:${m.id}:`) && x?.stars > 0).map(([, x]) => x);
+    const before = Object.entries(done || {}).filter(([k, x]) => k.startsWith(`${gameId}:${m.id}:`) && k !== doneKey(gameId, m) && x?.earned > 0).map(([, x]) => x.earned);
     // A record read before this cycle began can't be about it.
-    const read = r && r.max > 0 && !(r.at < from);
+    const read = r && (r.max > 0 || Number.isFinite(r.earned)) && !(r.at < from);
     out[m.id] = { reset: to === null ? null : iso(Date.parse(`${m.window.end}T00:00Z`) + DAY),
-      now: r && (read || r.done) ? { stars: read ? r.stars : null, max: r.max, extra: read ? r.extra || 0 : 0, done: !!r.done, at: read ? r.at || null : null } : null,
-      best: all.length ? { stars: Math.max(...all.map((x) => x.stars)), extra: Math.max(...all.map((x) => x.extra || 0)) } : null };
+      now: r && (read || r.done) ? { stars: read ? r.stars : null, max: r.max, extra: read ? r.extra || 0 : 0, earned: read && Number.isFinite(r.earned) ? r.earned : null, done: !!r.done, at: read ? r.at || null : null } : null,
+      best: all.length ? { stars: Math.max(...all.map((x) => x.stars)), extra: Math.max(...all.map((x) => x.extra || 0)) } : null,
+      usual: before.length ? Math.max(...before) : null };
   }
   return out;
 }
@@ -55,18 +58,21 @@ export function readRecords(gameId, modes, done, server, time) {
  */
 export function endgame(modes, choices = {}, records = {}, now, server) {
   return (modes || []).map((mode) => {
-    const mine = choices[mode.id] || {}, r = records[mode.id] || {}, c = cycle(mode, now, server, r.reset || mode.reset), rec = r.now;
+    const mine = choices[mode.id] || {}, r = records[mode.record || mode.id] || {}, c = cycle(mode, now, server, (!mode.days && r.reset) || mode.reset), rec = r.now;
     const stars = mode.pays ? Math.min(mode.stars, mine.stars ?? r.best?.stars ?? mode.stars) : null;
     const starward = !!mode.starward && (mine.starward ?? r.best?.extra > 0);
     const bonus = starward ? mode.starward : 0;
     const full = (mode.pays ? starPay(mode, mode.stars) : mode.jade) + bonus;
-    const per = mode.pays ? starPay(mode, stars) + bonus : Math.min(mode.jade, mine.per ?? mode.jade);
-    const known = rec && rec.stars !== null, earned = known ? starPay(mode, rec.stars) + (rec.extra > 0 ? mode.starward || 0 : 0) : null;
+    const per = mode.pays ? starPay(mode, stars) + bonus : Math.min(mode.jade, mine.per ?? r.usual ?? mode.usual ?? mode.jade);
+    const known = rec && (mode.pays ? rec.stars : rec.earned) !== null;
+    const earned = !known ? null : mode.pays ? starPay(mode, rec.stars) + (rec.extra > 0 ? mode.starward || 0 : 0) : rec.earned;
+    // Some modes close before the next cycle opens.
+    const closes = mode.days ? c.start + mode.days * DAY : c.next;
     // Ticking "Done" below full stars means the player is finished with it.
-    const guess = known && !(rec.done && rec.stars < mode.stars) ? Math.max(0, full - earned) : rec?.done ? 0 : per;
+    const guess = now >= closes ? 0 : known && !(mode.pays && rec.done && rec.stars < mode.stars) ? Math.max(0, (mode.pays ? full : per) - earned) : rec?.done ? 0 : per;
     const ownLeft = mine.left?.[0] === c.start && mine.left[1] !== guess;
-    return { mode, ...c, stars, starward, per, full, earned, record: rec || null, guess, left: ownLeft ? mine.left[1] : guess, ownLeft,
-      ownPer: mode.pays ? mine.stars !== undefined || mine.starward !== undefined : per !== mode.jade };
+    return { mode, ...c, closes, stars, starward, per, full, earned, record: rec || null, guess, left: ownLeft ? mine.left[1] : guess, ownLeft,
+      ownPer: mode.pays ? mine.stars !== undefined || mine.starward !== undefined : mine.per !== undefined };
   });
 }
 

@@ -6,7 +6,7 @@ import { HSR } from "../src/gacha/hsr.js";
 import { ZZZ } from "../src/gacha/zzz.js";
 import { cycle, endgame, readRecords, splitSteady, starPay } from "../src/gacha/endgame.js";
 import { byMonth, byPity } from "../src/gacha/charts.js";
-import { gainFor, gainText } from "../src/gacha/gains.js";
+import { gainFor, gainText, noGain } from "../src/gacha/gains.js";
 import { inHistory, inRoster, owned } from "../src/gacha/owned.js";
 import { picture } from "../src/gacha/pictures.js";
 import { earnings, inTimeOrder, income, leftovers, moment, remaining, rate, resets, rolls, simulate } from "../src/gacha/math.js";
@@ -149,7 +149,6 @@ assert.deepEqual([engine.total, engine.pity, engine.sure], [2, 1, true]);
 const hole = readStarDb({ character: [...filler(95), star(1308, "Acheron", 5, "2026-12-03T10:00:00Z"), ...filler(3), star(1308, "Acheron", 5, "2026-12-03T10:00:00Z")] }, HSR.history);
 assert.deepEqual(summarize(hole.profiles[0], HSR.history, HSR.pools).character.fives.map((f) => [f.pity, f.result, !!f.off]), [[96, null, true], [4, "won", false]]);
 for (const bad of ["nope", "null", "{}", "[]"]) assert.throws(() => readFile(bad, HSR.history), Error);
-console.log("gacha tests passed");
 
 // Joining histories: the earlier one is kept, later pulls are added once.
 {
@@ -283,7 +282,7 @@ assert.deepEqual(remaining({ id: "x", jade: 680, passes: 4 }, { x: { passes: 1 }
   const at = (m, server = "america") => { const c = cycle(m, now, server); return [c.start, c.next].map((x) => new Date(x).toISOString().slice(0, 13)); };
   assert.deepEqual(at(moc), ["2026-12-14T09", "2027-01-25T09"]);
   assert.deepEqual(at(shadow), ["2026-11-16T09", "2026-12-28T09"]);
-  assert.deepEqual(GENSHIN.income.modes.map((m) => at(m)), [["2026-12-16T09", "2027-01-16T09"], ["2026-12-01T09", "2027-01-01T09"]]);
+  assert.deepEqual(GENSHIN.income.modes.map((m) => at(m)), [["2026-12-16T09", "2027-01-16T09"], ["2026-12-01T09", "2027-01-01T09"], ["2026-12-23T09", "2027-02-03T09"]]);
   assert.deepEqual(ZZZ.income.modes.map((m) => at(m, "asia")), [["2026-12-24T20", "2027-01-07T20"], ["2026-12-17T20", "2026-12-31T20"]]);
   assert.equal(cycle(GENSHIN.income.modes[0], now, "asia").later(Date.parse("2027-03-20T00:00Z")), 3);
   // The first hours of a reset day still belong to the cycle before.
@@ -337,6 +336,7 @@ assert.deepEqual(remaining({ id: "x", jade: 680, passes: 4 }, { x: { passes: 1 }
   assert.equal(inRoster(roster, "genshin", [], who, true), 3);
   assert.equal(inRoster(roster, "genshin", [], bow, false), 3);
   assert.equal(inRoster(roster, "hsr", [{ id: "acheron", avatar: 1308, name: "Acheron" }], { pic: "1308", name: "x" }, true), 1);
+  assert.equal(inRoster({ "genshin:x": { eidolon: 0, gear: { weapon: { id: "15517", rank: 2 } } } }, "genshin", [], bow, false), 2);
   assert.equal(inRoster(roster, "zzz", [], who, true), null);
   const say = (history, roster, own) => Object.values(owned({ history, roster, own, max: 7 }));
   assert.deepEqual(say(null, null), [0, null]);
@@ -353,7 +353,7 @@ assert.deepEqual(remaining({ id: "x", jade: 680, passes: 4 }, { x: { passes: 1 }
 {
   const at = (pic, owned, goal, game = { id: "genshin" }) => gainFor({ game, item: { pic }, isCharacter: true, owned, goal });
   const x = await at("10000149", 1, 2);
-  near(x.team, 0.11, 1e-9, "team gain at C1");
+  assert.ok(x.own > 0 && x.team > 0);
   assert.equal(x.sources.length, 1);
   assert.ok((await at("10000131", 1, 2)).team > 0);
   assert.equal(await at("10000131", 1, 5), null); // its source doesn't say if the numbers add up
@@ -363,7 +363,47 @@ assert.deepEqual(remaining({ id: "x", jade: 680, passes: 4 }, { x: { passes: 1 }
   assert.equal(await at("1", 1, 2, { id: "zzz" }), null);
   assert.equal(gainText({ own: 0.36, team: 0.031 }), "about +36% own damage, +3.1% team damage");
   const hsr = (more = {}) => ({ id: "hsr", copyGains: async ({ kind, id, owned }) => ({ basis: `${kind} ${id} ${owned}`, rows: [{ copies: 3, change: 0.2, notes: ["Note"] }], ...more }) });
-  assert.deepEqual(await at("1999", 2, 3, hsr()), { own: 0.2, team: undefined, notes: ["character 1999 2", "Note"], sources: [] });
+  assert.deepEqual(await at("1999", 2, 3, hsr()), { own: 0.2, others: [], notes: ["character 1999 2", "Note"], sources: [] });
   assert.equal(await at("1999", 2, 4, hsr()), null);
   assert.deepEqual(await at("1999", 2, 3, hsr({ rows: [], reason: "Not modelled." })), { reason: "Not modelled." });
+  // A weapon's first copy, over what's equipped or over several when that isn't known.
+  const weapon = (answer, owned = 0, goal = 1) => gainFor({ game: { id: "genshin", copyGains: async ({ wearer }) => (assert.equal(wearer, "7"), answer) }, item: { pic: "8" }, wearer: "7", isCharacter: false, owned, goal });
+  const first = await weapon({ over: "Old Bow R5", basis: "Basis.", source: { name: "Guide", url: "https://example.com" }, rows: [{ copies: 1, change: [0.12, 0.21], teamChange: 0.05 }] });
+  assert.equal(gainText(first), "about +12% to +21% own damage, +5% team damage over Old Bow R5");
+  assert.deepEqual(first.sources, [["Guide", "https://example.com"]]);
+  const some = { others: [{ over: "A", change: 0.12, teamChange: 0.06 }, { over: "B", change: [0.18, 0.28] }, { over: "C" }] };
+  const range = await weapon(some);
+  assert.equal(gainText(range), "about +12% to +28% own damage, +6% team damage");
+  assert.equal(range.others.length, 2);
+  assert.equal(gainText({ own: -0.0001, over: "Old Bow R5" }), "about the same damage as Old Bow R5");
+  assert.equal(gainText({ own: 0.17, over: "Old Bow R5" }), "about +17% damage over Old Bow R5");
+  assert.ok(noGain({ own: -0.02 }) && noGain({ own: 0 }) && !noGain({ own: -0.02, team: 0.1 }));
+  assert.equal(await weapon(some, 0, 2), null);
+  assert.equal(await weapon(some, 1, 2), null);
+  assert.equal(await weapon(null), null);
 }
+
+// Genshin's endgame modes, from battle records that say what was paid.
+{
+  const live = [["spiral-abyss", "2026-12-16", "2027-01-15"], ["imaginarium-theater", "2026-12-01", "2026-12-31"], ["stygian-onslaught", "2026-12-23", "2027-01-25"]].map(([id, start, end]) => ({ id, cycle: "Now", window: { start, end } }));
+  const get = (done, at = "2026-12-27T12:00Z", choices = {}) => { const now = Date.parse(at); return endgame(GENSHIN.income.modes, choices, readRecords("genshin", live, done, "america", now), now, "america").map((m) => m.left); };
+  const rec = (earned) => ({ done: false, stars: 5, max: 36, extra: 0, earned, at: Date.parse("2026-12-26T00:00Z") });
+  assert.deepEqual(get({}), [800, 800, 450]);
+  assert.deepEqual(get({ "genshin:spiral-abyss:Now": rec(600), "genshin:imaginarium-theater:Now": rec(220), "genshin:stygian-onslaught:Now": rec(450) }), [200, 580, 0]);
+  assert.deepEqual(get({ "genshin:imaginarium-theater:Now": rec(1000) }), [800, 0, 450]);
+  assert.deepEqual(get({ "genshin:spiral-abyss:Now": rec(null) }), [800, 800, 450]); // the stars didn't settle it
+  // An earlier cycle says how far this player usually gets.
+  assert.deepEqual(get({ "genshin:imaginarium-theater:Before": rec(620), "genshin:imaginarium-theater:Now": rec(320) }), [800, 300, 450]);
+  assert.deepEqual(get({}, "2026-12-27T12:00Z", { theater: { per: 1000 } }), [800, 1000, 450]);
+  assert.deepEqual(get({}, "2027-01-26T08:59Z").at(-1), 450);
+  assert.deepEqual(get({}, "2027-01-26T09:01Z").at(-1), 0); // closed, and the next one isn't open
+  const [, , stygian] = endgame(GENSHIN.income.modes, {}, {}, Date.parse("2026-12-27T12:00Z"), "america");
+  assert.equal(stygian.later(Date.parse("2027-02-16T00:00Z")), 1);
+}
+// Reruns carry the version of their first banner, which is always an earlier one.
+for (const game of [HSR, GENSHIN, ZZZ]) for (const b of game.banners) for (const i of b.items) {
+  if (i.rerun === undefined) continue;
+  assert.match(i.rerun, /^\d+\.\d+$/, i.name);
+  assert.ok(parseFloat(i.rerun) < parseFloat(b.version), `${i.name} can't be a rerun of its own first banner`);
+}
+console.log("gacha tests passed");

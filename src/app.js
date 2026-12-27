@@ -121,14 +121,16 @@ const endgame = createEndgame({
   notesFirst: () => outranks(state.settings.enemySources, "notes", "files"),
   loadSquads: (force) => loadSquads(force),
 });
-// HoYoLAB data is Star Rail's, whichever game is open when it arrives.
-const toStarRail = () => { if (state.gameId !== "hsr") { Object.assign(state, { gameId: "hsr", modeId: null, stageId: null }); state.sim.enemyIdx = 0; endgame.refreshModes(); save(); render(); } };
-const hoyolab = createImport({ read: (text) => { toStarRail(); return endgame.readRecords(text); }, apply: (r) => { toStarRail(); return endgame.applyRecords(r); }, changed: () => settings.imported() });
-/** Star Rail's roster and live results, for the HoYoLAB tab in Settings. */
-function hoyolabState() {
-  const g = GAMES.hsr, result = (m) => { const key = doneKey("hsr", m), r = state.done[key]; return r && { ...r, teams: !!state.last[key] }; };
-  const people = Object.entries(state.roster).filter(([k]) => k.startsWith("hsr:")).map(([k, r]) => ({ name: g.characters.find((c) => c.id === k.slice(4))?.name || k.slice(4), gear: r.gear }));
-  return { people, modes: g.modes.map((m) => ({ id: m.id, result: result(m) })), last: state.hoyolab, saved: state.hoyo || {} };
+const openGame = (id) => { if (state.gameId !== id) { Object.assign(state, { gameId: id, modeId: null, stageId: null }); state.sim.enemyIdx = 0; endgame.refreshModes(); save(); render(); } };
+const toStarRail = () => openGame("hsr");
+// HoYoLAB data says which game it belongs to, whichever one is open when it arrives.
+const hoyolab = createImport({ read: (text) => endgame.readRecords(text), apply: (r) => { openGame(r.game || "hsr"); return endgame.applyRecords(r); }, changed: () => settings.imported() });
+/** A game's roster and live results, for the HoYoLAB tab in Settings. */
+function hoyolabState(gameId = "hsr") {
+  const g = GAMES[gameId], at = `${gameId}:`, result = (m) => { const key = doneKey(gameId, m), r = state.done[key]; return r && { ...r, teams: !!state.last[key] }; };
+  const people = Object.entries(state.roster).filter(([k]) => k.startsWith(at)).map(([k, r]) => ({ name: g.characters.find((c) => c.id === k.slice(at.length))?.name || k.slice(at.length), gear: r.gear }));
+  const saved = (gameId === "hsr" ? state.hoyo : state.hoyo?.[gameId]) || {};
+  return { people, modes: g.modes.map((m) => ({ id: m.id, result: result(m) })), last: gameId === "hsr" ? state.hoyolab : saved.at || null, saved };
 }
 const settings = createSettings({ hoyolabState, profile: (gameId) => { const p = GUIDE ? Promise.reject(new Error("Not in the guide.")) : lookUp(gameId); return p.finally(renderHeader); }, openRelics: () => { state.page = "squad"; toStarRail(); save(); render(); $("#relics").scrollIntoView(); }, playerBadge, player: async (gameId, force) => { const did = !GUIDE && await refreshProfile(gameId, force); if (did) renderHeader(); return did; }, state, games: Object.values(GAMES), esc, save, addShowcase, hoyolab, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
 const relics = createRelics({ state, game, save });

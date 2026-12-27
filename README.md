@@ -59,6 +59,8 @@ Open http://localhost:8000. Opening `index.html` directly from disk will not wor
 
 ## Damage formulas
 
+Genshin has its own engine in `vendor/genshin-optimizer/engine.js`, about 2 MB, which loads when the gacha planner needs a weapon's gain. `src/games/genshin/copy-gains.js` compares a banner weapon with the equipped one, and gives a range when published estimates differ from the engine's.
+
 `vendor/fribbels/engine.js` is the damage engine of [Fribbels' HSR Optimizer](https://github.com/fribbels/hsr-optimizer) (MIT). It is about 1.1 MB and loads the first time a squad needs it. `src/games/hsr/formulas.js` turns the planner's saved gear into its input, and `vendor/fribbels/README.md` says how to update it for a new game version.
 
 - The rotation is the optimizer's usual one for that character, against one main target. Most supports have none, so they show one Basic ATK, and their buffs count in the others' damage.
@@ -87,7 +89,8 @@ Code: `src/upgrades-ui.js` (the card), `src/games/hsr/upgrades.js` (the list), `
 
 - Imports list only the light cones someone wears. Players tick the others under **I have it**, saved as `bag`.
 - `src/weapons-ui.js` is the card for every game and documents what a game provides. `src/games/hsr/weapons.js` is Star Rail's part, and its `sourceOf` decides where a light cone comes from.
-- `src/games/hsr/copy-gains.js` gives the gacha planner the gain from another copy of a character or light cone.
+- `src/games/hsr/copy-gains.js` gives the gacha planner the gain from another copy of a character or light cone. A first light cone is compared with the one the banner's character wears.
+- `src/games/zzz/w-engines.js` answers for Zenless W-Engines. It has no numbers yet, only links to Prydwen's guides, because Prydwen's terms don't allow reusing its numbers.
 
 ## Bonus flags
 
@@ -132,6 +135,8 @@ The strip under each mode card shows your result and the time left on your serve
 - **Import from HoYoLAB** reads your stars, the squads you used, and your characters with light cones and relics. You sign in on HoYoLAB itself, and a bookmark reads only those from the pages you open and sends them to the planner when you press the button. You can also paste a saved response. The planner shows what it found, and nothing changes until you confirm. The planner never sees your login. A mode counts as done at full regular stars (36 in Memory of Chaos, 12 in the others). You can also tick a mode yourself.
 
 - The bookmark's box links to each HoYoLAB page it needs and says which are left. On another site it offers to open the right page. The addresses are in `src/hoyolab-pages.js` and hold nothing about an account. Raise `BOOKMARK` there when people need to make the bookmark again.
+- Genshin's records come in with the same bookmark, from its own page: Spiral Abyss, Imaginarium Theater, Stygian Onslaught, and characters with Constellations and weapons. Artifacts and talents come too when HoYoLAB loads a character's details. The UID and name in its answers are left out. Code: `src/games/genshin/records.js`.
+- Primogems earned follow from the records: stars on Abyss floors 9 to 12, acts and Arcana Challenges in the Theater, and the solo difficulty in Stygian Onslaught. The rates and their sources are at the top of that file. Stygian's dates are in `src/games/genshin/cycles.js` and need an entry for each version.
 - **Settings > My UIDs and imports > HoYoLAB** shows what came in, when, and what is missing. Code: `src/hoyolab-status.js`.
 
 None of this is read from the game installed on your computer.
@@ -151,7 +156,7 @@ Shows open and upcoming banners, projects how many rolls you'll have when each o
 - **Projected rolls** list where each roll comes from. Every income entry has a `src` that names a link in the same file's `sources`. Amounts for later versions are guesses and say so.
 - **Endgame modes** are counted per mode on their reset dates, see `modes` in each game's file and `src/gacha/endgame.js`. For Star Rail, the page reads the squad planner's saved battle records (`done`) without changing them. The current cycle pays the full reward minus what the imported stars earned. A "Done" mark without a record, or below full stars, leaves nothing. Later cycles use the player's best result. Two readings to confirm: HoYoLAB's extra star is taken as the Prismatic Star, and resets are assumed to stay 42 days apart.
 - **What you already have** is counted in `src/gacha/owned.js`, from the imported characters and the pull history, whichever shows more. The player can correct it. A goal in the plan is a total, so only missing copies cost rolls.
-- **Gains from another copy** come through `src/gacha/gains.js`: the game's `copyGains()` where there is one, or the sourced list in `src/games/genshin/constellations.js`. Without either, no number shows.
+- **Gains from another copy** come through `src/gacha/gains.js`: the game's `copyGains()` where there is one, or the sourced list in `src/games/genshin/constellations.js`. A weapon's first copy is compared with what the banner's character has equipped. Without an estimate, the card says so.
 - **Starting pity** and the guarantee can be corrected in each planned target. Both are the same values as under What you have.
 - **What's left** after each planned target comes from `leftovers()` in `src/gacha/math.js`: the rolls had by the closing date minus what half the runs, nine in ten and all of them need.
 - **Graphs** are in `src/gacha/charts.js`. Saved data and `importStarDb(gameId)`, which Settings can call, are in `src/gacha/saved.js`.
@@ -168,6 +173,7 @@ Included in this repository:
 | React, i18next and Zustand | Small parts inside the damage engine | MIT |
 | [tesseract.js](https://github.com/naptha/tesseract.js) and [tesseract.js-core](https://github.com/naptha/tesseract.js-core), with the English model | Reading relic screenshots | Apache-2.0, in `vendor/tesseract/` |
 | [MocStats](https://github.com/LvlUrArti/MocStats) by LvlUrArti | Character roles and names | MIT, `hosting/lic/mocstats.txt` |
+| [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer) by frzyc, with skill numbers from [Enka's API docs](https://github.com/EnkaNetwork/API-docs) | Genshin damage formulas, and character, weapon and artifact lists | MIT, `vendor/genshin-optimizer/LICENSE` |
 | [Paimon.moe](https://github.com/MadeBaruna/paimon-moe) by Made Baruna | Genshin item names | MIT, `hosting/lic/paimon.txt` |
 | [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) | English enemy and stage names from the game's text files | Game text belongs to HoYoverse |
 

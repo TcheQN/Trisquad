@@ -1,5 +1,7 @@
 // Endgame state on the page: the part under each mode card, alerts and data updates.
 import { getUid } from "./uids.js";
+import { importRecords as importGenshin, isOurs as isGenshin, mergeGear } from "./games/genshin/records.js";
+import { GAMES } from "./games/index.js";
 import { cycleStatus, doneKey, gameDay, guessServer, serverClock, serverOfUid, timeLeft } from "./endgame.js";
 
 // The published copy gets new data with each version. Only a copy on the player's
@@ -81,10 +83,34 @@ export function createEndgame(ctx) {
   }
 
   /** Reads copied HoYoLAB data without changing anything yet. */
-  const readRecords = (text) => game().importRecords(text, (own) => serverClock(own || server(), Date.now()));
+  function readRecords(text) {
+    const clock = (own) => serverClock(own || server(), Date.now());
+    let data = null;
+    try { data = JSON.parse(text); } catch { /* Star Rail's reader says what is wrong */ }
+    return isGenshin(data) ? importGenshin(data, clock) : GAMES.hsr.importRecords(text, clock);
+  }
+
+  /** Applies Genshin's records. Results have no page to show on yet, but the gacha planner counts them. */
+  function applyGenshin(r) {
+    const at = Date.now(), modes = game().cyclesFor(gameDay(r.server || server(), at));
+    for (const res of r.modes) {
+      const m = modes.find((x) => x.id === res.id && x.cycle === res.cycle);
+      if (!m) continue;
+      const key = doneKey("genshin", m), { stars, max, extra, earned, of } = res;
+      state.done[key] = { done: res.done || !!state.done[key]?.done, stars, max, extra, earned, of, at };
+      if (Object.keys(res.teams).length) state.last[key] = res.teams;
+    }
+    ctx.addRoster(r.found.map((f) => ({ ...f, gear: mergeGear(state.roster[`genshin:${f.character.id}`]?.gear, f.gear) })), "genshin");
+    const was = state.hoyo?.genshin || {};
+    state.hoyo = { ...state.hoyo, genshin: { ...was, at, ...(r.found.length ? { avatars: at } : {}), bookmark: r.bookmark || was.bookmark || 0 } };
+    save(); render();
+    const n = r.found.length, k = r.modes.length, count = (x, name) => `${x} ${name}${x === 1 ? "" : "s"}`;
+    return `Imported ${[n && count(n, "Genshin character"), k && `${count(k, "endgame result")}, which the gacha planner now counts`].filter(Boolean).join(" and ")}.${r.unmapped.length ? ` ${count(r.unmapped.length, "character")} could not be matched.` : ""}`;
+  }
 
   /** Applies what readRecords returned, and says what was imported. */
   function applyRecords(r) {
+    if (r.game === "genshin") return applyGenshin(r);
     if (r.server) state.server = r.server;
     refreshModes();
     let matched = 0;

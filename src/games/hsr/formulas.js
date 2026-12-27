@@ -142,7 +142,7 @@ export function relicBench(m, others, target, team = {}, bonuses = []) {
  * takes engine input to replace, such as { skills } or { cone, rank }, and
  * returns the damage. A support's own damage says little, so theirs is the
  * damage of the squad's damage dealers: `through` lists them, and is empty when
- * there are none to measure with. null when there is no gear to work from.
+ * there are none to measure with. `names` says whose damage counts. null when there is no gear to work from.
  */
 export function upgradeBench(m, others, target, team = {}, bonuses = []) {
   const me = inputOf(m);
@@ -153,9 +153,12 @@ export function upgradeBench(m, others, target, team = {}, bonuses = []) {
   const ranks = (x, input, rest) => engine.run(fightOf(x, input, rest), input.relics, input.extra).steps.filter((s) => STEP_NAMES[s.type]).length > 1;
   const damage = (x, input, rest) => engine.run(fightOf(x, input, rest), input.relics, input.extra, true).combo;
   const own = ranks(m, me, mates.map((x) => x.input));
-  const dealers = own ? [] : mates.filter((x) => x.input.relics.length && ranks(x.who, x.input, [me, ...mates.filter((y) => y !== x).map((y) => y.input)]));
+  const helps = !!m.role && m.role !== "dps";
+  const dealers = own && !helps ? [] : mates.filter((x) => x.input.relics.length && ranks(x.who, x.input, [me, ...mates.filter((y) => y !== x).map((y) => y.input)]));
+  // Supports who also deal damage count with the damage dealers they help.
+  const alone = own && !dealers.length;
   return {
-    own, through: dealers.map((x) => x.who), input: me, path: engine.pathOf(me.id), traces: m.gear.traces || null,
+    own: alone, through: dealers.map((x) => x.who), names: [...(own ? [m.name] : []), ...dealers.map((x) => x.who.name)], input: me, path: engine.pathOf(me.id), traces: m.gear.traces || null,
     /** The character's own SPD and Energy Regen with a change. */
     stats(change = {}) {
       const next = { ...me, ...change }, { speed, energy } = engine.run(engine.prepare(next), next.relics, next.extra, true);
@@ -163,9 +166,10 @@ export function upgradeBench(m, others, target, team = {}, bonuses = []) {
     },
     score(change = {}) {
       const next = { ...me, ...change };
-      if (own) return damage(m, next, mates.map((x) => x.input));
+      const mine = own ? damage(m, next, mates.map((x) => x.input)) : 0;
+      if (alone) return mine;
       next.combat = engine.run(engine.prepare(next), next.relics, next.extra).combat;
-      return dealers.reduce((sum, x) => sum + damage(x.who, x.input, [next, ...mates.filter((y) => y !== x).map((y) => y.input)]), 0);
+      return dealers.reduce((sum, x) => sum + damage(x.who, x.input, [next, ...mates.filter((y) => y !== x).map((y) => y.input)]), mine);
     },
   };
 }

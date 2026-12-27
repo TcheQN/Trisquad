@@ -43,10 +43,10 @@ export const GENSHIN = {
       { id: "torrents-of-spring", pic: "12517", name: "Torrents of Spring", pool: "weapon" }] },
     { id: "nicole", version: "7.3, phase 2", start: "2027-01-05T18:00", end: "2027-01-26T14:59", estimated: true,
       note: "The character is official. The exact dates and the weapons aren't announced.", items: [
-      { id: "nicole", pic: "10000131", name: "Nicole", pool: "character", about: "Pyro, Catalyst" }] },
+      { id: "nicole", pic: "10000131", name: "Nicole", rerun: "6.6", pool: "character", about: "Pyro, Catalyst" }] },
     { id: "varka", version: "7.3, phase 2", start: "2027-01-05T18:00", end: "2027-01-26T14:59", estimated: true,
       note: "The character is official. The exact dates and the weapons aren't announced.", items: [
-      { id: "varka", pic: "10000128", name: "Varka", pool: "character", about: "Anemo, Claymore" }] },
+      { id: "varka", pic: "10000128", name: "Varka", rerun: "6.4", pool: "character", about: "Anemo, Claymore" }] },
     { id: "pingmo", version: "7.4", start: "2027-01-27T03:00Z", end: "2027-02-16T17:59", estimated: true,
       note: "The character is official. The 5-star rarity, phase and dates come from leaks.", items: [
       { id: "pingmo", name: "Pingmo", pool: "character", about: "Hydro" }] },
@@ -54,7 +54,9 @@ export const GENSHIN = {
   // Where each income number was read. `src` below names one of these.
   sources: {
     beebom: ["Beebom", "https://beebom.com/genshin-impact-7-3-primogem-count/"],
-    allthings: ["AllThings.How", "https://allthings.how/genshin-impact-7-3-free-primogems/"],
+    abyss: ["How To Play Hub", "https://howtoplayhub.com/genshin-impact/spiral-abyss-guide"],
+    theater: ["Gamertag Mythras", "https://gamertagmythras.com/blog/genshin-impact/genshin-imaginarium-theater-guide"],
+    stygian: ["Icy Veins", "https://www.icy-veins.com/genshin-impact/stygian-onslaught"],
     output: ["OutputLag, quoting the 7.3 notices", "https://outputlag.com/guides/genshin-impact-7-3/"],
   },
   income: {
@@ -67,13 +69,17 @@ export const GENSHIN = {
     ],
     modesWere: 1800,
     modes: [
-      { id: "abyss", name: "Spiral Abyss", src: "allthings", monthly: 16, jade: 800 },
-      { id: "theater", name: "Imaginarium Theater", src: "allthings", monthly: 1, jade: 1000 },
+      // `record` is the squad planner's name for the mode. `usual` is counted until
+      // a record or the player says otherwise. `days` is how long a cycle stays open.
+      { id: "abyss", record: "spiral-abyss", name: "Spiral Abyss", src: "abyss", monthly: 16, jade: 800 },
+      { id: "theater", record: "imaginarium-theater", name: "Imaginarium Theater", src: "theater", monthly: 1, jade: 1000, usual: 800,
+        note: "Hard pays 620, all ten acts pay 800, and the two Arcana Challenges in Lunar Mode make it 1,000." },
+      { id: "stygian", record: "stygian-onslaught", name: "Stygian Onslaught", src: "stygian", reset: "2026-12-23", every: 42, days: 34, jade: 450,
+        note: "Normal, Advancing and Hard pay 150 each. The next date is a guess." },
     ],
     version: "7.3",
     oneOff: [
       { id: "73-archon", label: "Archon Quest rewards", src: "output", jade: 620 },
-      { id: "73-stygian", label: "Stygian Onslaught", src: "output", jade: 450 },
       { id: "73-study", label: "A Study in Divergence, until Dec 28", src: "output", jade: 420, until: "2026-12-28T03:59" },
       { id: "73-refrain", label: "The Wind's Refrain, from Dec 31", src: "output", jade: 920, from: "2026-12-31T10:00", on: true },
       { id: "73-planning", label: "Strategic Planning, from Jan 8", src: "output", jade: 420, from: "2027-01-08T10:00", on: true },
@@ -81,7 +87,7 @@ export const GENSHIN = {
       { id: "73-codes", label: "7.4 livestream codes, expected mid January", src: "beebom", jade: 300, from: "2027-01-16T12:00Z", on: true },
       { id: "73-hymn", label: "Gnostic Hymn (paid)", src: "beebom", jade: 680, passes: 4 },
     ],
-    later: { jade: 3500, passes: 0 },
+    later: { jade: 3050, passes: 0 },
   },
   history: {
     stardb: { path: "gi/wishes", page: "https://stardb.gg/en/genshin/wish-import", pools: { character: "character", weapon: "weapon", standard: "standard" } },

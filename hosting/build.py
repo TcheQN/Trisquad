@@ -43,7 +43,7 @@ rule = "\n\n" + "-" * 70 + "\n\n"
 parts = [
     "Trisquad is an unofficial, non-commercial fan project. It is not affiliated with or\nendorsed by HoYoverse. Game names and art belong to HoYoverse.\n\n"
     "Squad data: MocDataProcessed by LvlUrArti, used by Prydwen.\nGame data and icons load from public community repositories when you use the planner:\n"
-    "Fribbels' HSR Optimizer, StarRailRes by Mar-7th, and TurnBasedGameData by DimbreathBot.\nPlayer names, showcases, and Genshin and Zenless Zone Zero profile and banner pictures:\nEnka.Network and its API-docs repository. Pull histories: StarDB.",
+    "Fribbels' HSR Optimizer, StarRailRes by Mar-7th, StarRailTextures by umaichanuwu, and\nTurnBasedGameData by DimbreathBot. Some enemy pictures load from static.nanoka.cc.\nPlayer names, showcases, and Genshin and Zenless Zone Zero profile and banner pictures:\nEnka.Network and its API-docs repository. Pull histories: StarDB.",
     "Character, light cone and relic names, and the damage engine where included:\nFribbels' HSR Optimizer, https://github.com/fribbels/hsr-optimizer\n\n" + lic("fribbels.txt"),
     "Character roles and names:\nMocStats, https://github.com/LvlUrArti/MocStats\n\n" + lic("mocstats.txt"),
     "Genshin item names:\nPaimon.moe, https://github.com/MadeBaruna/paimon-moe\n\n" + lic("paimon.txt"),

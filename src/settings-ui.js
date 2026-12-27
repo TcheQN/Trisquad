@@ -3,7 +3,7 @@ import { SERVERS } from "./endgame.js";
 import { getUid, setUid } from "./uids.js";
 import { SOURCES, importFrom } from "./import-all.js";
 import { HOME } from "./hoyolab-pages.js";
-import { hoyolabStatus, oldBookmark } from "./hoyolab-status.js";
+import { genshinStatus, hoyolabStatus, oldBookmark } from "./hoyolab-status.js";
 import { ENEMY_SOURCES, SQUAD_COUNTS, moveSource } from "./settings.js";
 
 const MARK = { done: "✓", failed: "✕", ask: "?", "no-uid": "–" };
@@ -32,9 +32,9 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
       <div class="who" id="who-${g.id}" role="status">${who(g.id)}</div>
       <p class="hint" id="uid-${g.id}-msg" role="status">${getUid(g.id) ? "Saved" : "None saved"}</p></div>
       <ul class="froms">${SOURCES.filter((x) => x.gameId === g.id).map((x) => `<li id="from-${x.id}">${from(x)}</li>`).join("")}
-        <li>${g.id === "hsr" ? `<span class="mark ${state.hoyolab ? "applies" : "hint"}" aria-hidden="true">${state.hoyolab ? "✓" : "○"}</span><div><b>HoYoLAB</b><span>All your characters, and your endgame results. It needs your sign-in there, so you press a bookmark on its page and send or paste the data here.</span>
-          <p class="links">${away(HOME.hsr, "Open HoYoLAB")} <button class="link" data-set="tab" data-id="hoyolab">See the steps and what's missing</button></p></div><button class="btn ghost" data-set="hoyo-paste">Paste</button>`
-          : `<span class="mark hint" aria-hidden="true">–</span><div><b>HoYoLAB</b><span>Not read for this game yet. The planner only has its gacha planner, and HoYoLAB has nothing for that.</span><p class="links">${away(HOME[g.id], "Open HoYoLAB")}</p></div>`}</li></ul></section>`;
+        <li>${g.id !== "zzz" ? `<span class="mark ${hoyolabState(g.id).last ? "applies" : "hint"}" aria-hidden="true">${hoyolabState(g.id).last ? "✓" : "○"}</span><div><b>HoYoLAB</b><span>All your characters, and your endgame results. It needs your sign-in there, so you press a bookmark on its page and send or paste the data here.</span>
+          <p class="links">${away(HOME[g.id], "Open HoYoLAB")} <button class="link" data-set="tab" data-id="hoyolab">See the steps and what's missing</button></p></div><button class="btn ghost" data-set="hoyo-paste">Paste</button>`
+          : `<span class="mark hint" aria-hidden="true">–</span><div><b>HoYoLAB</b><span>Not read for this game yet.</span><p class="links">${away(HOME[g.id], "Open HoYoLAB")}</p></div>`}</li></ul></section>`;
   const myUids = () => `<p>Saved once and used by every import.</p>
     <div class="row"><button class="btn" data-set="import-all">Import everything</button></div>
     <p class="hint">Fetches from Enka.Network and StarDB for each UID below. HoYoLAB is separate.</p>
@@ -42,11 +42,13 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
     <p class="hint">UIDs stay in this browser. A saved one is sent to Enka.Network to show your in-game name and picture, checked again about once a week. The import buttons send it to Enka.Network for your showcase, or to StarDB for your roll history.</p>`;
   const MARKS = { ok: ["✓", "applies"], part: ["!", "warn"], none: ["○", "hint"] };
   function status() {
-    const st = hoyolabState(), rows = hoyolabStatus(st), left = rows.filter((r) => r.tone !== "ok").length;
-    return `<p>${!st.last ? "Nothing imported from HoYoLAB yet." : `Last import ${esc(when(st.last))}. ${left ? `${left} thing${left === 1 ? "" : "s"} to get.` : "Nothing is missing."}`}</p>
-      ${oldBookmark(st.last, st.saved) ? '<p class="alert">Your bookmark may be an older one. Replace it with the one below to get skill levels and links to each page.</p>' : ""}
-      <h3>Honkai: Star Rail</h3><ul class="froms">${rows.map((r) => `<li><span class="mark ${MARKS[r.tone][1]}" aria-hidden="true">${MARKS[r.tone][0]}</span><div><b>${esc(r.name)}</b><span>${esc(r.text)}</span>${r.at ? `<small>Imported ${esc(when(r.at))}</small>` : ""}</div>
-        ${r.link ? away(r.link, esc(r.linkText)) : "<span></span>"}</li>`).join("")}</ul>
+    const one = (name, st, rows) => { const left = rows.filter((r) => r.tone !== "ok").length; return `<h3>${name}</h3>
+      <p>${!st.last ? "Nothing imported from HoYoLAB yet." : `Last import ${esc(when(st.last))}. ${left ? `${left} thing${left === 1 ? "" : "s"} to get.` : "Nothing is missing."}`}</p>
+      <ul class="froms">${rows.map((r) => `<li><span class="mark ${MARKS[r.tone][1]}" aria-hidden="true">${MARKS[r.tone][0]}</span><div><b>${esc(r.name)}</b><span>${esc(r.text)}</span>${r.at ? `<small>Imported ${esc(when(r.at))}</small>` : ""}</div>
+        ${r.link ? away(r.link, esc(r.linkText)) : "<span></span>"}</li>`).join("")}</ul>`; };
+    const hsr = hoyolabState("hsr"), genshin = hoyolabState("genshin");
+    return `${[hsr, genshin].some((st) => oldBookmark(st.last, st.saved)) ? '<p class="alert">Your bookmark is an older one. Replace it with the one below to read Genshin too.</p>' : ""}
+      ${(state.gameId === "genshin" ? (x) => x.reverse() : (x) => x)([one("Honkai: Star Rail", hsr, hoyolabStatus(hsr)), one("Genshin Impact", genshin, genshinStatus(genshin))]).join("")}
       <p class="hint">Open a page from here to look at it. To bring it in, press the bookmark there first.</p>`;
   }
   const hoyo = () => `<div id="hoyo-status">${status()}</div>
@@ -55,7 +57,7 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
       <li>Relics nobody wears. <button class="link" data-set="relics">Add them from screenshots</button></li>
       <li>Light cones nobody wears. The planner has no way to add these yet.</li>
       <li>Warp history and pity. They come from StarDB, under <button class="link" data-set="tab" data-id="uids">UIDs</button>.</li>
-      <li>Zenless Zone Zero and Genshin Impact. HoYoLAB has records for both, but the planner doesn't read them yet. ${away(HOME.zzz, "Zenless Zone Zero page")}, ${away(HOME.genshin, "Genshin Impact page")}</li></ul>`;
+      <li>Zenless Zone Zero. HoYoLAB has records for it, but the planner doesn't read them yet. ${away(HOME.zzz, "Zenless Zone Zero page")}</li></ul>`;
   const uids = () => `${tabs([["uids", "UIDs"], ["hoyolab", "HoYoLAB"]], uidTab)}${uidTab === "hoyolab" ? hoyo() : myUids()}`;
   /** One source, with what its last import answered. */
   function from(x) {

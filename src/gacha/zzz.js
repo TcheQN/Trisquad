@@ -40,8 +40,8 @@ export const ZZZ = {
       { id: "kafka", pic: "1651", name: "Kafka", pool: "character", about: "Electric, Anomaly" },
       { id: "requiem-araneae", pic: "14165", name: "Requiem Araneae", pool: "wEngine" }] },
     { id: "alice", version: "3.4, phase 2", title: "Sworn to Noble Courage", start: "2027-01-01T12:00", end: "2027-01-12T14:59", items: [
-      { id: "alice", pic: "1401", name: "Alice Thymefield", pool: "character", about: "Physical, Anomaly" },
-      { id: "practiced-perfection", pic: "14140", name: "Practiced Perfection", pool: "wEngine" }] },
+      { id: "alice", pic: "1401", name: "Alice Thymefield", rerun: "2.1", pool: "character", about: "Physical, Anomaly" },
+      { id: "practiced-perfection", pic: "14140", name: "Practiced Perfection", rerun: "2.1", pool: "wEngine" }] },
     ...[["cecilia", "Cecilia Lorei", "Wind, Support"], ["hugie", "Hugie Hermond", "Ice, Rupture"]].map(([id, name, about]) => (
       { id, version: "3.5", start: "2027-01-13T03:00Z", end: "2027-02-23T14:59", estimated: true,
         note: "The agent is official. The rank, phase and dates aren't announced.", items: [{ id, name, pool: "character", about }] })),

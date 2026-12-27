@@ -28,13 +28,18 @@ export function capture(planner, sites, version) {
   const team = (n) => ({ avatars: (n?.avatars || []).map((a) => pick(a, ["id"])) });
   const floor = (f) => Object.fromEntries(Object.entries(f || {}).filter(([k]) => /^node_\d$/.test(k)).map(([k, n]) => [k, team(n)]));
 
+  /** Whether HoYoLAB refused one character's page, and its code. */
+  let refused = false, code = 0;
+
   /* Genshin. Its answers repeat the UID, so only named parts are kept. */
   const prop = (p) => (p ? pick(p, ["property_type", "value", "times"]) : null), final = (list) => (list || []).map((p) => pick(p, ["property_type", "final"]));
   const weapon = (w) => (w ? pick(w, ["id", "name", "level", "rarity", "affix_level"]) : null);
   const hero = (a) => pick(a || {}, ["id", "element", "level", "actived_constellation_num"]);
   const dates = (s) => ({ ...pick(s, ["start_time", "end_time"]), ...Object.fromEntries(["start_date_time", "end_date_time"].filter((k) => s?.[k]).map((k) => [k, pick(s[k], ["year", "month", "day", "hour", "minute"])])) });
+  /** The picture the site shows for each character. It stays here and isn't sent. */
+  const faces = new Map();
   const GENSHIN = {
-    "character/list": (d) => { out.avatars = (d.list || []).map((a) => ({ ...hero(a), weapon: weapon(a.weapon) })); },
+    "character/list": (d) => { out.avatars = (d.list || []).map((a) => ({ ...hero(a), weapon: weapon(a.weapon) })); for (const a of d.list || []) faces.set(a.id, a.side_icon); },
     "character/detail": (d) => {
       const now = (d.list || []).map((a) => ({
         ...hero(a.base || a), weapon: weapon(a.weapon || a.base?.weapon),
@@ -60,9 +65,10 @@ export function capture(planner, sites, version) {
   function takeGenshin(url, body) {
     const m = /\/genshin\/api\/(character\/list|character\/detail|spiralAbyss|role_combat|hard_challenge)(?:\?|$)/.exec(url);
     if (!m) return;
-    let d;
-    try { d = (typeof body === "string" ? JSON.parse(body) : body)?.data; } catch { return; }
-    if (!d) return;
+    let x = null;
+    try { x = typeof body === "string" ? JSON.parse(body) : body; } catch { /* not an answer */ }
+    const d = x?.data;
+    if (!d) { if (m[1] === "character/detail" && (!x || Number(x.retcode))) { refused = true; code = Number(x?.retcode) || 0; } return; }
     const query = new URL(url, location.href).searchParams;
     out.server = query.get("server") || out.server;
     GENSHIN[m[1]](d, query);
@@ -70,7 +76,7 @@ export function capture(planner, sites, version) {
   }
 
   /* Zenless. The list has levels and Mindscapes, and each agent's own page has their gear. */
-  let whose = "", refused = false, code = 0, lists = 0;
+  let whose = "", lists = 0;
   const owner = (query) => (query.get("role_id") ? `?role_id=${encodeURIComponent(query.get("role_id"))}&server=${encodeURIComponent(query.get("server") || "")}` : "");
   /** The same from the page's address, or from what the page loaded before the bookmark was pressed. */
   function account() {
@@ -158,10 +164,10 @@ export function capture(planner, sites, version) {
 
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483647;box-sizing:border-box;width:290px;max-width:calc(100vw - 24px);text-align:left;padding:14px;border-radius:12px;background:#171b30;color:#e8eaf7;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px #0009";
-  const status = document.createElement("div"), host = new URL(planner).host, next = document.createElement("button"), head = document.createElement("b"), help = document.createElement("div"), list = document.createElement("div"), copy = document.createElement("button"), close = document.createElement("button"), send = document.createElement("button");
+  const status = document.createElement("div"), host = new URL(planner).host, next = document.createElement("button"), read = document.createElement("button"), head = document.createElement("b"), help = document.createElement("div"), list = document.createElement("div"), copy = document.createElement("button"), close = document.createElement("button"), send = document.createElement("button");
   head.textContent = "Trisquad: import from HoYoLAB";
   help.style.margin = "4px 0 8px";
-  for (const b of [next, send, copy, close]) b.style.cssText = "margin:10px 8px 0 0;padding:6px 12px;border:0;border-radius:8px;cursor:pointer;font:inherit;background:#8f95ff;color:#0e1121";
+  for (const b of [next, read, send, copy, close]) b.style.cssText = "margin:10px 8px 0 0;padding:6px 12px;border:0;border-radius:8px;cursor:pointer;font:inherit;background:#8f95ff;color:#0e1121";
   for (const b of [copy, close]) { b.style.background = "#2a3054"; b.style.color = "#e8eaf7"; }
   close.textContent = "Hide"; status.style.marginTop = "8px"; status.setAttribute("role", "status");
   close.onclick = () => { box.style.display = "none"; };
@@ -198,15 +204,40 @@ export function capture(planner, sites, version) {
   track.style.cssText = "display:none;height:6px;margin-top:10px;border-radius:3px;background:#2a3054;overflow:hidden";
   bar.style.cssText = "height:100%;width:0;background:#8f95ff;transition:width .4s";
   track.append(bar);
-  box.append(head, help, list, track, next, send, copy, close, status);
+  box.append(head, help, list, track, next, read, send, copy, close, status);
 
   const has = (p) => (p.key === "avatars" ? out.avatars.length : out.records[p.key]);
   const here = () => right && pages.find((p) => location.hash.split("?")[0] === p.hash);
   let slow = 0, stuck = false;
-  /** Agents whose gear isn't here yet. */
-  const bare = () => { const got = new Set((out.details || []).map((a) => a.id)); return zenless ? out.avatars.filter((a) => !got.has(a.id)) : []; };
+  /** Characters whose gear isn't here yet. */
+  const bare = () => { const got = new Set((out.details || []).map((a) => a.id)); return zenless || genshin ? out.avatars.filter((a) => !got.has(a.id)) : []; };
   /**
-   * Opens one agent's page, then presses the others' pictures in the row at its top, as a
+   * The ones to read, which Genshin takes in two parts to ask HoYoLAB for less: characters from
+   * level 40 first, the highest first, and the others only when the player wants them too.
+   */
+  const RAISED = 40;
+  let others = false;
+  const wants = (a) => !genshin || others || Number(a.level) >= RAISED;
+  const due = () => (genshin ? bare().filter(wants).sort((a, b) => b.level - a.level) : bare());
+  /** Presses one character's picture on Genshin's first page, which asks for that character and nothing else. False when the page or the picture isn't there. */
+  async function press(a, page, wait, until, got) {
+    const picture = () => faces.get(a.id) && [...document.querySelectorAll(".tabs-wrapper > div")].find((x) => x.querySelector("img")?.getAttribute("src") === faces.get(a.id));
+    if (location.hash.split("?")[0] !== page.each || !picture()) {
+      if (location.hash.split("?")[0] !== page.each) location.hash = page.each;
+      await until(picture);
+      // The page opens on its first character, so that one's answer comes by itself.
+      await wait(1500); await until(() => !loading);
+      if (got()) return true;
+    }
+    if (!walking || refused) return true;
+    if (!picture()) return false;
+    picture().click();
+    await wait(500);
+    if (loading || got()) await until(got);
+    return true;
+  }
+  /**
+   * Reads everyone's gear, one after another. For Zenless it opens one agent's page, then presses the others' pictures in the row at its top, as a
    * reader would. Each press makes the site ask for that agent and nothing else. Changing the
    * address instead makes it check the account and load the whole list again every time.
    * Pressed again, it stops. If HoYoLAB refuses, it stops and asks for nothing more.
@@ -222,11 +253,12 @@ export function capture(planner, sites, version) {
     const row = () => { const all = [...document.querySelectorAll(".role-swiper .role-swiper-item")]; return location.hash === opened && all.length === out.avatars.length ? all : null; };
     let missed = 0;
     walking = true; blocked = refused = false; code = 0;
-    if (bare().every((a) => tried.has(a.id))) tried.clear();
-    for (let a; walking && (a = bare().find((x) => !tried.has(x.id)));) {
+    if (due().every((a) => tried.has(a.id))) tried.clear();
+    for (let a; walking && (a = due().find((x) => !tried.has(x.id)));) {
       tried.add(a.id); draw();
-      const got = () => !bare().some((x) => x.id === a.id), pictures = row();
-      if (pictures) {
+      const got = () => !bare().some((x) => x.id === a.id), pictures = zenless && row();
+      if (genshin) { if (!await press(a, page, wait, until, got)) { blocked = walking; break; } }
+      else if (pictures) {
         pictures[out.avatars.findIndex((x) => x.id === a.id)].click();
         // The site keeps what it loaded before and asks for nothing then, so a new page is next.
         await wait(500);
@@ -252,7 +284,7 @@ export function capture(planner, sites, version) {
   const LONG = 8000;
   /** Opens a page inside the site, which keeps this box. The site loads a page's data only on arrival. */
   function go(p) {
-    clearTimeout(slow);
+    clearTimeout(slow); walking = false;
     stuck = false; going = { p, since: Date.now(), long: 2 * LONG };
     const mine = () => going?.p === p;
     const open = () => {
@@ -277,10 +309,10 @@ export function capture(planner, sites, version) {
     step();
   }
   function progress() {
-    const all = out.avatars.length, done = all - bare().length, since = going ? Math.round((Date.now() - going.since) / 1000) : 0;
+    const all = out.avatars.filter(wants).length, done = all - due().length, since = going ? Math.round((Date.now() - going.since) / 1000) : 0;
     const part = walking ? done / all : going ? Math.min(0.95, (Date.now() - going.since) / going.long) : loading ? 0.5 : 0;
     track.style.display = part || walking ? "" : "none"; bar.style.width = `${Math.max(4, part * 100)}%`;
-    if (walking) status.textContent = `Reading agent ${Math.min(done + 1, all)} of ${all}…`;
+    if (walking) status.textContent = `Reading ${genshin ? "character" : "agent"} ${Math.min(done + 1, all)} of ${all}…`;
     else if (going) status.textContent = `${loading ? "Loading" : "Opening"} ${going.p.name}… ${since} s. HoYoLAB can be slow.`;
     else if (loading) status.textContent = "HoYoLAB is loading…";
   }
@@ -306,13 +338,19 @@ export function capture(planner, sites, version) {
     next.onclick = () => go(to); next.disabled = false;
     if (going) { next.textContent = `Opening ${going.p.name}…`; next.disabled = true; }
     next.style.opacity = next.disabled ? ".6" : "";
-    const waiting = !left.length ? bare().length : 0, all = out.avatars.length;
-    if (waiting) {
-      help.textContent = walking ? `Opening each agent's page. ${all - waiting} of ${all} done. Leave this tab open.`
-        : blocked ? `${refused ? `HoYoLAB refused the last page${code ? ` (code ${code})` : ""}. If it asks you to confirm something, do that. Otherwise wait a few minutes and go on` : "HoYoLAB stopped answering. Wait a few minutes and go on"}, or send what's ready. W-Engines and discs are here for ${all - waiting} of ${all} agents.`
+    const waiting = due().length, all = out.avatars.filter(wants).length, rest = genshin ? bare().length - waiting : 0, who = genshin ? "character" : "agent", gear = genshin ? "artifacts" : "gear";
+    if (waiting && !going) {
+      help.textContent = walking ? `Opening each ${who}'s ${genshin ? "details" : "page"}. ${all - waiting} of ${all} done. Leave this tab open.`
+        : blocked ? `${refused ? `HoYoLAB refused the last ${genshin ? "character" : "page"}${code ? ` (code ${code})` : ""}. If it asks you to confirm something, do that. Otherwise wait a few minutes and go on` : "HoYoLAB stopped answering. Wait a few minutes and go on"}, or send what's ready. ${genshin ? "Artifacts" : "W-Engines and discs"} are here for ${all - waiting} of ${all} ${who}s.`
+        : genshin ? `${left.length ? help.textContent : "Your results are ready."} HoYoLAB shows artifacts one character at a time. The button opens ${all === out.avatars.length ? "each one" : `those from level ${RAISED}`} for you, which takes about ${Math.max(1, Math.round(waiting / 25))} min.`
         : `Found ${all} agents. Their W-Engines, discs and skills are on each agent's own page. The button opens those one after another, which takes about ${Math.max(1, Math.round(waiting / 25))} min.`;
-      next.style.display = ""; next.textContent = walking ? "Stop" : `Read ${waiting} agent${waiting === 1 ? "'s" : "s'"} gear`; next.onclick = walk;
-    }
+    } else if (rest && !left.length) help.textContent += ` ${rest} character${rest === 1 ? "" : "s"} below level ${RAISED} ${rest === 1 ? "was" : "were"} left out. Read ${rest === 1 ? "it" : "them"} too if ${rest === 1 ? "it wears" : "they wear"} artifacts you care about.`;
+    if (walking) next.style.display = "none";
+    read.style.display = (waiting || rest) && !going ? "" : "none";
+    read.textContent = walking ? "Stop" : waiting ? `Read ${waiting} ${who}${waiting === 1 ? "'s" : "s'"} ${gear}` : `Read the other ${rest} too`;
+    read.onclick = () => { if (!waiting) others = true; return walk(); };
+    // The next thing to do stands out.
+    for (const [b, on] of [[read, waiting && !left.length], [next, true]]) { b.style.background = on ? "#8f95ff" : "#2a3054"; b.style.color = on ? "#0e1121" : "#e8eaf7"; }
     for (const b of [send, copy]) b.style.display = right && (left.length < pages.length || out.details?.length) ? "" : "none";
     send.style.background = left.length || waiting ? "#2a3054" : "#8f95ff"; send.style.color = left.length || waiting ? "#e8eaf7" : "#0e1121";
     send.textContent = left.length || waiting ? "Send what's ready" : "Send to planner"; copy.textContent = "Copy instead"; status.textContent = "";

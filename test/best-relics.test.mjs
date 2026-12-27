@@ -42,8 +42,9 @@ assert.equal(relicBench(person("Robin"), [], target).ranks, false, "a support ha
 assert.equal(await findBest({ bench: relicBench(person("Acheron"), [], target), pool: [] }), null);
 // Whose relics may be used
 const a = { slot: 1, set: 117, main: ["HP", "705"], subs: [["ATK", "4%", 1], ["SPD", "2", 1]] }, b = { ...a, set: 115 }, c = { ...a, set: 108 }, d = { ...a, slot: 2 };
-const own = (who) => relicPool({ id: "me", who, roster: { me: { gear: { relics: [a] } }, squad: { gear: { relics: [b] } }, bench: { gear: { relics: [c] } }, none: {} }, spare: [d, { ...b, subs: [...b.subs].reverse() }, a], busy: new Set(["squad"]) }).map((r) => r.owner);
+const own = (who, kept) => relicPool({ id: "me", who, roster: { me: { gear: { relics: [a] } }, squad: { gear: { relics: [b] } }, bench: { gear: { relics: [c] } }, none: {} }, spare: [d, { ...b, subs: [...b.subs].reverse() }, a], busy: new Set(["squad"]), kept }).map((r) => r.owner);
 assert.deepEqual(own("all"), ["me", "squad", "bench", null]);
 assert.deepEqual(own("free"), ["me", "bench", null], "a picture of a squad member's relic doesn't make it spare");
 assert.deepEqual(own("spare"), ["me", null]);
+assert.deepEqual([own("all", new Set(["bench", "me"])), own("free", new Set(["bench"]))], [["me", "squad", null], ["me", null]], "protected characters keep theirs, and it doesn't stop them from using their own");
 console.log("all relic search checks passed");

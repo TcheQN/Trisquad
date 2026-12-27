@@ -18,7 +18,7 @@ export function createImport({ read, apply, changed = () => {} }) {
       <li><b>Once:</b> drag this to your bookmarks bar. <a class="btn ghost" id="hy-mark" href="#">Trisquad import</a>
         <p class="hint">Ctrl+Shift+B shows the bar.${/Firefox\//.test(navigator.userAgent) ? " You can also right-click it and choose Bookmark Link." : ""} <b>Already have a bookmark from before?</b> Delete it and drag this one instead, because the old one can't read Zenless.</p></li>
       <li>Open your battle records on HoYoLAB, and sign in there if it asks: <a class="btn" href="${HOME.hsr}" target="_blank" rel="noopener">Star Rail</a> <a class="btn" href="${HOME.genshin}" target="_blank" rel="noopener">Genshin</a> <a class="btn" href="${HOME.zzz}" target="_blank" rel="noopener">Zenless</a> If the page was already open, reload it.</li>
-      <li>Press the bookmark. A small box shows each page to open, with links. Press <b>Next</b> until all are ticked. For Zenless, also press <b>Read agents' gear</b>. Each game is a separate trip.</li>
+      <li>Press the bookmark. A small box shows each page to open, with links. Press <b>Next</b> until all are ticked. For Genshin, also press <b>Read characters' artifacts</b>, and for Zenless <b>Read agents' gear</b>. Each game is a separate trip.</li>
       <li>Press <b>Send to planner</b>. Your data opens here, ready to confirm. It is copied too, so if nothing arrives, press this: <button class="btn ghost" data-hy="paste">Paste</button></li></ol>
     <p id="hy-msg" role="status"></p>
     <footer><button class="btn" data-hy="import" disabled>Import</button></footer>

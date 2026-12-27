@@ -31,7 +31,7 @@ const state = loadState();
 for (const [gameId, list] of Object.entries(state.imported)) list.forEach((c) => addCharacter(gameId, c));
 
 function loadState() {
-  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, bag: {}, hoyolab: null, hoyo: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
+  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, bag: {}, kept: {}, hoyolab: null, hoyo: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
   try {
     const raw = localStorage.getItem(STORE_KEY);
     const saved = raw && JSON.parse(raw);
@@ -147,7 +147,7 @@ function fightOf(id) {
   return { member: memberOf(id, Math.max(0, at)), others: at < 0 ? [] : ids.map((x, i) => x && x !== id && memberOf(x, i)).filter(Boolean), ...rest };
 }
 const best = createBestRelics({
-  state, game, esc, charById, fightOf,
+  state, game, esc, save, charById, fightOf,
   busy: () => new Set([...squadIds().filter(Boolean), ...mode().stages.flatMap((s) => state.squads[squadKeyOf(s)] || []).filter(Boolean)]),
 });
 const upgrades = createUpgrades({ game, esc, fightOf });

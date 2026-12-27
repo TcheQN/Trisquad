@@ -6,6 +6,7 @@ import { conditionValues } from "../../bonuses.js";
 import { SETS, WEAPONS } from "./gear-names.js";
 import { LUNAR_KINDS, REACTION_NAMES, lunar, reactionHits } from "./reactions.js";
 import { ROTATIONS, STELLAR } from "./rotations.js";
+import { idleEffects } from "./set-rules.js";
 
 let engine = null, loading = null;
 export const ready = () => !!engine;
@@ -141,13 +142,24 @@ function condsOf(team, active, idle) {
     for (const [k, v] of Object.entries(own)) if (v === null) delete out[x.key]?.[k]; else put([x.key, k], v);
     const state = weaponState(x, x.key === active, squad), effects = described("weapon", x.weapon.key);
     if (x.weapon.key !== idle && state !== null) { if (state) for (const c of effects?.conds || []) put(c.path, state); sheet(effects); }
-    const sets = {};
-    for (const a of x.artifacts) sets[a.setKey] = (sets[a.setKey] || 0) + 1;
+    const sets = { ...x.sets };
+    for (const a of x.artifacts || []) sets[a.setKey] = (sets[a.setKey] || 0) + 1;
     for (const [s, n] of Object.entries(sets)) if (n >= 2) sheet(described("artifact", s));
   }
   Object.assign(out, { resonance: { ShatteringIce: "on", EnduringRock: "on", EnduringRockHit: "on", SprawlingCanopy2ele: "on", ...(squad.elements.has("electro") || squad.elements.has("hydro") ? { SprawlingCanopy3ele: "on" } : {}) } });
   if (squad.stellar.sc) out.reaction = { polestarStacks: "8", oppInsidePole: "on" };
   else if (squad.elements.has("cryo") && squad.elements.has("electro")) out.reaction = { superconduct: "on" };
+  return out;
+}
+
+/** Set effects a member wears but can't trigger, switched off for them alone: { set: { effect: undefined } }. */
+function idleSets(x, team, active) {
+  const keys = team.map((m) => m.key), elements = new Set(keys.map(elementOf)), out = {};
+  const q = { keys, elements, active, stellar: stellarOf(keys), lunar: LUNAR_KINDS.some((k) => lunar(k, keys, elements)), role: (k) => ROTATIONS[k]?.[0], charged: (k) => { const [, hits, more] = ROTATIONS[k]; return /(^| )(skill\.)?charged/.test(k !== active && more?.off ? more.off : hits); } };
+  for (const set of new Set([...Object.keys(x.sets || {}), ...(x.artifacts || []).map((a) => a.setKey)])) {
+    const off = idleEffects(set, (described("artifact", set)?.conds || []).map((c) => c.path.slice(1).join(".")), { key: x.key, element: elementOf(x.key), weapon: x.weapon.key }, q);
+    if (off.length) out[set] = Object.fromEntries(off.map((c) => [c, undefined]));
+  }
   return out;
 }
 
@@ -157,17 +169,27 @@ function condsOf(team, active, idle) {
 const REACTS = { pyro: [["cryo", "melt"], ["hydro", "vaporize"]], hydro: [["pyro", "vaporize"]], cryo: [["pyro", "melt"]], electro: [["dendro", "aggravate"]], dendro: [["electro", "spread"]] };
 const reactionOf = (el, elements) => REACTS[el]?.find(([other]) => elements.has(other))?.[1] || null;
 
+/** What the engine needs for a squad: its members without and with the reactions its elements make, and the rest. `reacted` is null when there are none. */
+function setup(team, { active, enemy, idle, bonus = {} }) {
+  const elements = new Set(team.map((x) => elementOf(x.key))), some = team.some((x) => reactionOf(elementOf(x.key), elements));
+  const idleOf = new Map(team.map((x) => [x, idleSets(x, team, active)]));
+  const members = (react) => team.map((x) => ({ ...x, conds: idleOf.get(x), bonus: { ...bonus.all, ...bonus[x.key] }, reaction: react ? reactionOf(elementOf(x.key), elements) || undefined : undefined }));
+  return { plain: members(false), reacted: some ? members(true) : null, options: { active, enemy, conds: condsOf(team, active, idle) } };
+}
+const stacking = (x, idle) => royal(x.weapon.key) && x.weapon.key !== idle;
+const royalOf = (x, stats) => royalCrit(Math.min(100, Math.max(0, stats.critRate_ * 100)), x.weapon.refinement);
+/** The bonuses with the average CRIT Rate of Royal stacks, for everyone but `not`. */
+function withRoyal(team, options, not) {
+  const list = team.filter((x) => stacking(x, options.idle) && x.key !== not), { bonus = {} } = options;
+  if (!list.length) return bonus;
+  const s = setup(team, options), before = engine.squad(s.plain, s.options), out = { ...bonus };
+  for (const x of list) out[x.key] = { ...out[x.key], critRate_: (out[x.key]?.critRate_ ?? out.all?.critRate_ ?? 0) + royalOf(x, before[x.key].stats) };
+  return out;
+}
 /** The squad once without and once with the reactions its elements make. */
-function run(team, { active, enemy, idle, bonus = {} }) {
-  const elements = new Set(team.map((x) => elementOf(x.key))), conds = condsOf(team, active, idle), stacking = team.filter((x) => royal(x.weapon.key) && x.weapon.key !== idle);
-  if (stacking.length) {
-    const before = engine.squad(team.map((x) => ({ ...x, bonus: { ...bonus.all, ...bonus[x.key] } })), { active, enemy, conds });
-    bonus = { ...bonus };
-    for (const x of stacking) bonus[x.key] = { ...bonus[x.key], critRate_: (bonus[x.key]?.critRate_ ?? bonus.all?.critRate_ ?? 0) + royalCrit(Math.min(100, Math.max(0, before[x.key].stats.critRate_ * 100)), x.weapon.refinement) };
-  }
-  const go = (react) => engine.squad(team.map((x) => ({ ...x, bonus: { ...bonus.all, ...bonus[x.key] }, reaction: react ? reactionOf(elementOf(x.key), elements) || undefined : undefined })), { active, enemy, conds });
-  const plain = go(false), some = team.some((x) => reactionOf(elementOf(x.key), elements));
-  return { plain, reacted: some ? go(true) : plain };
+function run(team, options) {
+  const s = setup(team, { ...options, bonus: withRoyal(team, options) }), plain = engine.squad(s.plain, s.options);
+  return { plain, reacted: s.reacted ? engine.squad(s.reacted, s.options) : plain };
 }
 const parsed = (text) => once(`hits ${text}`, () => text.split(" ").filter(Boolean).flatMap((t) => {
   const [path, n = "1"] = t.split("*"), normals = /^N(\d)$/.exec(path);
@@ -206,22 +228,35 @@ export const details = (members, target, key) => fightOf(members, target).at()[k
 /** The squad's main damage dealer: the first one in the slots, or else the first member. */
 export const mainOf = (members) => (members.find((m) => ROTATIONS[m.key]?.[0] === "dps") || members[0])?.key;
 
+const ALL_SETS = Object.fromEntries(Object.values(SETS).map((s) => [s.key, 4]));
 /** The squad's fight, for trying changes. null when nobody is known. */
 function fightOf(members, target, team = {}, bonuses = []) {
   const known = members.filter((m) => inputOf(m)), active = mainOf(known);
   if (!active) return null;
-  const inputs = known.map((m) => withArtifacts(inputOf(m))), { enemy, bonus, taken } = against(target, team, bonuses, known, active);
+  const inputs = known.map((m) => withArtifacts(inputOf(m))), keys = inputs.map((x) => x.key), { enemy, bonus, taken } = against(target, team, bonuses, known, active);
+  /** Everyone's hits and stats from the engine's numbers. */
+  const outcome = (r) => {
+    const own = inputs.map((x) => ({ key: x.key, element: elementOf(x.key), hits: hitsOf(r, x, x.key === active, keys), one: (kind) => r.plain[x.key].hits[`reaction.${kind}`]?.value || 0 }));
+    const more = reactionHits(own, stellarOf(keys).ss);
+    return Object.fromEntries(own.map((m) => [m.key, { hits: [...m.hits, ...more[m.key]], stats: r.plain[m.key].stats }]));
+  };
   /** `change` is { key: engine input to replace }. */
   const at = (change = {}, idle = null) => {
     const list = inputs.map((x) => (change[x.key] ? { ...x, ...change[x.key] } : x));
-    return once(JSON.stringify([list, active, enemy, bonus, idle]), () => {
-      const r = run(list, { active, enemy, idle, bonus }), keys = list.map((x) => x.key), own = list.map((x) => ({ key: x.key, element: elementOf(x.key), hits: hitsOf(r, x, x.key === active, keys), one: (kind) => r.plain[x.key].hits[`reaction.${kind}`]?.value || 0 }));
-      const more = reactionHits(own, stellarOf(keys).ss);
-      return Object.fromEntries(own.map((m) => [m.key, { hits: [...m.hits, ...more[m.key]], stats: r.plain[m.key].stats }]));
-    });
+    return once(JSON.stringify([list, active, enemy, bonus, idle]), () => outcome(run(list, { active, enemy, idle, bonus })));
+  };
+  /** The same fight as a function of one member's artifacts, { stat or set: total }, for trying many. */
+  const open = (key) => {
+    const me = inputs.find((x) => x.key === key), bare = inputs.map((x) => (x === me ? { ...x, artifacts: null, sets: ALL_SETS } : x)), s = setup(bare, { active, enemy, bonus: withRoyal(inputs, { active, enemy, bonus }, key) });
+    const want = Object.fromEntries(keys.map((k) => { const [, hits, more] = ROTATIONS[k]; return [k, [...new Set(parsed(k !== active && more?.off ? more.off : hits).map(([path]) => path)), ...[...Object.keys(REACTION_NAMES), "pyroSwirl", "hydroSwirl", "electroSwirl", "cryoSwirl"].map((kind) => `reaction.${kind}`)]]; }));
+    const plain = engine.openSquad(s.plain, s.options, want), reacted = s.reacted && engine.openSquad(s.reacted, s.options, want), rate = stacking(me) && engine.openSquad(s.plain, s.options, {});
+    return (given) => {
+      const now = rate ? { ...given, critRate_: (given.critRate_ || 0) + royalOf(me, rate(given)[key].stats) / 100 } : given, a = plain(now);
+      return outcome({ plain: a, reacted: reacted ? reacted(now) : a });
+    };
   };
   const damage = (r, key) => r[key].hits.reduce((s, h) => s + h.damage, 0) * taken;
-  return { known, active, inputs, taken, at, damage, all: (r) => known.reduce((s, m) => s + damage(r, m.key), 0) };
+  return { known, active, inputs, taken, at, open, damage, all: (r) => known.reduce((s, m) => s + damage(r, m.key), 0) };
 }
 
 /**
@@ -254,4 +289,32 @@ export function bench(m, others, target, team = {}, bonuses = []) {
   if (!input) return null;
   return { input, active: f.active, assumed: !m.gear?.relics?.length, stats: (change = {}) => f.at({ [m.key]: change })[m.key].stats,
     score: (change = {}, idle = null) => { const r = f.at({ [m.key]: change }, idle); return { own: f.damage(r, m.key), squad: f.all(r) }; } };
+}
+
+/** Artifacts in the engine's shape: [{ set, stats }]. A piece's `set` is null when the formulas don't have it. */
+export const relicsFor = (relics) => relics.map((r) => {
+  const known = SETS[r.set], [a] = artifactsOf([known ? r : { ...r, set: Object.keys(SETS)[0] }]);
+  return a ? { ...engine.artifactStats(a), ...(known ? {} : { set: null }) } : { set: null, stats: {} };
+});
+/** The stats the game lists for a character, by the engine's names. */
+const SHEET = { HP: "hp", ATK: "atk", DEF: "def", "CRIT Rate": "critRate_", "CRIT DMG": "critDMG_", "Energy Recharge": "enerRech_", "Elemental Mastery": "eleMas" };
+/**
+ * One character in their squad, for trying many artifacts on them. `score(pieces)` takes
+ * relicsFor()'s shape and returns { combo, own, squad, energy }: what to compare, their own
+ * damage, the squad's, and their Energy Recharge. The main damage dealer is compared by their
+ * own damage, as guides do. For anyone else `whole` is true and it's the squad's, because part
+ * of what they do shows up in the main damage dealer's hits. `ranks` is false for characters who aren't there for their damage.
+ * null when the engine doesn't know them.
+ */
+export function relicBench(m, others, target, team = {}, bonuses = []) {
+  const f = inputOf(m) && fightOf([m, ...others].sort((a, b) => (a.slot || 0) - (b.slot || 0)), target, team, bonuses);
+  if (!f) return null;
+  const whole = f.active !== m.key, fight = f.open(m.key), solo = fightOf([m], PLAIN_ENEMY).open(m.key);
+  const given = (pieces) => { const out = {}; for (const p of pieces) { if (p.set) out[p.set] = (out[p.set] || 0) + 1; for (const k in p.stats) out[k] = (out[k] || 0) + p.stats[k]; } return out; };
+  return {
+    ranks: m.role === "dps", whole,
+    /** Without the squad's buffs. */
+    stats: (pieces) => { const s = solo(given(pieces))[m.key].stats; return Object.fromEntries(Object.entries(SHEET).map(([name, k]) => [name, s[k]])); },
+    score: (pieces) => { const r = fight(given(pieces)); const own = f.damage(r, m.key), squad = f.all(r); return { combo: whole ? squad : own, own, squad, energy: r[m.key].stats.enerRech_ }; },
+  };
 }

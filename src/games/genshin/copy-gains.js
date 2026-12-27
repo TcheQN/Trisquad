@@ -12,8 +12,36 @@ const ENEMY = { level: 100, res: {}, weaknesses: [] };
 /** Usual teammates, because reactions and team buffs decide how much a weapon does. */
 const TEAMS = { anastasya: ["odette", "danica", "mitya"], danica: ["anastasya", "odette", "mitya"], varka: ["durin", "nicole", "prune"], nicole: ["varka", "durin", "prune"],
   lauma: ["nefer", "columbina", "nahida"], nefer: ["lauma", "columbina", "nahida"], zibai: ["linnea", "columbina", "illuga"], linnea: ["zibai", "columbina", "illuga"], columbina: ["flins", "ineffa", "sucrose"] };
+/**
+ * The same for damage dealers that no listed squad has, from pages that name teams for everyone, read 2026-12-27:
+ *   https://game8.co/games/genshin-impact/archives/301819 (the first team where the character is the main one)
+ *   https://gamewith.net/genshin-impact/article/show/22362 (Lohen and Mualani)
+ *   https://genshin-builds.com/teams (Kamisato Ayato)
+ * None of them names a team for Amber or Lisa.
+ */
+const GUIDES = Object.fromEntries(`albedo navia durin bennett|alhaitham nahida yelan kuki-shinobu|aloy yelan xiangling zhongli|arataki-itto albedo zhongli gorou|beidou tartaglia fischl kaedehara-kazuha
+chiori arataki-itto gorou zhongli|chongyun xingqiu xiangling bennett|clorinde fischl nahida kaedehara-kazuha|dehya xiangling kaedehara-kazuha bennett|diluc furina bennett xianyun|emilie kinich xiangling bennett
+eula raiden-shogun shenhe zhongli|fischl alhaitham nahida zhongli|freminet xingqiu fischl mika|gaming furina xianyun bennett|ganyu mona venti shenhe|hu-tao furina yelan xianyun|kaeya traveler-pyro xiangling barbara
+kamisato-ayaka furina shenhe escoffier|kamisato-ayato nahida kaedehara-kazuha kuki-shinobu|keqing nahida fischl kaedehara-kazuha|kinich emilie mavuika bennett|klee xingqiu yelan bennett|lohen nicole durin prune
+lyney xiangling bennett furina|mualani mavuika xilonen kaedehara-kazuha|navia chiori furina bennett|neuvillette kaedehara-kazuha furina xilonen|ningguang albedo zhongli gorou|noelle albedo zhongli gorou
+raiden-shogun chevreuse kujou-sara bennett|razor rosaria shenhe mika|sethos fischl nahida kaedehara-kazuha|shikanoin-heizou xiangling xingqiu bennett|tartaglia xiangling kaedehara-kazuha bennett|tighnari fischl yae-miko zhongli
+xinyan kaeya raiden-shogun bennett|yae-miko alhaitham nahida kuki-shinobu|yanfei yelan yun-jin zhongli|yelan hu-tao xingqiu zhongli|yoimiya yelan bennett yun-jin`.split(/[|\n]/).map((t) => { const [id, ...mates] = t.split(" "); return [id, mates]; }));
 /** Someone's usual teammates: from above, or else from the first listed squad with them. */
-export const matesOf = (id) => TEAMS[id] || listed(id)?.filter((x) => x !== id) || [];
+export const matesOf = (id) => TEAMS[id] || listed(id)?.filter((x) => x !== id) || GUIDES[id] || [];
+
+/** Damage dealers who hit while a teammate fights: their first usual teammate is the main one. */
+const FROM_AFAR = new Set(["albedo", "beidou", "chiori", "emilie", "fischl", "yae-miko", "yelan"]);
+/**
+ * The usual squad around a character, for a fight without a picked one: { member, others }.
+ * `memberOf(id, slot)` gives someone as saved. The first damage dealer in the slots is the main one.
+ */
+export function teammates(id, memberOf) {
+  const mates = matesOf(id).filter((x) => CHARACTERS.some((c) => c.id === x)), first = FROM_AFAR.has(id) || CHARACTERS.find((c) => c.id === id)?.role !== "dps";
+  const ids = first ? [...mates, id] : [id, ...mates], all = ids.map(memberOf);
+  return { member: all[ids.indexOf(id)], others: all.filter((m) => m.id !== id) };
+}
+/** What to tell the player about teammates without saved gear. */
+export const UNSAVED = "Teammates you haven't imported count at C0 with a weak weapon and plain artifacts.";
 
 /**
  * Published estimates, by the banner weapon's number. `over` maps the weapon it is
@@ -52,7 +80,7 @@ export function fight(c, ids, roster) {
   const bench = formulas.bench(member(c, 0), mates.map((m, i) => member(m, i + 1)), ENEMY);
   return { bench, mates, basis: `Change in ${c.name}'s damage in one rotation${mates.length ? `, with ${list(mates.map((m) => m.name))}` : ", without teammates"}.`, built: [
     bench?.assumed ? `No artifacts are saved for ${c.name}, so plain ones stand in. Your gain will differ.` : "Uses the artifacts and levels you have saved.",
-    ...(mates.some((m) => !roster[m.id]) ? ["Teammates you haven't imported count at C0 with a weak weapon and plain artifacts."] : []),
+    ...(mates.some((m) => !roster[m.id]) ? [UNSAVED] : []),
   ] };
 }
 

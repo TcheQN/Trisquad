@@ -6,7 +6,7 @@ import {
 } from '@genshin-optimizer/gi/sheets'
 import { uiDataForTeam } from '@genshin-optimizer/gi/uidata'
 import {
-  common, dataObjForArtifact, dataObjForCharacterNew, dataObjForWeapon, input, mergeData,
+  allOperations, common, dataObjForArtifact, dataObjForCharacterNew, dataObjForWeapon, dynamicData, input, mergeData, optimize,
 } from '@genshin-optimizer/gi/wr'
 
 type Hit = { path: string; times: number; name?: any; suffix?: string }
@@ -82,7 +82,7 @@ function compute(members: any[], { active, enemy, conds = {} }: { active: string
     const char = getCharSheet(m.key, 'F') as any, weapon = getWeaponSheet(m.weapon.key) as any
     const sheets = mergeData([char.data, weapon.data, allArtifactData])
     return [m.key, [
-      ...m.artifacts.map((a: any) => dataObjForArtifact(a)),
+      ...(m.artifacts ? m.artifacts.map((a: any) => dataObjForArtifact(a)) : [dynamicData as any]),
       dataObjForCharacterNew({
         level: m.level, constellation: m.constellation, ascension: m.ascension, talent: m.talent,
         infusionAura: m.infusion, customMultiTargets: [], conditional: merge(conds, m.conds), bonusStats: m.bonus || {},
@@ -92,6 +92,63 @@ function compute(members: any[], { active, enemy, conds = {} }: { active: string
     ]]
   }))
   return uiDataForTeam(team as any, 'F', active as any) as any
+}
+/** An artifact as plain numbers: { set, stats }. Percentages are shares, as the formulas count them. */
+export function artifactStats(a: any) {
+  const { art } = dataObjForArtifact(a) as any
+  return { set: a.setKey, stats: Object.fromEntries(Object.entries<any>(art).filter(([, n]) => n.operation === 'const').map(([k, n]) => [k, n.value])) }
+}
+
+/**
+ * The same squad with one member's artifacts left open, for trying thousands of mixes.
+ * That member has no `artifacts`. `want` is { key: [hit paths] }. It works out once what doesn't
+ * depend on those artifacts and keeps the rest as a list of steps. Answers a function of
+ * { stat or set: its total or number of pieces } that gives what squad() gives, for the wanted hits.
+ */
+export function openSquad(members: any[], options: { active: string; enemy: any; conds?: any }, want: Record<string, string[]>) {
+  const out = compute(members, options), nodes: any[] = [], places: [string, string | null, any][] = []
+  for (const m of members) {
+    const ui = out[m.key].target, own = Object.assign({}, ...ui.data.filter(Boolean).toReversed()), shown = ui.getDisplay(), mine: any[] = []
+    for (const k of STATS) { mine.push((input.total as any)[k]); places.push([m.key, null, k]) }
+    for (const path of want[m.key] || []) {
+      const [a, b] = path.split('.'), node = own.display?.[a]?.[b]
+      if (node?.operation) { mine.push(node); places.push([m.key, path, shown[a]?.[b]?.info?.variant]) }
+    }
+    nodes.push(...optimize(mine, own, ({ path }: any) => path[0] !== 'dyn'))
+  }
+  const calc = steps(optimize(nodes, {}, () => false))
+  return (open: Record<string, number>) => {
+    const values = calc(open), result: any = Object.fromEntries(members.map((m) => [m.key, { stats: {}, hits: {} }]))
+    places.forEach(([key, path, more], i) => { if (path === null) result[key].stats[more] = values[i]; else result[key].hits[path] = { value: values[i], element: more } })
+    return result
+  }
+}
+/** Formulas as a flat list of steps, each one after those it needs. */
+function steps(nodes: any[]) {
+  const at = new Map<any, number>(), order: any[] = []
+  const visit = (n: any) => { if (at.has(n)) return; for (const x of n.operands) visit(x); at.set(n, order.length); order.push(n) }
+  nodes.forEach(visit)
+  const values = new Float64Array(order.length), reads: [number, string][] = [], todo: any[] = []
+  order.forEach((n, i) => {
+    if (n.operation === 'const') values[i] = n.value
+    else if (n.operation === 'read') reads.push([i, n.path[1]])
+    else todo.push({ op: n.operation, to: i, of: n.operands.map((x: any) => at.get(x)!) })
+  })
+  const ends = nodes.map((n) => at.get(n)!)
+  return (open: Record<string, number>) => {
+    for (const [i, key] of reads) values[i] = open[key] || 0
+    for (const { op, to, of } of todo) {
+      let v = values[of[0]]
+      if (op === 'add') for (let i = 1; i < of.length; i++) v += values[of[i]]
+      else if (op === 'mul') for (let i = 1; i < of.length; i++) v *= values[of[i]]
+      else if (op === 'min') for (let i = 1; i < of.length; i++) v = Math.min(v, values[of[i]])
+      else if (op === 'max') for (let i = 1; i < of.length; i++) v = Math.max(v, values[of[i]])
+      else if (op === 'threshold') v = v >= values[of[1]] ? values[of[2]] : values[of[3]]
+      else v = (allOperations as any)[op](of.map((i: number) => values[i]))
+      values[to] = v
+    }
+    return ends.map((i) => values[i])
+  }
 }
 /** How many levels a character's constellations add to [auto, skill, burst]. */
 export function talentBoosts(key: string, constellation: number) {

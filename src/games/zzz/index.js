@@ -42,7 +42,7 @@ export const ZENLESS = {
   copyGains, battlePass: BATTLE_PASS, importRoster, findBest, teammates,
   /** The words and stats of the disc search, see ../../best-relics-ui.js. */
   best: {
-    one: "Drive Disc", many: "Drive Discs", who: { free: "Theirs and those of agents outside my squads", all: "All my agents' Drive Discs" },
+    one: "Drive Disc", many: "Drive Discs", person: "agent", who: { free: "Theirs and those of agents outside my squads", all: "All my agents' Drive Discs" },
     keep: "Energy Regen", floor: ({ energy }) => ({ energy }), empty: "Import your agents from HoYoLAB first.",
     helper: (name) => `${name} is in a squad for Daze, buffs or shields rather than damage, so ranking their Drive Discs by damage would mislead you. Try this on your damage dealers.`,
     alone: (name) => `${name} makes the anomalies of others stronger, so ranking their Drive Discs without teammates would mislead you. Put them in a squad with another Anomaly agent.`,

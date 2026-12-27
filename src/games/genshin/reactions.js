@@ -42,7 +42,8 @@ export function reactionHits(members, stellarSwirl) {
   }
   // One main reaction per pair of elements. Dendro Cores take the Hydro, so they come first.
   if (has.has("dendro") && has.has("hydro")) {
-    if (has.has("electro")) best("hyperbloom", ["electro"]);
+    // Nefer turns the Dendro Cores into Seeds of Deceit, which don't burst.
+    if (keys.includes("Nefer")) {} else if (has.has("electro")) best("hyperbloom", ["electro"]);
     else if (has.has("pyro")) best("burgeon", ["pyro"]);
     else best("bloom", ["dendro", "hydro"]);
   } else {

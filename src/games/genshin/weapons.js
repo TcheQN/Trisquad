@@ -2,6 +2,7 @@
 // card src/weapons-ui.js shows the result and documents its shape. No page code here.
 import * as formulas from "./formulas.js";
 import { WEAPONS } from "./gear-names.js";
+import { UNSAVED } from "./copy-gains.js";
 
 /** 4-star weapons anyone can forge or get from a quest, by the engine's name. */
 const CRAFTED = new Set(["PrototypeRancour", "IronSting", "AmenomaKageuchi", "SapwoodBlade", "FinaleOfTheDeep", "PrototypeArchaic", "Whiteblind", "KatsuragikiriNagamasa", "ForestRegalia", "TidalShadow", "PrototypeStarglitter", "CrescentPike", "KitainCrossSpear", "Moonpiercer", "RightfulReward", "PrototypeCrescent", "CompoundBow", "Hamayumi", "KingsSquire", "SongOfStillness", "PrototypeAmber", "MappaMare", "HakushinRing", "FruitOfFulfillment", "FlowingPurity"]);
@@ -14,7 +15,7 @@ const at = (key, refinement) => ({ weapon: { key, level: 90, ascension: 6, refin
 
 /** See src/weapons-ui.js for `fight`, `owned` and the result. */
 export async function compare({ fight, owned = new Map(), pause = async () => {} }) {
-  const { member, others, target, targetName, team, bonuses } = fight;
+  const { member, others, target, targetName, team, bonuses, assumed } = fight;
   await formulas.load();
   await pause();
   const bench = formulas.bench(member, others, target, team, bonuses);
@@ -41,8 +42,9 @@ export async function compare({ fight, owned = new Map(), pause = async () => {}
   const next = info && rank < 5 ? { rank: rank + 1, change: change(info.key, rank + 1).change } : null;
   return {
     equipped: info ? { id: String(worn.id), name: info.name, rarity: info.rarity, rank, level: worn.level || 90, next } : null,
-    basis: `${member.name}'s damage in one rotation against ${targetName}${mates.length ? `, with ${list(mates)}` : ", without teammates"}.${mates.length ? " “Squad” is everyone's damage together, which counts what a weapon gives teammates." : ""}`,
+    basis: `${member.name}'s damage in one rotation against ${targetName}${mates.length ? `, with ${list(mates)}` : ", without teammates"}.${mates.length ? " “Squad” is everyone's damage together, which counts what a weapon gives teammates." : ""}${assumed ? ` They are ${member.name}'s usual teammates, because ${member.name} isn't in your squad.` : ""}`,
     assumes: [
+      ...(assumed ? [UNSAVED] : []),
       `Every weapon counts at level 90, yours too. ${bench.assumed ? `No artifacts are saved for ${member.name}, so plain ones with suitable main stats and no set effect stand in. Import them for numbers that fit yours.` : "The artifacts stay the ones worn now. A weapon with a lot of CRIT Rate looks worse when your artifacts already have plenty."}`,
       "Situational effects count as active the whole time, with full stacks. In a fight they run out, so weapons with short effects gain less than shown. Royal weapons count at their average, because a CRIT clears their stacks, and Blackcliff weapons without stacks, because those need kills. The small number is without them.",
       "The rotation is a simplified one written for this planner. Energy, healing, shields and damage a weapon deals by itself aren't in the numbers. Swirl, Bloom, Lunar and similar reactions are, with a rough guess of how often they happen.",

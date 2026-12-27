@@ -2,7 +2,7 @@
 
 `engine.js` holds the damage formulas of [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer) by frzyc (MIT, see LICENSE), downloaded on 27 December 2026: talents, Constellations, weapons, artifact sets, team buffs and reactions for game version 7.3. The formulas are unchanged. Everything that only draws that project's page is left out.
 
-It has no rotations. The planner's own are in `src/games/genshin/rotations.js`, and `src/games/genshin/formulas.js` turns saved gear into the engine's input. `build/entry.ts` is the interface between them.
+It has no rotations. The planner's own are in `src/games/genshin/rotations.js`, and `src/games/genshin/formulas.js` turns saved gear into the engine's input. `build/entry.ts` is the interface between them. `openSquad()` there works a squad through once with one member's artifacts left open, for trying many of them quickly.
 
 To update it for a new game version:
 

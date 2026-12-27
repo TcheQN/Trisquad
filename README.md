@@ -76,7 +76,9 @@ A character's card can search the relics you have for the mix with the most dama
 
 Zenless has the same for Drive Discs. `openSquad()` in `vendor/genshin-optimizer/build/zzz-entry.ts` works the formulas through once with the discs left open, so that trying a mix takes about 0.1 ms instead of 100. The energy an agent has isn't in the damage there either, so the search keeps the current Energy Regen by default.
 
-Code: `src/best-relics-ui.js` (the card), `src/games/hsr/best-relics.js` and `src/games/zzz/best-discs.js` (the searches). The search doesn't try every mix, so a slightly better one can exist. `test/best-relics.test.mjs` and `test/best-discs.test.mjs` compare them with trying everything on small collections.
+Genshin has the same for artifacts, with its own `openSquad()` in `vendor/genshin-optimizer/build/entry.ts`. The search keeps the current Energy Recharge by default.
+
+Code: `src/best-relics-ui.js` (the card), `src/games/hsr/best-relics.js`, `src/games/zzz/best-discs.js` and `src/games/genshin/best-artifacts.js` (the searches). The search doesn't try every mix, so a slightly better one can exist. `test/best-relics.test.mjs`, `test/best-discs.test.mjs` and `test/best-artifacts.test.mjs` compare them with trying everything on small collections.
 
 ## Zenless
 
@@ -160,7 +162,7 @@ The strip under each mode card shows your result and the time left on your serve
 - **Import from HoYoLAB** reads your stars, the squads you used, and your characters with light cones and relics. You sign in on HoYoLAB itself, and a bookmark reads only those from the pages you open and sends them to the planner when you press the button. You can also paste a saved response. The planner shows what it found, and nothing changes until you confirm. The planner never sees your login. A mode counts as done at full regular stars (36 in Memory of Chaos, 12 in the others). You can also tick a mode yourself.
 
 - The bookmark's box links to each HoYoLAB page it needs and says which are left. On another site it offers to open the right page. The addresses are in `src/hoyolab-pages.js` and hold nothing about an account. Raise `BOOKMARK` there when people need to make the bookmark again.
-- Genshin's records come in with the same bookmark, from its own page: Spiral Abyss, Imaginarium Theater, Stygian Onslaught, and characters with Constellations and weapons. Artifacts and talents come too when HoYoLAB loads a character's details. The UID and name in its answers are left out. Code: `src/games/genshin/records.js`.
+- Genshin's records come in with the same bookmark, from its own page: Spiral Abyss, Imaginarium Theater, Stygian Onslaught, and characters with Constellations and weapons. Artifacts and talents are in each character's details, which HoYoLAB loads one at a time. **Read characters' artifacts** in the bookmark's box presses the characters' pictures on the site's first page one after another, from the highest level down to 40, and the rest only when asked. It waits between them and stops when HoYoLAB refuses. The UID and name in its answers are left out. Code: `src/games/genshin/records.js`.
 - Primogems earned follow from the records: stars on Abyss floors 9 to 12, acts and Arcana Challenges in the Theater, and the solo difficulty in Stygian Onslaught. The rates and their sources are at the top of that file. Stygian's dates are in `src/games/genshin/cycles.js` and need an entry for each version.
 - **Settings > My UIDs and imports > HoYoLAB** shows what came in, when, and what is missing. Code: `src/hoyolab-status.js`.
 
@@ -245,6 +247,8 @@ node test/damage.test.mjs
 node test/formulas.test.mjs
 node test/best-relics.test.mjs
 node test/best-discs.test.mjs
+node test/best-artifacts.test.mjs
+node test/genshin-details.test.mjs
 node test/upgrades.test.mjs
 node test/weapons.test.mjs
 node test/copy-gains.test.mjs

@@ -28,6 +28,8 @@ Do this when a game updates. Star Rail and Genshin Impact update about every six
 4. Update the damage engine as `vendor/genshin-optimizer/README.md` says, and add new agents to `rotations.js`.
 5. If a new W-Engine's effect needs an element, an Ether Veil, an Aftershock or one agent, add it to `NEEDS` in `rotations.js`. Add new agents with an Ether Veil or Aftershocks to the lists above it. Add W-Engines that need no searches to `FREE` in `w-engines.js`.
 
+Genshin Impact: a new artifact set whose effect not everyone can trigger needs a rule in `src/games/genshin/set-rules.js`. Add new characters to the lists there, and their usual teammates to `copy-gains.js`.
+
 ## 4. Gacha planner
 
 For each game that updated, edit its file in `src/gacha/`: `hsr.js`, `genshin.js` or `zzz.js`.

@@ -6,6 +6,23 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Best artifacts for Genshin",
+    items: [
+      "**Find the best artifacts for a character.** Their card tries the artifacts your characters wear and shows the mix with the most damage against the enemy you picked, and who wears each piece now. You can protect characters whose artifacts you never want to take.",
+      "**Nobody is measured alone.** If a character isn't in your squad, their card uses their usual teammates and says who they are, for artifacts and weapons. Someone who fights off-field is judged by the squad's damage.",
+      "**Artifact sets only count for characters who can trigger them.** A healing set no longer adds damage for someone who doesn't heal. This also changes the squad damage, weapon and Constellation numbers a little.",
+      "**Artifacts of all your Genshin characters can come from HoYoLAB,** not only those on your showcase. Make the bookmark again first, then press **Read characters' artifacts** in its box.",
+    ],
+  },
+  {
+    date: "2026-12-27",
+    title: "Protect a character's gear",
+    items: [
+      "**The search for the best relics, artifacts or Drive Discs can leave characters alone.** Pick them under “Never take from” on any character's card, or press “Never take from” on a piece in the result. It's remembered, for each game separately.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Zenless gear is judged with a full squad",
     items: [
       "**Nobody is measured alone anymore.** If an agent isn't in your squad, their card now uses their usual teammates and says who they are, for Drive Discs, W-Engines and Mindscapes. If they are in your squad, it uses yours.",

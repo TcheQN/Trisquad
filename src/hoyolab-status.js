@@ -35,12 +35,12 @@ export function hoyolabStatus({ people, modes, last, saved = {} }) {
   return rows;
 }
 
-/** The same rows for Genshin. Its characters come with weapons, and with artifacts only once their details were opened. */
+/** The same rows for Genshin. Its characters come with weapons, and with artifacts once the bookmark has read them one by one. */
 export function genshinStatus({ people, modes, last, saved = {} }) {
   const at = saved.avatars || null, n = at ? people.length : 0, link = pageUrl(GENSHIN_PAGES[0]), linkText = "Open your characters", full = people.filter((p) => p.gear?.relics).length;
   const rows = [
     { id: "characters", name: "Characters, Constellations and weapons", tone: n ? "ok" : "none", text: n ? `${n} character${n === 1 ? "" : "s"}.` : "Not imported yet.", at, ...(n ? {} : { link, linkText }) },
-    { id: "artifacts", name: "Artifacts and talents", tone: full && full === people.length ? "ok" : full ? "part" : "none", text: full ? `${full === people.length ? `All ${full}` : `${full} of ${people.length}`} characters.` : "Not imported yet. Open a character's details on HoYoLAB with the bookmark's box showing.", at: full ? at : null },
+    { id: "artifacts", name: "Artifacts and talents", tone: full && full === people.length ? "ok" : full ? "part" : "none", text: full ? `${full === people.length ? `All ${full}` : `${full} of ${people.length}`} characters.${full === people.length ? "" : " Press Read characters' artifacts in the bookmark's box to get more."}` : "Not imported yet. Press Read characters' artifacts in the bookmark's box.", at: full ? at : null, ...(n && full < n ? { link, linkText } : {}) },
   ];
   for (const m of modes) {
     const p = GENSHIN_PAGES.find((x) => x.mode === m.id), r = m.result, got = r?.max > 0;

@@ -12,8 +12,9 @@ export const PAGES = [
 ];
 
 const GENSHIN = "https://act.hoyolab.com/app/community-game-records-sea/index.html";
+/** The list has no artifacts. `each` shows one character's, with everyone's picture above to press (the site's own code, read 2026-12-27). */
 export const GENSHIN_PAGES = [
-  { key: "avatars", name: "Characters", hash: "#/ys/role/all" },
+  { key: "avatars", name: "Characters", hash: "#/ys/role/all", each: "#/ys" },
   { key: "spiral_abyss", name: "Spiral Abyss", hash: "#/ys/abyss", mode: "spiral-abyss" },
   { key: "role_combat", name: "Imaginarium Theater", hash: "#/ys/role-combat", mode: "imaginarium-theater" },
   { key: "hard_challenge", name: "Stygian Onslaught", hash: "#/ys/challenge", mode: "stygian-onslaught" },
@@ -41,4 +42,4 @@ export const HOME = {
 };
 
 /** Raised when the bookmark changes enough that people need to make it again. */
-export const BOOKMARK = 6;
+export const BOOKMARK = 7;

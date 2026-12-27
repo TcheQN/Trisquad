@@ -1,7 +1,18 @@
 // "Best relics" on a character card: the most damage from relics the player has.
+// A game's `best` holds its own words and stats, see WORDS.
 import { relicCard } from "./relics-ui.js";
 
-const WHO = { free: "Spare ones and those of characters outside my squads", all: "All my relics", spare: "Only spare relics" };
+const WORDS = {
+  one: "relic", many: "relics", who: { free: "Spare ones and those of characters outside my squads", all: "All my relics", spare: "Only spare relics" },
+  /** What the result keeps when the player wants it to: the box's label, and score() as a floor. */
+  keep: "SPD and Energy Regen", floor: ({ speed, energy }) => ({ speed, energy }),
+  empty: "Import from HoYoLAB or add spare ones first.",
+  helper: (name) => `${name} helps the squad more than they deal damage, so ranking their relics by damage would mislead you. Try this on your damage dealers.`,
+  /** The stats to compare, and how to write one. */
+  shown: (stats, member) => Object.keys(stats).filter((k) => !/%$/.test(k) && (!/ DMG Boost$/.test(k) || k.startsWith(member.element))),
+  text: (k, v) => (["HP", "ATK", "DEF"].includes(k) ? Math.round(v).toLocaleString("en-US") : k === "SPD" ? v.toFixed(1) : `${(v * 100).toFixed(1)}%`),
+  note: "",
+};
 // A screenshot of a worn relic is the same relic, so equal ones count once.
 const sameAs = (r) => JSON.stringify([r.set, r.slot, r.main, [...(r.subs || [])].map((s) => `${s[0]} ${s[1]}`).sort()]);
 
@@ -22,25 +33,27 @@ export function relicPool({ id, who, roster, spare, busy }) {
 export function createBestRelics({ state, game, esc, charById, fightOf, busy }) {
   const opts = { who: "free", keep: true };
   let turn = 0;
-  const root = () => document.querySelector("#best");
+  const root = () => document.querySelector("#best"), words = () => ({ ...WORDS, ...game().best });
   const rosterOf = () => Object.fromEntries(Object.entries(state.roster).filter(([k]) => k.startsWith(`${state.gameId}:`)).map(([k, v]) => [k.slice(state.gameId.length + 1), v]));
 
   /** The controls, placed in the card. Results from an earlier look are dropped. */
   function html(id) {
     turn++;
     if (!game().findBest) return "";
-    return `<section id="best" data-id="${esc(id)}"><h3>Best relics</h3>
-      <div class="best-opts"><label class="f" for="best-who"><span>Relics to choose from</span><select id="best-who" data-best="who">${Object.entries(WHO).map(([k, n]) => `<option value="${k}" ${k === opts.who ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-      <label class="f chk" for="best-keep"><input type="checkbox" id="best-keep" data-best="keep" ${opts.keep ? "checked" : ""}><span>Keep at least the current SPD and Energy Regen</span></label>
-      <button class="btn" data-best="find">Find the best relics</button></div>
+    const w = words();
+    if (!w.who[opts.who]) opts.who = "free";
+    return `<section id="best" data-id="${esc(id)}"><h3>Best ${esc(w.many)}</h3>
+      <div class="best-opts"><label class="f" for="best-who"><span>${esc(w.many[0].toUpperCase() + w.many.slice(1))} to choose from</span><select id="best-who" data-best="who">${Object.entries(w.who).map(([k, n]) => `<option value="${k}" ${k === opts.who ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+      <label class="f chk" for="best-keep"><input type="checkbox" id="best-keep" data-best="keep" ${opts.keep ? "checked" : ""}><span>Keep at least the current ${esc(w.keep)}</span></label>
+      <button class="btn" data-best="find">Find the best ${esc(w.many)}</button></div>
       <div id="best-out" role="status"></div></section>`;
   }
 
   async function find() {
-    const mine = ++turn, box = root(), id = box.dataset.id, g = game(), out = () => box.querySelector("#best-out"), here = () => mine === turn && box.isConnected;
+    const mine = ++turn, box = root(), id = box.dataset.id, g = game(), w = words(), out = () => box.querySelector("#best-out"), here = () => mine === turn && box.isConnected;
     const button = box.querySelector("[data-best=find]");
     const say = (text) => { out().innerHTML = `<p class="hint">${text}</p>`; };
-    button.disabled = true; say("Trying your relics…");
+    button.disabled = true; say(`Trying your ${esc(w.many)}…`);
     const pause = () => new Promise((done) => setTimeout(done));
     try {
       await g.formulas.load(); await pause();
@@ -48,32 +61,33 @@ export function createBestRelics({ state, game, esc, charById, fightOf, busy }) 
       const { member, others, target, targetName, team, bonuses } = fightOf(id);
       const bench = g.formulas.relicBench(member, others, target, team, bonuses);
       if (!bench) { say("The damage formulas don't cover this character yet."); return; }
-      if (!bench.ranks) { say(`${esc(member.name)} helps the squad more than they deal damage, so ranking their relics by damage would mislead you. Try this on your damage dealers.`); return; }
+      if (!bench.ranks) { say(esc(w.helper(member.name))); return; }
       const ready = (r) => ({ ...r, engine: g.formulas.relicsFor([r])[0] });
       const pool = relicPool({ id, who: opts.who, roster: rosterOf(), spare: state.relics[state.gameId] || [], busy: busy() }).filter((r) => r.slot >= 1 && r.slot <= 6).map(ready);
       const worn = pool.filter((r) => r.owner === id), now = bench.score(worn.map((r) => r.engine));
-      const best = await g.findBest({ bench, pool, worn, floor: opts.keep ? { speed: now.speed, energy: now.energy } : {}, pause });
+      const best = await g.findBest({ bench, pool, worn, floor: opts.keep ? w.floor(now) : {}, pause });
       if (!here()) return;
-      if (!best) { say(pool.length ? "No mix of these relics keeps the current SPD and Energy Regen." : "There are no relics to choose from. Import from HoYoLAB or add spare ones first."); return; }
-      show({ out: out(), g, member, others, targetName, worn, now, best, bench, count: pool.length });
+      if (!best) { say(pool.length ? `No mix of these ${esc(w.many)} keeps the current ${esc(w.keep)}.` : `There are no ${esc(w.many)} to choose from. ${esc(w.empty)}`); return; }
+      show({ out: out(), g, member, others, targetName, worn, now, best, bench, count: pool.length, w, lost: [...new Set(pool.filter((r) => r.engine.set === null).map((r) => r.set))] });
     } catch (err) { console.error(err); if (here()) say("The search failed. Reload the page and try again."); }
     finally { if (box.isConnected) button.disabled = false; }
   }
 
-  function show({ out, g, member, others, targetName, worn, now, best, bench, count }) {
+  function show({ out, g, member, others, targetName, worn, now, best, bench, count, w, lost }) {
     const fmt = (n) => Math.round(n).toLocaleString("en-US"), gain = now.combo ? best.combo / now.combo - 1 : null;
     const moved = best.relics.filter((r) => r.owner !== member.id), same = !moved.length || (gain !== null && gain < 0.0005);
     const against = `against ${esc(targetName)}${others.length ? `, with ${others.map((m) => esc(m.name)).join(", ")}` : ", without teammates"}`;
     const from = bench.stats(worn.map((r) => r.engine)), to = bench.stats(best.relics.map((r) => r.engine));
-    const text = (k, v) => (["HP", "ATK", "DEF"].includes(k) ? fmt(v) : k === "SPD" ? v.toFixed(1) : `${(v * 100).toFixed(1)}%`);
-    const changed = Object.keys(to).filter((k) => !/%$/.test(k) && (!/ DMG Boost$/.test(k) || k.startsWith(member.element)) && text(k, from[k]) !== text(k, to[k]));
+    const changed = w.shown(to, member).filter((k) => w.text(k, from[k]) !== w.text(k, to[k]));
+    const team = others.length && now.squad ? bench.score(best.relics.map((r) => r.engine)).squad / now.squad - 1 : null;
+    const missing = lost.length ? `<p class="hint">Not counted, because the formulas don't have ${lost.length > 1 ? "them" : "it"} yet: the set effect${lost.length > 1 ? "s" : ""} of ${lost.map((s) => esc(g.gear.setName(s))).join(" and ")}.</p>` : "";
     const label = (r) => (r.owner === member.id ? "Already on" : r.owner ? `Worn by ${charById(r.owner)?.name || r.owner}` : "Spare");
-    out.innerHTML = same ? `<p class="applies">Nothing among these ${count} relics beats what ${esc(member.name)} wears now, ${against}.</p>`
-      : `<p class="best-gain"><b>${gain === null || worn.length < 6 ? fmt(best.combo) : `+${(gain * 100).toFixed(1)}%`}</b> ${gain === null || worn.length < 6 ? "damage" : `damage, from ${fmt(now.combo)} to ${fmt(best.combo)},`} in one rotation ${against}. The best mix found among ${count} relics.</p>
+    out.innerHTML = same ? `<p class="applies">Nothing among these ${count} ${esc(count === 1 ? w.one : w.many)} beats what ${esc(member.name)} wears now, ${against}.</p>${missing}`
+      : `<p class="best-gain"><b>${gain === null || worn.length < 6 ? fmt(best.combo) : `+${(gain * 100).toFixed(1)}%`}</b> ${gain === null || worn.length < 6 ? "damage" : `damage, from ${fmt(now.combo)} to ${fmt(best.combo)},`} in one rotation ${against}. The best mix found among ${count} ${esc(count === 1 ? w.one : w.many)}.${team === null || worn.length < 6 ? "" : ` The whole squad's damage changes by ${team < 0 ? "−" : "+"}${Math.abs(team * 100).toFixed(1)}%.`}</p>
         <p class="sets">${g.gear.activeSets(best.relics).map((s) => `<span>${esc(s)}</span>`).join("")}</p>
-        ${worn.length ? `<p class="hint">${changed.map((k) => `${esc(k.replace(/ Boost$/, "").replace("Energy Regeneration Rate", "Energy Regen"))} ${text(k, from[k])} → <b>${text(k, to[k])}</b>`).join(" · ")}</p>` : ""}
+        ${worn.length ? `<p class="hint">${changed.map((k) => `${esc(k.replace(/ Boost$/, "").replace("Energy Regeneration Rate", "Energy Regen"))} ${w.text(k, from[k])} → <b>${w.text(k, to[k])}</b>`).join(" · ")}</p>` : ""}
         <div class="relics">${best.relics.map((r) => relicCard(r, g, `<footer><span class="${r.owner === member.id ? "muted" : "applies"}">${esc(label(r))}</span></footer>`)).join("")}</div>
-        <p class="hint">Swap them in the game, then update your characters from HoYoLAB. Relics count at the level they have now. The stats above are without the squad's buffs.</p>`;
+        <p class="hint">Swap them in the game, then update your characters from HoYoLAB. ${esc(w.many[0].toUpperCase() + w.many.slice(1))} count at the level they have now. The stats above are without the squad's buffs.${w.note ? ` ${esc(w.note)}` : ""}</p>${missing}`;
   }
 
   document.addEventListener("click", (e) => { if (e.target.closest("[data-best=find]")) find(); });

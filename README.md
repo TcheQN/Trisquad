@@ -74,7 +74,9 @@ Genshin has its own engine in `vendor/genshin-optimizer/engine.js`, about 2 MB, 
 
 A character's card can search the relics you have for the mix with the most damage against the selected enemy, with their squad and bonuses. It covers damage dealers only, because a support's worth isn't its own damage. By default it keeps the current SPD and Energy Regen, which the damage of one rotation doesn't show, and leaves the relics of characters in this mode's squads alone.
 
-Code: `src/best-relics-ui.js` (the card) and `src/games/hsr/best-relics.js` (the search). The search doesn't try every mix, so a slightly better one can exist. `test/best-relics.test.mjs` compares it with trying everything on small collections.
+Zenless has the same for Drive Discs. `openSquad()` in `vendor/genshin-optimizer/build/zzz-entry.ts` works the formulas through once with the discs left open, so that trying a mix takes about 0.1 ms instead of 100. The energy an agent has isn't in the damage there either, so the search keeps the current Energy Regen by default.
+
+Code: `src/best-relics-ui.js` (the card), `src/games/hsr/best-relics.js` and `src/games/zzz/best-discs.js` (the searches). The search doesn't try every mix, so a slightly better one can exist. `test/best-relics.test.mjs` and `test/best-discs.test.mjs` compare them with trying everything on small collections.
 
 ## Zenless
 
@@ -242,6 +244,7 @@ Create `src/games/<game>/` with data and a damage module, then register it in `s
 node test/damage.test.mjs
 node test/formulas.test.mjs
 node test/best-relics.test.mjs
+node test/best-discs.test.mjs
 node test/upgrades.test.mjs
 node test/weapons.test.mjs
 node test/copy-gains.test.mjs

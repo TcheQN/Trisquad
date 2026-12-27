@@ -79,6 +79,25 @@ function gathered(from: string, { asks, all }: Any): Asks {
 const usual = new Map<string, Asks>()
 /** Every tag met so far, with the formulas that fit it. The squads that follow use it again. */
 let tags = new Plain<Any>(keys).cache as Any, met = 0
+/** A number that depends on Drive Discs still to be chosen, as the operation that gives it. `of` is what it works on. */
+class Later { constructor(public op: string, public of: Any[], public ex?: Any) {} }
+const isLater = (v: Any): v is Later => v instanceof Later
+/** An operation on numbers and Laters. What is known already is worked out now. For a choice, the branches follow the `n` it depends on. */
+function work(op: string, of: Any[], ex?: Any, n = 0): Any {
+  if (op === 'unique') return of[0]
+  if (branching[op]) {
+    const on = of.slice(0, n), to = of.slice(n)
+    if (!on.some(isLater)) return to[branching[op](on, ex)]
+    return to.every((x) => x === to[0]) ? to[0] : new Later(op, of, { table: ex, n })
+  }
+  if (op === 'subscript') return isLater(of[0]) ? new Later(op, of, ex) : ex[of[0]]
+  const later = of.filter(isLater)
+  if (!later.length) return arithmetic[op](of)
+  if (op === 'sumfrac') return new Later(op, of)
+  const known = arithmetic[op](of.filter((x) => !isLater(x))), none = arithmetic[op]([])
+  if (op === 'prod' && known === 0) return 0
+  return known === none ? (later.length === 1 ? later[0] : new Later(op, later)) : new Later(op, [...later, known])
+}
 /** The same answers as the project's own calculator, which also records how each number came about. This one is several times faster. */
 class Fast {
   own: Any; done = new Map<Any, Any>(); at: Any; more: Any; keep = new Map<string, Asks[]>()
@@ -89,7 +108,7 @@ class Fast {
     this.at = tags
   }
   withTag(tag: Any): Fast { return Object.assign(Object.create(Fast.prototype), this, { at: this.at.with(tag) }) }
-  get(node: Any) { return Number(this.value(node, this.at)) || 0 }
+  get(node: Any) { const v = this.value(node, this.at); return isLater(v) ? v : Number(v) || 0 }
   /** The tag `at` with the changes of `tag`, which is one of the formulas' own objects. */
   move(at: Any, tag: Any) {
     const known = (at.next ||= new WeakMap())
@@ -127,15 +146,19 @@ class Fast {
   value(n: Any, at: Any): Any {
     switch (n.op) {
       case 'const': return n.ex
-      case 'sum': case 'prod': case 'min': case 'max': case 'sumfrac': return arithmetic[n.op](n.x.map((x: Any) => this.value(x, at)))
-      case 'thres': case 'match': case 'lookup': return this.value(n.x[branching[n.op](n.br.map((x: Any) => this.value(x, at)), n.ex)], at)
-      case 'subscript': return n.ex[this.value(n.br[0], at)]
+      case 'later': return n.ex
+      case 'sum': case 'prod': case 'min': case 'max': case 'sumfrac': return work(n.op, n.x.map((x: Any) => this.value(x, at)))
+      case 'thres': case 'match': case 'lookup': {
+        const on = n.br.map((x: Any) => this.value(x, at))
+        return on.some(isLater) ? work(n.op, [...on, ...n.x.map((x: Any) => this.value(x, at))], n.ex, on.length) : this.value(n.x[branching[n.op](on, n.ex)], at)
+      }
+      case 'subscript': return work('subscript', [this.value(n.br[0], at)], n.ex)
       case 'vtag': return at.tag[n.ex] ?? ''
       case 'tag': return this.value(n.x[0], this.move(at, n.tag))
       case 'dtag': return this.value(n.x[0], at.with(Object.fromEntries(n.br.map((x: Any, i: number) => [n.ex[i], this.value(x, at)]))))
       case 'read': {
         const to = this.move(at, n.tag), got = this.gather(to), ex = n.ex ?? (to.accu ??= defaultAccu(to.tag) ?? 'unique')
-        return (got[ex] ??= arithmetic[ex](got.pre))
+        return (got[ex] ??= work(ex, got.pre))
       }
     }
     throw new Error(`Unknown operation ${n.op}`)
@@ -159,7 +182,7 @@ function hitTags(key: string) {
  * `times` is what the engine multiplied the hit's multiplier by.
  * Answers { key: { stats, initial, hits: { name: { damage, stun, daze, buildup, element, type, times } }, anomaly, disorder, vortex, abloom } }.
  */
-export function squad(members: Any[], { enemy: foe, conds = [], vortexes = false, daze = false, only }: Any) {
+function measure(members: Any[], { enemy: foe, conds = [], vortexes = false, daze = false, only }: Any): Any {
   const names = members.map((x) => x.key)
   const entries: Any[] = [
     ...teamData(names),
@@ -177,30 +200,98 @@ export function squad(members: Any[], { enemy: foe, conds = [], vortexes = false
     ...conds.flatMap(([sheet, owner, name, value]: Any) => conditionalEntries(sheet, owner, null)(name, value)),
   ].flat()
   const calc = new Fast(entries)
-  return Object.fromEntries(members.map((x) => {
-    const me = calc.withTag({ src: x.key, dst: null } as Any), get = (node: Any) => me.get(node), d = chars[x.key], hits: Any = {}
+  return members.map((x) => {
+    const me = calc.withTag({ src: x.key, dst: null } as Any), get = (node: Any) => me.get(node), d = chars[x.key], hits: Any[] = []
     const formula = (tag: Any) => get(read(tag, undefined))
     for (const [name, tags] of Object.entries<Any>(hitTags(x.key))) {
       if (only && !only(x.key, name)) continue
-      const h: Any = (hits[name] = { damage: 0, buildup: 0, stun: 1 })
-      for (const t of tags) {
-        if (t.q === 'dazeBuildup') h.daze = daze ? formula(t) : 0
-        else if (t.q === 'anomBuildup') h.buildup = formula(t)
-        else {
-          h.damage += formula(t); h.element = t.attribute; h.type = t.damageType1
-          const same = { name: t.name, attribute: t.attribute, damageType1: t.damageType1, damageType2: t.damageType2, skillType1: t.skillType1 }
-          h.times = get(own.dmg.mv_mult_.withTag(same as Any)) || 1
-          // Some hits get the Stun DMG Multiplier even when the enemy isn't Stunned.
-          if (!(get(own.final.veilVulnerabilityCap_.withTag(same as Any)) > 0)) h.stun = get(own.dmg.stunned_mult_.withTag(same as Any)) || 1
-        }
-      }
+      hits.push([name, tags.map((t: Any) => {
+        if (t.q === 'dazeBuildup') return { t, of: daze ? formula(t) : 0 }
+        if (t.q === 'anomBuildup') return { t, of: formula(t) }
+        const same = { name: t.name, attribute: t.attribute, damageType1: t.damageType1, damageType2: t.damageType2, skillType1: t.skillType1 }
+        return { t, of: formula(t), times: get(own.dmg.mv_mult_.withTag(same as Any)), veil: get(own.final.veilVulnerabilityCap_.withTag(same as Any)), stun: get(own.dmg.stunned_mult_.withTag(same as Any)) }
+      })])
     }
     const own_ = (formulas as Any)[x.key], of = (name: string) => (own_[name] ? formula(own_[name].tag) : 0), vortex: Any = {}
     for (const name of Object.keys(own_)) if (name.startsWith('vortexDmgInst_') && vortexes) vortex[name.slice(14)] = of(name)
-    const final = Object.fromEntries(STATS.map((k) => [k, get((own.final as Any)[k])]))
-    return [x.key, { stats: final, stun: get(own.dmg.stunned_mult_.withTag({ attribute: d.attribute } as Any)) || 1, hits, vortex, plain: of('sheerDmgInst') || of('standardDmgInst'), anomaly: of('anomalyDmgInst'), abloom: of('abloomDmgInst'),
-      disorder: of('disorderDmgInst_frost') || of(`disorderDmgInst_${d.attribute}`), initial: Object.fromEntries(STATS.map((k) => [k, get((own.initial as Any)[k])])) }]
+    const stats = (from: Any) => Object.fromEntries(STATS.map((k) => [k, get(from[k])]))
+    return { key: x.key, stats: stats(own.final), stun: get(own.dmg.stunned_mult_.withTag({ attribute: d.attribute } as Any)), hits, vortex, sheer: of('sheerDmgInst'), standard: of('standardDmgInst'), anomaly: of('anomalyDmgInst'), abloom: of('abloomDmgInst'),
+      frost: of('disorderDmgInst_frost'), disorder: of(`disorderDmgInst_${d.attribute}`), initial: stats(own.initial) }
+  })
+}
+/** squad()'s answer from measure()'s. `num` gives the number of each value. */
+function finish(measured: Any[], num: (v: Any) => number): Any {
+  const every = (o: Any) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, num(v)]))
+  return Object.fromEntries(measured.map((x) => {
+    const hits: Any = {}
+    for (const [name, tags] of x.hits) {
+      const h: Any = (hits[name] = { damage: 0, buildup: 0, stun: 1 })
+      for (const { t, of, times, veil, stun } of tags) {
+        if (t.q === 'dazeBuildup') h.daze = num(of)
+        else if (t.q === 'anomBuildup') h.buildup = num(of)
+        else {
+          h.damage += num(of); h.element = t.attribute; h.type = t.damageType1; h.times = num(times) || 1
+          // Some hits get the Stun DMG Multiplier even when the enemy isn't Stunned.
+          if (!(num(veil) > 0)) h.stun = num(stun) || 1
+        }
+      }
+    }
+    return [x.key, { stats: every(x.stats), stun: num(x.stun) || 1, hits, vortex: every(x.vortex), plain: num(x.sheer) || num(x.standard), anomaly: num(x.anomaly), abloom: num(x.abloom), disorder: num(x.frost) || num(x.disorder), initial: every(x.initial) }]
   }))
+}
+export const squad = (members: Any[], options: Any) => finish(measure(members, options), (v) => v)
+
+/** Every Later behind some values, each after the ones it works on. */
+function inOrder(values: Later[]) {
+  const seen = new Set<Later>(), out: Later[] = []
+  const visit = (v: Later) => { if (seen.has(v)) return; seen.add(v); for (const x of v.of) if (isLater(x)) visit(x); out.push(v) }
+  values.forEach(visit)
+  return out
+}
+/**
+ * The same squad with many different Drive Discs on one member, `who`. The formulas are
+ * worked through once with the discs left open, which takes as long as a few calls of
+ * squad(). `stats` and `sets` name what a disc may bring. The answer takes the set counts, and gives
+ * a function from stats to what squad() would say, about a thousand times faster than squad().
+ */
+export function openSquad(members: Any[], options: Any, { who, stats, sets }: { who: string; stats: string[]; sets: string[] }) {
+  const open = (kind: string, names: string[]) => Object.fromEntries(names.map((k) => [k, { op: 'later', ex: new Later(kind, [], k) }]))
+  const count = open('set', sets)
+  // A set's effects that come and go need four of its discs. Some sheets leave that check to whoever switches them on.
+  const conds = options.conds.map(([sheet, owner, name, value]: Any) => [sheet, owner, name, owner === who && count[sheet] ? { op: 'later', ex: new Later('thres', [count[sheet].ex, 4, value, 0], { n: 2 }) } : value])
+  const measured = measure(members.map((x) => (x.key === who ? { ...x, stats: open('stat', stats), sets: count } : x)), { ...options, conds })
+  const found = new Set<Later>(), collect = (v: Any) => { if (isLater(v)) found.add(v); else if (v && typeof v === 'object') Object.values(v).forEach(collect) }
+  collect(measured)
+  const all = inOrder([...found])
+  return (count: Record<string, number>) => {
+    // With the set counts known, most of it is known too.
+    const now = new Map<Later, Any>(), at = (v: Any) => (isLater(v) ? now.get(v) : v)
+    for (const v of all) now.set(v, v.op === 'set' ? count[v.ex] || 0 : v.op === 'stat' ? v : branching[v.op] ? work(v.op, v.of.map(at), v.ex.table, v.ex.n) : work(v.op, v.of.map(at), v.ex))
+    const left = inOrder([...found].map(at).filter(isLater)), place = new Map(left.map((v, i) => [v, i])), values: Any[] = Array(left.length)
+    const steps = left.map((v) => ({ op: v.op, ex: v.ex, of: v.of.map((x) => (isLater(x) ? place.get(x)! : -1)), known: v.of.map((x) => (isLater(x) ? 0 : x)) }))
+    const num = (v: Any) => { const x = at(v); return isLater(x) ? Number(values[place.get(x)!]) || 0 : Number(x) || 0 }
+    return (given: Record<string, number>) => {
+      for (let i = 0; i < steps.length; i++) {
+        const { op, ex, of, known } = steps[i], n = of.length, get = (j: number) => (of[j] < 0 ? known[j] : values[of[j]])
+        let v: Any
+        switch (op) {
+          case 'stat': v = given[ex] || 0; break
+          case 'sum': v = 0; for (let j = 0; j < n; j++) v += get(j); break
+          case 'prod': v = 1; for (let j = 0; j < n; j++) v *= get(j); break
+          case 'min': v = Infinity; for (let j = 0; j < n; j++) v = Math.min(v, get(j)); break
+          case 'max': v = -Infinity; for (let j = 0; j < n; j++) v = Math.max(v, get(j)); break
+          case 'sumfrac': v = get(0) / (get(0) + get(1)); break
+          case 'thres': v = get(get(0) >= get(1) ? 2 : 3); break
+          case 'match': v = get(get(0) === get(1) ? 2 : 3); break
+          case 'lookup': v = get(1 + (ex.table[get(0)] ?? 0)); break
+          case 'subscript': v = ex[get(0)]; break
+          default: throw new Error(`Unknown operation ${op}`)
+        }
+        values[i] = v
+      }
+      return finish(measured, num)
+    }
+  }
 }
 /** Every hit's name of an agent, such as "BasicAttackLeap_0". */
 export const hitNames = (key: string) => Object.values(chars[key].skillParams).flatMap((a: Any) => Object.entries<Any[]>(a).flatMap(([n, list]) => list.map((_, i) => `${n}_${i}`)))

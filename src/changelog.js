@@ -6,6 +6,13 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Best Drive Discs for Zenless",
+    items: [
+      "**Find the best Drive Discs for an agent.** Their card tries the discs your agents wear and shows the mix with the most damage against the boss you picked, with their squad, and who wears each disc now.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Next Zenless endgame cycles",
     items: [
       "**The next Deadly Assault and Shiyu Defense are ready.** The planner switches to the new bosses on January 1 and January 8, with their weaknesses, effects and damage bonuses.",

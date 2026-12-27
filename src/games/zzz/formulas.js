@@ -231,35 +231,37 @@ function fightOf(members, target, team = {}, bonuses = []) {
   /** `change` is { key: engine input to replace }. `idle`: see condsOf(). */
   const at = (change = {}, idle = null) => {
     const now = inputs.map((x) => (change[x.key] ? { ...x, ...change[x.key] } : x));
-    return once(JSON.stringify([now, active, enemy, stunner, idle]), () => {
-      const list = Object.fromEntries(now.map((x) => [x.key, hitsOf(x.key, x.key === active)])), wanted = Object.fromEntries(now.map((x) => [x.key, new Set(list[x.key].map(([n]) => n))])), conds = condsOf(now, active, idle);
-      const vortexes = now.some((x) => engine.agentData(x.key).attribute === "wind"), r = engine.squad(now, { enemy, conds, vortexes, only: (key, name) => wanted[key].has(name) });
-      const weigh = (damage, stun, share = stunned) => damage * share + (damage / (stun || 1)) * (1 - share);
-      const extra = (key, name) => engine.squad(now, { enemy, conds: [...conds, [key, key, name, 1]], only: () => false }), more = anomalies(r, now, list, weigh, extra);
-      return Object.fromEntries(now.map((x) => {
-        const steps = {}, add = (name, damage) => { if (damage > 0) (steps[name] ||= { name, count: 1, damage: 0 }).damage += damage; };
-        for (const [name, times] of list[x.key]) {
-          let h = r[x.key].hits[name];
-          if (!h?.damage) continue;
-          if (x.key === "Hugo" && h.times > 1) {
-            const { damage, more: extra } = totalize(x, name, h);
-            h = { ...h, damage }; add("Totalize", extra * (stunner ? 1 : 0.5));
-          }
-          const chain = h.type === "chain", last = chain || h.type === "ult";
-          add(TYPES[h.type] || "Core Skill", weigh(h.damage, h.stun, last ? (stunner || chain ? 1 : 0.5) : stunned) * times * (chain && !stunner ? 0.5 : 1));
-        }
-        // Sunna's Cat's Gaze hits with the stats of the agent on the field, about four times.
-        if (x.key === active && now.some((y) => y.key === "Sunna")) {
-          const s = r[x.key].stats, rate = within(s.crit_, 0, 1), anomaly = engine.agentData(x.key).specialty === "anomaly", part = now.find((y) => y.key === "Sunna").mindscape >= 2 ? [5, 7.8] : [3, 4.8];
-          if (anomaly) add("Cat's Gaze", 4 * weigh(r[x.key].plain * (part[1] / 1.5) * (1 + s.crit_dmg_ + 1.5) / (1 + rate * s.crit_dmg_), r[x.key].stun));
-          else if (engine.agentData(x.key).specialty === "attack") add("Cat's Gaze", 4 * weigh(r[x.key].plain * (part[0] / 1.5), r[x.key].stun));
-        }
-        for (const [name, damage] of Object.entries(more.damage[x.key])) add(name, damage);
-        return [x.key, { steps: Object.values(steps), stats: r[x.key].stats, total: Object.values(steps).reduce((s, h) => s + h.damage, 0), procs: more.groups }];
-      }));
-    });
+    return once(JSON.stringify([now, active, enemy, stunner, idle]), () => outcome(now, (options) => engine.squad(now, options), idle));
   };
-  return { known, active, inputs, at, all: (r) => Object.values(r).reduce((s, m) => s + m.total, 0) };
+  /** Everyone's damage. `squad` asks the engine, with the options of engine.squad(). */
+  const outcome = (now, squad, idle) => {
+    const list = Object.fromEntries(now.map((x) => [x.key, hitsOf(x.key, x.key === active)])), wanted = Object.fromEntries(now.map((x) => [x.key, new Set(list[x.key].map(([n]) => n))])), conds = condsOf(now, active, idle);
+    const vortexes = now.some((x) => engine.agentData(x.key).attribute === "wind"), r = squad({ enemy, conds, vortexes, only: (key, name) => wanted[key].has(name) }, "");
+    const weigh = (damage, stun, share = stunned) => damage * share + (damage / (stun || 1)) * (1 - share);
+    const extra = (key, name) => squad({ enemy, conds: [...conds, [key, key, name, 1]], only: () => false }, `${key} ${name}`), more = anomalies(r, now, list, weigh, extra);
+    return Object.fromEntries(now.map((x) => {
+      const steps = {}, add = (name, damage) => { if (damage > 0) (steps[name] ||= { name, count: 1, damage: 0 }).damage += damage; };
+      for (const [name, times] of list[x.key]) {
+        let h = r[x.key].hits[name];
+        if (!h?.damage) continue;
+        if (x.key === "Hugo" && h.times > 1) {
+          const { damage, more: extra } = totalize(x, name, h);
+          h = { ...h, damage }; add("Totalize", extra * (stunner ? 1 : 0.5));
+        }
+        const chain = h.type === "chain", last = chain || h.type === "ult";
+        add(TYPES[h.type] || "Core Skill", weigh(h.damage, h.stun, last ? (stunner || chain ? 1 : 0.5) : stunned) * times * (chain && !stunner ? 0.5 : 1));
+      }
+      // Sunna's Cat's Gaze hits with the stats of the agent on the field, about four times.
+      if (x.key === active && now.some((y) => y.key === "Sunna")) {
+        const s = r[x.key].stats, rate = within(s.crit_, 0, 1), anomaly = engine.agentData(x.key).specialty === "anomaly", part = now.find((y) => y.key === "Sunna").mindscape >= 2 ? [5, 7.8] : [3, 4.8];
+        if (anomaly) add("Cat's Gaze", 4 * weigh(r[x.key].plain * (part[1] / 1.5) * (1 + s.crit_dmg_ + 1.5) / (1 + rate * s.crit_dmg_), r[x.key].stun));
+        else if (engine.agentData(x.key).specialty === "attack") add("Cat's Gaze", 4 * weigh(r[x.key].plain * (part[0] / 1.5), r[x.key].stun));
+      }
+      for (const [name, damage] of Object.entries(more.damage[x.key])) add(name, damage);
+      return [x.key, { steps: Object.values(steps), stats: r[x.key].stats, sheet: r[x.key].initial, total: Object.values(steps).reduce((s, h) => s + h.damage, 0), procs: more.groups }];
+    }));
+  };
+  return { outcome, known, active, inputs, at, all: (r) => Object.values(r).reduce((s, m) => s + m.total, 0) };
 }
 /** Whether an agent's W-Engine is one the engine has. */
 export const covers = (id) => !!engineOf(id);
@@ -277,6 +279,46 @@ export function bench(m, others, target, team = {}, bonuses = []) {
   if (!key || !f) return null;
   return { assumed: !m.gear?.relics?.length, stats: (change = {}) => f.at({ [key]: change })[key].stats,
     score: (change = {}, idle = false) => { const r = f.at({ [key]: change }, idle ? key : null); return { own: r[key].total, squad: f.all(r) }; } };
+}
+const SHEET = { HP: "hp", ATK: "atk", DEF: "def", Impact: "impact", "CRIT Rate": "crit_", "CRIT DMG": "crit_dmg_", "PEN Ratio": "pen_", "Sheer Force": "sheerForce", "Energy Regen": "enerRegen", "Anomaly Proficiency": "anomProf", "Anomaly Mastery": "anomMas" };
+/** Drive Discs one at a time as findBest() in best-discs.js wants them: { set, stats }. Without a `set` the formulas don't have it. */
+export const relicsFor = (relics) => relics.map((r) => ({ set: setOf(r.set), stats: discsOf([r]).stats }));
+/**
+ * One agent in their squad, for trying many Drive Discs on them. `score(discs)` takes
+ * relicsFor()'s shape and returns { combo, squad, energy }: their own damage, the squad's,
+ * and their Energy Regen. `ranks` is false for agents who aren't there for their damage.
+ * `sets` and `stats` name everything the discs can bring. null when the engine doesn't know them.
+ */
+export function relicBench(m, others, target, team = {}, bonuses = [], { sets = engine.sets, stats = [...new Set([...Object.values(STAT).flat().filter(Boolean), ...["physical", "fire", "ice", "electric", "ether", "wind"].map((el) => `${el}_dmg_`)])] } = {}) {
+  const f = fightOf([m, ...others].sort((a, b) => (a.slot || 0) - (b.slot || 0)), target, team, bonuses), key = agentOf(m.avatar);
+  if (!key || !f) return null;
+  // Each set counts as complete here, so that its effect is in the formulas. How many are worn decides if it works.
+  const now = f.inputs.map((x) => (x.key === key ? { ...x, stats: {}, sets: Object.fromEntries(sets.map((s) => [s, 4])) } : x)), open = new Map(), fixed = new Map();
+  /** The fight with these sets, as a function of the stats. */
+  const wearing = (counts) => {
+    // One disc of a set does nothing, and a third nothing more.
+    const count = Object.fromEntries(Object.entries(counts).filter(([k, n]) => n >= 2 && sets.includes(k)).map(([k, n]) => [k, n >= 4 ? 4 : 2]).sort()), name = JSON.stringify(count);
+    if (!fixed.has(name)) {
+      const runs = new Map();
+      fixed.set(name, (given) => f.outcome(now, (options, which) => {
+        if (!open.has(which)) open.set(which, engine.openSquad(now, options, { who: key, stats, sets }));
+        if (!runs.has(which)) runs.set(which, open.get(which)(count));
+        return runs.get(which)(given);
+      }, null));
+    }
+    return fixed.get(name);
+  };
+  const run = (discs) => {
+    const counts = {}, given = {};
+    for (const d of discs) { if (d.set) counts[d.set] = (counts[d.set] || 0) + 1; for (const k in d.stats) given[k] = (given[k] || 0) + d.stats[k]; }
+    return wearing(counts)(given);
+  };
+  return {
+    ranks: !["Stun", "Support", "Defense"].includes(m.specialty), sets,
+    /** On the agent's own screen, without what a fight adds. */
+    stats: (discs) => { const s = run(discs)[key].sheet; return Object.fromEntries(Object.entries(SHEET).filter(([, k]) => k !== "sheerForce" || m.specialty === "Rupture").map(([name, k]) => [name, s[k]])); },
+    score: (discs) => { const r = run(discs); return { combo: r[key].total, squad: f.all(r), energy: r[key].stats.enerRegen }; },
+  };
 }
 /** Everything about one squad's fight, for checks. */
 export const details = (members, target) => fightOf(members, target).at();

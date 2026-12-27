@@ -77,8 +77,11 @@ Code: `src/best-relics-ui.js` (the card) and `src/games/hsr/best-relics.js` (the
 
 ## Upgrades
 
-**Suggest upgrades** on a character's card ranks what would add the most damage against the selected enemy: levels, skills, stat traces and relic levels. The next Eidolon is folded away at the end. For a support, it measures the damage of the squad's damage dealers. It names skills that add nothing.
+**Suggest upgrades** on a character's card ranks what would add the most damage against the selected enemy: levels, skills, stat traces and relic levels. For a support, it measures the damage of the squad's damage dealers. It names skills that add nothing.
 
+Above that, the card lists every Eidolon or Constellation the player doesn't have, with its gain over now and over the one before. The numbers come from the game's `copyGains`, as on the gacha planner's banners, so they don't depend on the enemy or squad picked.
+
+- `src/games/hsr/eidolons.js` says which Eidolons also give energy, speed, healing and so on, which the number leaves out. Run `node tools/update-eidolons.mjs` after a new version. It finds them by words in the game's descriptions, so read the result.
 - HoYoLAB doesn't say whether its skill levels include the ones from eidolons. `levelsIncludeEidolons` in `gear.js` works it out from the whole import.
 
 Code: `src/upgrades-ui.js` (the card), `src/games/hsr/upgrades.js` (the list), `upgradeBench` in `formulas.js`, and `vendor/fribbels/build/levels.ts` (skill levels in the engine).

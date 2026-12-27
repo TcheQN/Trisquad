@@ -11,6 +11,8 @@ export const CHANGES = [
       "**Plan Genshin squads.** Spiral Abyss, Imaginarium Theater and Stygian Onslaught, with enemies, special conditions and suggested squads.",
       "**Import your Genshin showcase by UID,** with weapons and artifacts, to see damage estimates and compare weapons.",
       "**Import your pulls straight from the game.** Copy one line into PowerShell on Windows, then paste the result. It works for all three games, and you don't need to update StarDB first.",
+      "**See what each Eidolon or Constellation adds.** Character pages list every one you don't have yet, with its estimated gain.",
+      "**Silverdawn's gain is fixed.** The planner overrated some of the bows it was compared with, mainly Royal Bow, Blackcliff Warbow and Polar Star.",
       "The Genshin import from HoYoLAB says which characters it couldn't add, and why.",
       "Zenless W-Engines without an estimate link to a guide that compares them.",
     ],

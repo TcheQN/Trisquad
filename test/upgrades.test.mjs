@@ -6,6 +6,7 @@ import { CHARACTERS } from "../src/games/hsr/people.js";
 import { estimateSquad, load, upgradeBench } from "../src/games/hsr/formulas.js";
 import { gearFromEnka, gearFromHoyolab, levelsIncludeEidolons } from "../src/games/hsr/gear.js";
 import { findUpgrades } from "../src/games/hsr/upgrades.js";
+import { withSteps } from "../src/upgrades-ui.js";
 import { capture } from "../src/hoyolab-capture.js";
 
 const near = (a, b, what, by = 1e-6) => assert.ok(Math.abs(a - b) <= Math.abs(b) * by, `${what}: ${a}, expected ${b}`);
@@ -56,11 +57,10 @@ const saved = [["HP", "705"], ["ATK", "352"], ["CRIT DMG", "64.8%"], ["ATK", "43
 const maxed = { "001": 6, "002": 10, "003": 10, "004": 10, 101: 1, 102: 1, 103: 1, ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [String(201 + i), 1])) };
 const person = (name, gear, more) => ({ ...CHARACTERS.find((c) => c.name === name), level: 80, eidolon: 0, gear: { cone: { id: 23024, name: "Along the Passing Shore", rank: 1, level: 80 }, relics: saved, traces: maxed, ...gear }, ...more });
 const target = { level: 95, weaknesses: ["Lightning"], count: 1 };
-const run = (m, others = []) => { const bench = upgradeBench(m, others, target); return findUpgrades({ bench, eidolon: m.eidolon, relics: m.gear.relics }); };
+const run = (m, others = []) => { const bench = upgradeBench(m, others, target); return findUpgrades({ bench, relics: m.gear.relics }); };
 {
   const r = await run(person("Acheron"));
   assert.deepEqual([r.have, r.nothing, r.locked, r.unknownSkills], [[], [], 0, false], "nothing left to level");
-  assert.ok(r.pulls.some((u) => u.name === "Eidolon 1"));
   near(upgradeBench(person("Acheron"), [], target).score(), estimateSquad([person("Acheron")], target).total, "the same damage as the squad table");
 }
 {
@@ -99,3 +99,12 @@ for (const c of CHARACTERS) {
   assert.ok(low < full && low > full * 0.1, `${c.name}: ${low / full}`);
 }
 console.log("all upgrade checks passed");
+
+/* Eidolons and Constellations on the card: the gain over the step before */
+{
+  const steps = (rows) => withSteps(rows).map((r) => r.step);
+  const [a, b] = steps([{ copies: 2, change: 0.1 }, { copies: 3, change: 0.21 }]);
+  near(a, 0.1, "the first step"); near(b, 0.1, "the second step");
+  assert.deepEqual(steps([{ copies: 2, change: [0.1, 0.2] }, { copies: 3, change: 0.5 }, { copies: 4 }, { copies: 5, change: 0.8 }]), [null, null, null, null], "ranges and gaps give no step");
+  assert.deepEqual(steps([{ copies: 2, teamChange: 0.18, step: null }, { copies: 3, teamChange: 0.32 }]), [null, null], "shares a source doesn't add up");
+}

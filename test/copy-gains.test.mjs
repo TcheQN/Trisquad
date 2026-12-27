@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { CHARACTERS } from "../src/games/hsr/people.js";
 import { estimateSquad } from "../src/games/hsr/formulas.js";
+import { EIDOLONS } from "../src/games/hsr/eidolons.js";
 import { copyGains } from "../src/games/hsr/copy-gains.js";
 import { copyGains as zenless } from "../src/games/zzz/w-engines.js";
 
@@ -21,6 +22,8 @@ assert.equal(await gains("1308", 7, has), null);
 // Not owned: against E0, with a standard build, and it says so
 const n = await gains("1308", 0);
 assert.ok(n.rows.length === 6 && /compared with E0/.test(n.basis) && /don't have this character yet/.test(n.assumes[0]));
+// What the number leaves out, by Eidolon: Kafka's E4 gives energy, and nothing is said for a pure damage one
+{ const k = (await gains("1005", 1)).rows; assert.match(k.find((x) => x.copies === 5).notes.join(), /energy/); assert.deepEqual(n.rows[0].notes, []); assert.ok(CHARACTERS.every((c) => EIDOLONS[c.avatar]?.split(" ").length === 6), "every character is in eidolons.js"); }
 // Light cones, through the character who wears them
 const cone = await gains("23024", 1, { acheron: saved(0) }, "weapon");
 assert.deepEqual(cone.rows.map((x) => x.copies), [2, 3, 4, 5]);

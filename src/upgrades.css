@@ -1,10 +1,13 @@
-/* "Suggest upgrades" on a character card. */
+/* Upgrades on a character card. */
 #upgrades .btn { margin-top: 4px; }
 #upgrades h4 { margin: 16px 0 2px; font-size: 1rem; }
+#upgrades h5 { margin: 14px 0 2px; font-size: .95rem; }
 .ups { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
 .ups li { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .ups li > span:first-child { min-width: 0; }
 .ups b, .ups small { display: block; overflow-wrap: anywhere; }
 .ups small { color: var(--muted); font-size: .85rem; }
-.ups .gain { color: var(--good); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ups .gain { color: var(--good); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.ups .gain small { font-weight: 400; }
+.ups .gain.none { color: var(--muted); font-weight: 400; }
 #upgrades details { margin-top: 16px; }

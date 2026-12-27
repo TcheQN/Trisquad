@@ -1,6 +1,7 @@
 // What another copy of a character or light cone adds, for the banners in the
-// gacha planner.
+// gacha planner and for the character's own card.
 // Works without a squad or an enemy picked. No page code here.
+import { EIDOLONS } from "./eidolons.js";
 import { CHARACTERS } from "./people.js";
 import * as formulas from "./formulas.js";
 
@@ -13,6 +14,15 @@ const CHOICES = [
 ];
 const relic = (slot, main) => ({ slot, set: 0, rarity: 5, level: 15, main, subs: slot === 1 ? SUBS : [] });
 const UNKNOWN = "The damage formulas don't cover this character yet.";
+/** What an Eidolon gives that isn't in the number, by the letters in eidolons.js. */
+const MISSED = { t: "speed or turn order", e: "energy", p: "Skill Points", h: "healing", s: "shields", k: "protection" };
+const both = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+/** E`n`'s note, when its number misses all or part of what it does. */
+function missed(c, n, same) {
+  const what = both([...(EIDOLONS[c.avatar]?.split(" ")[n - 1] || "")].map((k) => MISSED[k]));
+  if (same) return [`E${n}'s own effect doesn't show in this number${what ? `. It affects ${what}` : ""}`];
+  return what ? [`E${n} also affects ${what}, which this number doesn't count`] : [];
+}
 const ENEMY = { level: 95, count: 1 };
 const against = (c) => ({ ...ENEMY, weaknesses: [c.element] });
 
@@ -119,7 +129,7 @@ export async function copyGains({ kind, id, owned = 0, wearer = null, roster = s
   let before = now;
   for (let n = from + 1; n <= most; n++) {
     const s = at(n), same = Math.abs(s / before - 1) < 0.0005;
-    rows.push({ copies: n, [team ? "teamChange" : "change"]: s / now - 1, notes: same ? [`E${n - 1}'s own effect doesn't show in this number`] : [] });
+    rows.push({ copies: n, [team ? "teamChange" : "change"]: s / now - 1, notes: missed(c, n - 1, same) });
     before = s; await pause();
   }
   return {

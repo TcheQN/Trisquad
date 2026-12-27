@@ -10,13 +10,14 @@ const mainShare = (level) => 0.16 + (0.84 * Math.min(15, level)) / 15;
 
 /**
  * relics: the character's saved ones. Each result is { kind, name, detail, gain }
- * with gain as a share of today's damage. have: levelling. pulls: the next eidolon.
+ * with gain as a share of today's damage. have: levelling.
  * nothing: names of upgrades that add no damage. all: gain of everything in `have` together.
+ * Eidolons are in copy-gains.js, and light cones in weapons.js.
  */
-export function findUpgrades({ bench, eidolon = 0, relics = [] }) {
+export function findUpgrades({ bench, relics = [] }) {
   const me = bench.input, now = bench.score(), traces = bench.traces;
   const gainOf = (change) => bench.score(change) / now - 1;
-  const result = { now, have: [], pulls: [], nothing: [], locked: 0, unknownSkills: !traces, all: 0 };
+  const result = { now, have: [], nothing: [], locked: 0, unknownSkills: !traces, all: 0 };
   if (!(now > 0)) return result;
   const together = {};
   const have = (name, detail, change, raised) => {
@@ -25,7 +26,6 @@ export function findUpgrades({ bench, eidolon = 0, relics = [] }) {
     if (gain > NOTHING) result.have.push({ kind: "level", name, detail, gain }); else result.nothing.push(name);
   };
 
-  // 1. Levelling what the character has.
   if (me.level < 80) have("Character level", `${me.level} → 80`, { level: 80 });
   if (me.cone && me.coneLevel < 80) have("Light cone level", `${me.coneLevel} → 80`, { coneLevel: 80 });
   for (const [key, name, top] of SKILLS) {
@@ -44,8 +44,6 @@ export function findUpgrades({ bench, eidolon = 0, relics = [] }) {
   result.locked = traces ? BONUS_ABILITIES.filter((k) => !traces[k]).length : 0;
   if (result.have.length > 1) result.all = gainOf(together);
 
-  // 2. What only pulls give. Light cones are in weapons.js.
-  if (eidolon < 6) { const gain = gainOf({ eidolon: eidolon + 1 }); if (gain > NOTHING) result.pulls.push({ kind: "eidolon", name: `Eidolon ${eidolon + 1}`, gain }); }
   result.have.sort((a, b) => b.gain - a.gain);
   return result;
 }

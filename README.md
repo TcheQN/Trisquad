@@ -81,7 +81,7 @@ Code: `src/best-relics-ui.js` (the card) and `src/games/hsr/best-relics.js` (the
 The damage engine is `vendor/genshin-optimizer/zenless-engine.js`, about 2 MB, from the same project as Genshin's. It loads the first time a squad needs it. Eleven newer agents are empty in that project, so their kits are the planner's own, in `vendor/genshin-optimizer/build/zzz-kits.ts`.
 
 - `src/games/zzz/rotations.js` holds a simplified round of about 40 seconds for each agent, and `formulas.js` turns it into damage. How often Attribute Anomalies, Disorder, Vortex and Abloom happen is worked out from the buildup, and is a rough guess.
-- Kafka, Robin and Sunbringer have no formulas yet, and some W-Engines and Drive Disc sets are missing too. The damage table names them.
+- Kafka, Robin and Sunbringer have no formulas yet, and some W-Engines and Drive Disc sets are missing too. The damage table and the W-Engine comparison name them.
 - Modes, enemies and suggested squads are written by hand in `cycles.js`, `bonuses.js` and `squads.js`, with their sources at the top. Both modes change every two weeks. A cycle that isn't written down shows empty enemies.
 - Without a listed squad that fits, **Suggest a squad** tries teammates for the best damage dealers and keeps the mix with the most estimated damage. Code: `buildSquad` in `src/suggest.js`.
 - HoYoLAB brings every agent, but gear is on each agent's own page, so the bookmark opens those one after another. Endgame results aren't read. Code: `records.js`.
@@ -107,7 +107,7 @@ Code: `src/upgrades-ui.js` (the card), `src/games/hsr/upgrades.js` (the list), `
 - Imports list only the light cones someone wears. Players tick the others under **I have it**, saved as `bag`.
 - `src/weapons-ui.js` is the card for every game and documents what a game provides. `src/games/hsr/weapons.js` is Star Rail's part, and its `sourceOf` decides where a light cone comes from.
 - `src/games/hsr/copy-gains.js` gives the gacha planner the gain from another copy of a character or light cone. A first light cone is compared with the one the banner's character wears.
-- `src/games/zzz/w-engines.js` answers for Zenless W-Engines. It has no numbers yet, only links to Prydwen's guides, because Prydwen's terms don't allow reusing its numbers.
+- `src/games/zzz/w-engines.js` and `copy-gains.js` do the same for Zenless W-Engines and Mindscapes. Only W-Engines of the agent's specialty are compared. `NEEDS` in `rotations.js` lists effects that only some agents can set off, such as those that need an Ether Veil. W-Engines without formulas link to Prydwen's guide instead.
 
 ## Battle pass pick
 

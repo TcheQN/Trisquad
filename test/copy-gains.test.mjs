@@ -4,7 +4,7 @@ import { CHARACTERS } from "../src/games/hsr/people.js";
 import { estimateSquad } from "../src/games/hsr/formulas.js";
 import { EIDOLONS } from "../src/games/hsr/eidolons.js";
 import { copyGains } from "../src/games/hsr/copy-gains.js";
-import { copyGains as zenless } from "../src/games/zzz/w-engines.js";
+import { copyGains as zenless } from "../src/games/zzz/copy-gains.js";
 
 const relics = [["HP", "705"], ["ATK", "352"], ["CRIT DMG", "64.8%"], ["ATK", "43.2%"], ["Lightning DMG", "38.8%"], ["ATK", "43.2%"]]
   .map((main, i) => ({ set: i < 4 ? 117 : 314, slot: i + 1, rarity: 5, level: 15, main, subs: [["CRIT Rate", "8.1%", 2]] }));
@@ -47,15 +47,12 @@ const first = (id, wearer, roster = {}) => copyGains({ kind: "weapon", id, owned
   // The light cones on banners now
   for (const [lc, who] of [["23066", "1514"], ["23067", "1515"], ["23063", "1512"], ["23064", "1513"]]) { const y = await first(lc, who, { acheron: saved(0) }); assert.ok(y.over && y.rows.every((r) => Number.isFinite(r.change ?? r.teamChange)) && (y.rows[4].change ?? y.rows[4].teamChange) > 0, `${lc}: ${JSON.stringify(y)}`); if (process.env.SHOW) console.log(lc, y.over, y.rows.map((r) => ((r.change ?? r.teamChange) * 100).toFixed(1)).join(" "), y.basis, y.assumes); }
 }
-// Zenless W-Engines have no numbers yet, only a link to a guide
-{
-  for (const owned of [0, 1]) {
-    const x = await zenless({ kind: "weapon", id: "14160", owned });
-    assert.ok(x.reason && !x.rows && x.source.url.endsWith("/sunbringer"));
-  }
-  assert.deepEqual(await zenless({ kind: "weapon", id: "14165", owned: 0 }), { reason: "No estimate yet." });
-  assert.equal(await zenless({ kind: "character", id: "1601", owned: 1 }), null);
+// Zenless W-Engines that the formulas don't have yet give a link to a guide, when there is one
+for (const owned of [0, 1]) {
+  const x = await zenless({ kind: "weapon", id: "14160", owned, roster: {}, pause });
+  assert.ok(x.reason && !x.rows && x.source.url.endsWith("/sunbringer"));
 }
+assert.ok(!(await zenless({ kind: "weapon", id: "14165", owned: 0, roster: {}, pause })).source);
 // Supports count through the player's damage dealers
 assert.ok((await gains("1309", 1)).reason.includes("mainly helps others"));
 const robin = await gains("1309", 1, { acheron: saved(0) });

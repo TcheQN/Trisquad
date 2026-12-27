@@ -28,7 +28,7 @@ const cones = GAMES.hsr.battlePass.weapons.map((id) => formulas.cones().find((c)
 assert.ok(cones.every((c) => c.rarity === 4));
 assert.deepEqual(count(cones, "path"), { Destruction: 2, Hunt: 2, Erudition: 2, Harmony: 2, Nihility: 2, Preservation: 2, Abundance: 2, Remembrance: 2, Elation: 1 });
 assert.deepEqual(count(GAMES.genshin.battlePass.weapons.map((id) => WEAPONS[id]), "type"), { Sword: 3, Claymore: 3, Polearm: 3, Catalyst: 3, Bow: 3 });
-assert.ok(GAMES.zzz.battlePass.reason);
+assert.ok(!GAMES.zzz.battlePass.reason && GAMES.zzz.battlePass.weapons.length === 7);
 
 // Star Rail, through the engine
 const relics = [["HP", "705"], ["ATK", "352"], ["CRIT DMG", "64.8%"], ["ATK", "43.2%"], ["Lightning DMG", "38.8%"], ["ATK", "43.2%"]].map((main, i) => ({ set: i < 4 ? 117 : 314, slot: i + 1, rarity: 5, level: 15, main, subs: [["CRIT Rate", "8.1%", 2]] }));

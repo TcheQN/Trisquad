@@ -6,6 +6,16 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "W-Engine comparison for Zenless",
+    items: [
+      "**Compare W-Engines on an agent's card.** It shows how much more or less damage each one would do for that agent with their own Drive Discs, starting with the ones you have.",
+      "**See what each Mindscape adds.** The card lists the ones you don't have yet, and the gacha planner shows the gain for the W-Engines and agents on banners.",
+      "**See which City Fund W-Engine to pick.** The gacha planner ranks all seven by what each adds for your agents, and tells you when a free one does as much.",
+      "**Zenless damage estimates are faster**, and a W-Engine's effect now only counts for agents who can trigger it.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "The Zenless squad planner",
     items: [
       "**Plan squads for Shiyu Defense and Deadly Assault.** You see each boss with its weaknesses and special conditions, squads that suit it, and a suggestion from the agents you own.",

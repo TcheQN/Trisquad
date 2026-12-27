@@ -38,7 +38,7 @@ export function createBattlePass({ root, game, esc, saved }) {
 
   function person(b, rank) {
     const g = game(), p = pass(), c = b.character, over = b.over ? `${b.over.name} ${p.rankName(b.over.rank)}` : "nothing equipped";
-    const notes = [`${b.squad ? "Squad damage" : "Own damage"}, over ${over}`, b.free?.gain >= 0.005 ? `${b.free.name} ${p.rankName(b.free.rank)} gives ${pct(b.free.gain)} without paying` : "", b.rank !== rank ? (b.rank > 1 ? `Takes theirs to ${p.rankName(b.rank)}` : "A new copy for them") : "", b.rough ? "No artifacts saved, so plain ones stand in" : ""].filter(Boolean);
+    const notes = [`${b.squad ? "Squad damage" : "Own damage"}, over ${over}`, b.free?.gain >= 0.005 ? `${b.free.name} ${p.rankName(b.free.rank)} gives ${pct(b.free.gain)} without paying` : "", b.rank !== rank ? (b.rank > 1 ? `Takes theirs to ${p.rankName(b.rank)}` : "A new copy for them") : "", b.rough ? game().words?.noGuess || "No artifacts saved, so plain ones stand in" : ""].filter(Boolean);
     return `<li>${img(g.icons.character(c), { cls: "bp-face", size: 36, name: c.name })}<span><b>${esc(c.name)}</b>${b.used ? ' <i>In your squads</i>' : ""}<small>${esc(notes.join(". "))}.</small></span><b class="bp-gain">${pct(b.gain)}</b></li>`;
   }
 

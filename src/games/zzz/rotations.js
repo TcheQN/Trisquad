@@ -90,3 +90,13 @@ export const OFF = new Set(["enemyHpBelowHalf", "targetHpBelow50", "hpBelow50", 
   "boolConditional", "listConditional", "numConditional", "wearerShielded", "shielded"]);
 /** Effects for agents who aren't on the field, and the ones for the agent who is. */
 export const OFF_FIELD = new Set(["offField", "while_off_field"]), ON_FIELD = new Set(["active_char"]);
+/** Agents who open an Ether Veil, and the ones whose attacks count as Aftershocks. */
+const VEIL = ["Aria", "Cissia", "Lucia", "NangongYu", "Sunna", "YeShunguang", "Yidhari", "Zhao"], AFTERSHOCK = ["JuFufu", "Lucia", "OrphieMagus", "Pulchra", "Soldier0Anby", "Trigger", "Yuzuha"];
+/** W-Engine effects that only some agents can set off: { W-Engine: { effect: an element, agents, or both } }. */
+export const NEEDS = {
+  AngelInTheShell: { onFieldOrSpecialUsed: ["ether"] }, BellicoseBlaze: { fire_aftershocks: ["fire", AFTERSHOCK] }, BoxCutter: { launchedAftershock: [AFTERSHOCK] }, ChiefSidekick: { fireExSpecialUsed: ["fire"] },
+  CloudcleaveRadiance: { activatesEtherVeil: [VEIL] }, CrimsonMoonCasket: { windExSpecialUsed: ["wind"] }, DeepSeaVisitor: { iceDashAtkHit: ["ice"] }, DreamlitHearth: { etherVeilActive: [VEIL] }, FlightOfFancy: { etherDmg: ["ether"] },
+  FrostfallSickle: { specialUsed: ["ice"] }, HalfSugarBunny: { activateExtendEtherVeil: [VEIL] }, JoyauDore: { windExSpecialUsed: ["wind"] }, Metanukimorphosis: { physical_exSpecial_ult: ["physical"], aftershock: [AFTERSHOCK] },
+  MyriadEclipse: { deathSentence: ["ice"] }, NeonFantasies: { ether_exSpecial_basic: ["ether"] }, OdeOfResurrectedWings: { refringeTriggered: [["Remielle"]] }, RiotSuppressorMarkVI: { charge: ["ether"] }, RoaringFurnace: { chainOrUlt: ["fire"] },
+  SolExuvia: { eclipse: [["Pyrois"]] }, SpectralGaze: { hit_aftershock_electric: ["electric", AFTERSHOCK], spiritLock: ["electric", AFTERSHOCK] }, TheVault: { ether_hit: ["ether"] }, Thoughtbop: { physExSpecialUsed: ["physical"] }, YesterdayCalls: { physExSpecialUsed: ["physical"] },
+};

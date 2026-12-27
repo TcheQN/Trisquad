@@ -21,6 +21,7 @@ Do this when a game updates. Star Rail and Genshin Impact update about every six
 2. If it does, or there is a new specialty, add it to the script and to `elements` or `types` in `src/games/zzz/index.js`.
 3. Every two weeks, add the new Shiyu Defense or Deadly Assault cycle to `cycles.js`, its effects to `bonuses.js` and its squads to `squads.js`, all in `src/games/zzz/`.
 4. Update the damage engine as `vendor/genshin-optimizer/README.md` says, and add new agents to `rotations.js`.
+5. If a new W-Engine's effect needs an element, an Ether Veil, an Aftershock or one agent, add it to `NEEDS` in `rotations.js`. Add new agents with an Ether Veil or Aftershocks to the lists above it. Add W-Engines that need no searches to `FREE` in `w-engines.js`.
 
 ## 4. Gacha planner
 
@@ -32,10 +33,10 @@ For each game that updated, edit its file in `src/gacha/`: `hsr.js`, `genshin.js
 3. Characters added to the permanent pool, so they count as a lost 50/50.
 4. Refresh `pictures-data.js` if there are new 5-star items or S-ranks.
 
-5. Battle pass weapons, in `src/games/hsr/battle-pass.js` and `src/games/genshin/battle-pass.js`. Check `weapons` against the sources listed there, then update `checked`. The number of each weapon is in `gear-names.js`, or in `cones()` of the damage engine.
+5. Battle pass weapons, in `battle-pass.js` in the folders of Star Rail and Genshin, and `CITY_FUND` in `src/games/zzz/w-engines.js` for Zenless. Check `weapons` against the sources listed there, then update `checked`. The number of each weapon is in `gear-names.js`, or in `cones()` of the damage engine.
    - Star Rail, checked 2026-12-27: 17 light cones, two for each path and Today's Good Luck for Elation. The full lists are from versions 4.3 and 4.7, and nothing found says 4.8 added one.
    - Genshin Impact, checked 2026-12-27: 15 weapons, three for each type. Version 7.0 added the last five.
-   - Zenless Zone Zero: not available until the planner compares W-Engines. Its New Eridu City Fund offered 7 W-Engines in version 3.3, without a full list found yet.
+   - Zenless Zone Zero, checked 2026-12-27: 7 W-Engines, one for each specialty. Version 3.2 added the last one, Bloodmarrow Coffer.
 
 ## 5. Tell people
 

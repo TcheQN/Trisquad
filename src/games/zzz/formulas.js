@@ -4,7 +4,7 @@
 // It loads only when a squad needs it.
 import { conditionValues } from "../../bonuses.js";
 import { SETS, W_ENGINES } from "./gear-names.js";
-import { ABLOOM, OFF, OFF_FIELD, ON_FIELD, ROTATIONS } from "./rotations.js";
+import { ABLOOM, NEEDS, OFF, OFF_FIELD, ON_FIELD, ROTATIONS } from "./rotations.js";
 
 let engine = null, loading = null;
 export const ready = () => !!engine;
@@ -101,14 +101,19 @@ export function hitsOf(key, active) {
   });
 }
 
-/** Every situational effect of the squad: [sheet, owner, name, value]. */
-function condsOf(team, active) {
+/** Whether an agent can set off this effect of a W-Engine. */
+const canUse = (key, weapon, name) => (NEEDS[weapon]?.[name] || []).every((need) => (Array.isArray(need) ? need.includes(key) : engine.agentData(key).attribute === need));
+/** Whether a W-Engine has effects that come and go. */
+export const situational = (id) => !!engineOf(id) && Object.keys(engine.effects(engineOf(id))).length > 0;
+/** Every situational effect of the squad: [sheet, owner, name, value]. `idle` is someone whose W-Engine's effects are left out. */
+function condsOf(team, active, idle) {
   const out = [], main = engine.agentData(active).specialty;
   for (const x of team) {
     const own = ROTATIONS[x.key][2]?.conds || {}, on = x.key === active;
     const sheets = [x.key, x.weapon?.key, ...Object.entries(x.sets).filter(([, n]) => n >= 4).map(([k]) => k)].filter(Boolean);
     for (const sheet of sheets) for (const [name, c] of Object.entries(engine.effects(sheet))) {
       if (OFF.has(name) || (OFF_FIELD.has(name) && on) || (ON_FIELD.has(name) && !on) || (sheet === x.key && own[name] === null)) continue;
+      if (sheet === x.weapon?.key && (x.key === idle || !canUse(x.key, sheet, name))) continue;
       const value = sheet === x.key && own[name] !== undefined ? own[name] : name === "prevMember" ? (main === "rupture" ? 2 : 1) : c.type === "num" ? c.max : 1;
       out.push([sheet, x.key, name, value]);
     }
@@ -223,11 +228,11 @@ function fightOf(members, target, team = {}, bonuses = []) {
     for (const [k, v] of Object.entries(buffs[m.avatar] || {})) sum[k] = (sum[k] || 0) + v;
     return { ...x, buffs: Object.fromEntries(Object.entries(sum).filter(([, v]) => v)) };
   });
-  /** `change` is { key: engine input to replace }. */
-  const at = (change = {}) => {
+  /** `change` is { key: engine input to replace }. `idle`: see condsOf(). */
+  const at = (change = {}, idle = null) => {
     const now = inputs.map((x) => (change[x.key] ? { ...x, ...change[x.key] } : x));
-    return once(JSON.stringify([now, active, enemy, stunner]), () => {
-      const list = Object.fromEntries(now.map((x) => [x.key, hitsOf(x.key, x.key === active)])), wanted = Object.fromEntries(now.map((x) => [x.key, new Set(list[x.key].map(([n]) => n))])), conds = condsOf(now, active);
+    return once(JSON.stringify([now, active, enemy, stunner, idle]), () => {
+      const list = Object.fromEntries(now.map((x) => [x.key, hitsOf(x.key, x.key === active)])), wanted = Object.fromEntries(now.map((x) => [x.key, new Set(list[x.key].map(([n]) => n))])), conds = condsOf(now, active, idle);
       const vortexes = now.some((x) => engine.agentData(x.key).attribute === "wind"), r = engine.squad(now, { enemy, conds, vortexes, only: (key, name) => wanted[key].has(name) });
       const weigh = (damage, stun, share = stunned) => damage * share + (damage / (stun || 1)) * (1 - share);
       const extra = (key, name) => engine.squad(now, { enemy, conds: [...conds, [key, key, name, 1]], only: () => false }), more = anomalies(r, now, list, weigh, extra);
@@ -255,6 +260,23 @@ function fightOf(members, target, team = {}, bonuses = []) {
     });
   };
   return { known, active, inputs, at, all: (r) => Object.values(r).reduce((s, m) => s + m.total, 0) };
+}
+/** Whether an agent's W-Engine is one the engine has. */
+export const covers = (id) => !!engineOf(id);
+/** Whether an agent deals damage from the field. */
+export const leads = (avatar) => ROTATIONS[agentOf(avatar)]?.[0] === "dps";
+/** A W-Engine at level 60 as a change for bench(). */
+export const holding = (id, phase) => ({ weapon: { key: engineOf(id), level: 60, modification: 5, phase } });
+/**
+ * One agent in their squad, for trying changes to them: { mindscape } or holding().
+ * score() is their own damage and the squad's, without their W-Engine's situational
+ * effects if `idle`. null when the engine doesn't know them.
+ */
+export function bench(m, others, target, team = {}, bonuses = []) {
+  const f = fightOf([m, ...others].sort((a, b) => (a.slot || 0) - (b.slot || 0)), target, team, bonuses), key = agentOf(m.avatar);
+  if (!key || !f) return null;
+  return { assumed: !m.gear?.relics?.length, stats: (change = {}) => f.at({ [key]: change })[key].stats,
+    score: (change = {}, idle = false) => { const r = f.at({ [key]: change }, idle ? key : null); return { own: r[key].total, squad: f.all(r) }; } };
 }
 /** Everything about one squad's fight, for checks. */
 export const details = (members, target) => fightOf(members, target).at();

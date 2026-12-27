@@ -13,7 +13,7 @@ To update it for a new game version:
 
 # Zenless damage engine
 
-`zenless-engine.js` holds the same project's formulas for Zenless Zone Zero, version 3.4, downloaded on 27 December 2026. Its formulas are unchanged. Eleven agents are empty templates there: Aria, Cissia, Nangong Yu, Norma, Promeia, Pyrois, Remielle, Sigrid, Starlight - Billy, Sunna and Velina. `build/zzz-kits.ts` holds this planner's own versions, written from the game's texts. Pyrois's Mindscape 6 is hidden in those texts and left out.
+`zenless-engine.js` holds the same project's formulas for Zenless Zone Zero, version 3.4, downloaded on 27 December 2026. Its formulas are unchanged. Eleven agents are empty templates there: Aria, Cissia, Nangong Yu, Norma, Promeia, Pyrois, Remielle, Sigrid, Starlight - Billy, Sunna and Velina. `build/zzz-kits.ts` holds this planner's own versions, written from the game's texts. `build/zzz-entry.ts` also has its own, faster way of working the formulas out. It gives the same results as the project's calculator, because it only shares numbers that don't depend on the hit. Pyrois's Mindscape 6 is hidden in those texts and left out.
 
 Kafka, Robin and Sunbringer aren't in it, nor are the W-Engines Dragonfire Mirage, Requiem Araneae and Iridescent Starsong, and the sets Monument of the Star and Bloodwing Nocturne.
 

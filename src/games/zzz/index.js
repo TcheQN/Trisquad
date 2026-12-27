@@ -1,5 +1,7 @@
 // Zenless Zone Zero for the registry in ../index.js, which describes each part.
+import { BATTLE_PASS } from "./battle-pass.js";
 import { BONUSES } from "./bonuses.js";
+import { copyGains } from "./copy-gains.js";
 import { currentModes } from "./cycles.js";
 import { importRoster } from "./enka.js";
 import * as formulas from "./formulas.js";
@@ -8,7 +10,7 @@ import { icons } from "./icons.js";
 import { CHARACTERS } from "./people.js";
 import { ROTATIONS } from "./rotations.js";
 import { fetchSquads } from "./squads.js";
-import { copyGains } from "./w-engines.js";
+import { compare } from "./w-engines.js";
 
 const ON_FIELD = new Set(Object.entries(ROTATIONS).filter(([, [role]]) => role === "dps").map(([key]) => key.toLowerCase()));
 /** Someone who stays on the field, a Stun agent, or the ones who help. */
@@ -35,12 +37,10 @@ export const ZENLESS = {
   icons,
   gear: { slots: SLOTS, activeSets, setName },
   estimateSquad: formulas.estimateSquad, formulas, fetchSquads,
-  copyGains, importRoster,
+  copyGains, battlePass: BATTLE_PASS, importRoster,
+  weapons: { label: "W-Engine", plural: "W-Engines", rankName: (n) => `P${n}`, maxLevel: 60, icon: (w) => icons.cone(w), page: () => null, compare },
   // HoYoLAB is read by ./records.js, through ../../endgame-ui.js. It brings agents and no endgame results.
   importRecords: true, noResults: true,
-  /** There are no estimates of Mindscapes yet, so a card has no list of them. */
-  noCopyList: true,
-  battlePass: { name: "New Eridu City Fund", reason: "This isn't available for Zenless Zone Zero yet, because the planner doesn't compare W-Engines yet." },
   defaults: { level: 60, eidolon: 0 },
   squadSize: 3,
   enemyLevel: 70, fullLevel: 60,

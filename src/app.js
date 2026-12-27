@@ -541,5 +541,6 @@ document.addEventListener("submit", async (e) => {
 
 endgame.refreshModes();
 render();
+window.appStarted = true; // index.html reloads the page when this is missing after an error.
 if (!GUIDE) refreshProfiles(renderHeader);
 if (GUIDE) { document.body.classList.add("guided"); import("./guide.js").then((m) => m.runGuide(GUIDE)); }

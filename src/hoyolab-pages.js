@@ -41,4 +41,4 @@ export const HOME = {
 };
 
 /** Raised when the bookmark changes enough that people need to make it again. */
-export const BOOKMARK = 5;
+export const BOOKMARK = 6;

@@ -54,6 +54,25 @@
 <dialog id="picker" aria-labelledby="h-pick"></dialog>
 <dialog id="settings" aria-labelledby="h-set"></dialog>
 <footer>A fan project, not affiliated with HoYoverse. Game art belongs to HoYoverse and loads from public community repositories. Squad data by LvlUrArti for Prydwen. Everything you enter stays in this browser.</footer>
+<script>
+// Right after an update, a visitor can get old and new files together, and then the app doesn't start.
+// It reloads once after a few seconds, and asks the visitor to if that didn't help. src/app.js sets appStarted.
+(() => {
+  const KEY = "squad-planner-reloaded";
+  let failed = false;
+  const tried = () => { try { return Date.now() - Number(sessionStorage.getItem(KEY) || 0) < 60000; } catch { return true; } };
+  addEventListener("error", (e) => {
+    if (window.appStarted || failed || (e.target !== window && e.target.tagName !== "SCRIPT")) return;
+    failed = true;
+    if (!tried()) { setTimeout(() => { sessionStorage.setItem(KEY, Date.now()); location.reload(); }, 5000); return; }
+    const box = document.createElement("p"), again = document.createElement("button");
+    box.className = "panel"; box.setAttribute("role", "alert");
+    box.textContent = "The planner didn't start. It may have just been updated. Wait a minute, then reload. Your saved data is safe. ";
+    again.className = "btn"; again.textContent = "Reload"; again.onclick = () => location.reload();
+    box.append(again); document.querySelector("header").after(box);
+  }, true);
+})();
+</script>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

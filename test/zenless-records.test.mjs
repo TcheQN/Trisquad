@@ -18,29 +18,44 @@ const details = {
 const answer = (data) => JSON.stringify({ retcode: 0, data }), answers = { [api("basic?")]: answer({ avatar_list: list, ...secret }), ...Object.fromEntries(Object.entries(details).map(([id, a]) => [api(`info?id_list[]=${id}&`), answer({ avatar_list: [a] })])) };
 
 /** A made-up page that loads what its address asks for, as the site does, with the bookmark's box in it. */
-function open(replies = answers, hold = () => null) {
+function open(replies = answers, hold = () => null, check = 1) {
   const nodes = [], el = () => { const n = { style: {}, children: [], append() {}, replaceChildren() {}, setAttribute() {}, remove() {} }; nodes.push(n); return n; }, seen = [];
-  const { origin, pathname, href } = new URL(site.records), w = { fetch: async (url) => { await hold(url); return { clone: () => ({ text: async () => replies[url] }) }; } }; let hash = site.first, sent = "";
+  const { origin, pathname, href } = new URL(site.records), w = { fetch: async (url) => { await hold(url); return { clone: () => ({ text: async () => replies[url] }) }; } }; let hash = site.first, sent = "", shown = "", move, kept = new Set();
+  const ask = (id) => { seen.push(`agent ${id}`); if (!kept.has(id)) w.fetch(api(`info?id_list[]=${id}&`)); if (details[id]) kept.add(id); };
   const page = { origin, pathname, href, get hash() { return hash; }, set hash(h) {
-    const id = /roles\/(\d+)\/detail/.exec(h)?.[1], stays = /detail/.test(hash) && id;
-    hash = h; seen.push(h);
-    // As in the site's own code: the list needs the account in its address, and going from one agent to another loads nothing
-    if (h === "#/zzz") w.fetch(home);
-    if (h.split("?")[0] === "#/zzz/roles/all") w.fetch(api(/role_id=1/.test(h) ? "basic?" : "none?"));
-    if (details[id] && !stays) w.fetch(api(`info?id_list[]=${id}&`));
+    hash = h; seen.push(h); clearTimeout(move);
+    // As in the site's own code: it checks the account before it moves, and another address before then cancels the move.
+    // The list needs the account in its address, and going from one agent's address to another's loads nothing.
+    move = setTimeout(() => {
+      const id = /roles\/(\d+)\/detail/.exec(h)?.[1], stays = /detail/.test(shown) && id;
+      shown = h;
+      if (h === "#/zzz") w.fetch(home);
+      if (h.split("?")[0] === "#/zzz/roles/all") w.fetch(api(/role_id=1/.test(h) ? "basic?" : "none?"));
+      if (id && !stays) { kept = new Set(); w.fetch(api("basic?")); ask(id); }
+    }, check);
   } };
-  const names = { window: w, location: page, document: { body: { children: [], append() {} }, createElement: el }, XMLHttpRequest: { prototype: { open() {} } }, addEventListener() {}, navigator: { clipboard: { writeText: async (x) => { sent = x; } } },
+  const names = { window: w, location: page, document: { body: { children: [], append() {} }, createElement: el, querySelectorAll: () => (/detail/.test(shown) ? list.map((a) => ({ click: () => ask(String(a.id)) })) : []) }, XMLHttpRequest: { prototype: { open() {} } }, addEventListener() {}, navigator: { clipboard: { writeText: async (x) => { sent = x; } } },
     // The page's waits pass at once
     setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout };
   new Function(...Object.keys(names), `(${capture})("http://localhost:8000/", ${JSON.stringify(SITES)}, 4)`)(...Object.values(names));
   const button = (text) => nodes.find((n) => n.onclick && text.test(n.textContent)), tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-  return { seen, at(h) { hash = h; }, button, tick, said: (text) => nodes.some((n) => text.test(n.textContent)), async copy() { await button(/Copy/).onclick(); return sent; } };
+  return { seen, at(h) { hash = shown = h; }, had(id) { kept.add(id); }, button, tick, said: (text) => nodes.some((n) => text.test(n.textContent)), async copy() { await button(/Copy/).onclick(); return sent; } };
 }
 const p = open();
 p.button(/^Next: Agents/).onclick(); await p.tick();
 assert.match(p.button(/^Read 3 agents' gear/).textContent, /gear/);
 await p.button(/^Read 3/).onclick();
-assert.deepEqual(p.seen.filter((h) => /detail/.test(h)).map((h) => /roles\/(\d+)/.exec(h)[1]), ["1191", "1031", "9999", "9999"], "each agent's page once, and a second try for one that didn't load");
+assert.deepEqual(p.seen.filter((h) => /^agent/.test(h)), ["agent 1191", "agent 1031", "agent 9999"], "each agent once");
+assert.equal(p.seen.filter((h) => /detail/.test(h)).length, 1, "one page, and the rest from its pictures");
+
+// A slow account check, and a bookmark pressed on an agent's page that the site had already loaded
+{
+  const x = open(answers, () => null, 30); x.at("#/zzz/roles/1191/detail?role_id=1000000001&server=prod_gf_us"); x.had("1191"); x.had("1031");
+  x.button(/^Next: Agents/).onclick(); await x.tick(80);
+  x.at("#/zzz/roles/1191/detail?role_id=1000000001&server=prod_gf_us");
+  await x.button(/^Read 3/).onclick();
+  assert.deepEqual(JSON.parse(await x.copy()).details.map((a) => a.id), [1191, 1031], "both agents' gear came in");
+}
 
 // The list's page is asked for with the account the site's own address names, and the box says what it's doing
 {
@@ -58,7 +73,7 @@ assert.deepEqual(p.seen.filter((h) => /detail/.test(h)).map((h) => /roles\/(\d+)
 }
 
 // When HoYoLAB refuses, it stops at once. The next press goes on with the other agents
-const no = JSON.stringify({ retcode: 10101, message: "x", data: null }), first = api("info?id_list[]=1191&"), busy = open({ ...answers, [first]: no }), asked = () => busy.seen.filter((h) => /detail/.test(h)).map((h) => /roles\/(\d+)/.exec(h)[1]);
+const no = JSON.stringify({ retcode: 10101, message: "x", data: null }), first = api("info?id_list[]=1191&"), busy = open({ ...answers, [first]: no }), asked = () => busy.seen.filter((h) => /^agent/.test(h)).map((h) => h.slice(6));
 busy.button(/^Next: Agents/).onclick(); await busy.tick(); await busy.button(/^Read 3/).onclick();
 assert.deepEqual(asked(), ["1191"], "nothing more is asked after a refusal"); assert.ok(busy.said(/refused the last page \(code 10101\)/));
 await busy.button(/^Read 3/).onclick(); assert.deepEqual(asked().slice(0, 2), ["1191", "1031"]);

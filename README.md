@@ -84,7 +84,7 @@ The damage engine is `vendor/genshin-optimizer/zenless-engine.js`, about 2 MB, f
 - Kafka, Robin and Sunbringer have no formulas yet, and some W-Engines and Drive Disc sets are missing too. The damage table and the W-Engine comparison name them.
 - Modes, enemies and suggested squads are written by hand in `cycles.js`, `bonuses.js` and `squads.js`, with their sources at the top. Both modes change every two weeks. A cycle that isn't written down shows empty enemies.
 - Without a listed squad that fits, **Suggest a squad** tries teammates for the best damage dealers and keeps the mix with the most estimated damage. Code: `buildSquad` in `src/suggest.js`.
-- HoYoLAB brings every agent, but gear is on each agent's own page, so the bookmark opens those one after another. Endgame results aren't read. Code: `records.js`.
+- HoYoLAB brings every agent, but gear is on each agent's own page, so the bookmark opens one agent's page and presses the other agents' pictures there, one after another. Changing the address for each agent doesn't work: the site checks the account first and loads nothing between two agents. Endgame results aren't read. Code: `records.js`.
 - Public showcases come from Enka.Network, with W-Engines, Drive Discs and skill levels. Code: `src/games/zzz/enka.js` and `gear.js`, which works out Drive Disc values with the formulas in Enka's API-docs.
 - `people.js`, `gear-names.js` and `art.js` in that folder are generated. Run `node tools/update-zenless.mjs` after a new version.
 - The local servers and the public site's worker must forward Zenless without `?info`, which leaves the agents out.

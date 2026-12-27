@@ -70,7 +70,7 @@ export function capture(planner, sites, version) {
   }
 
   /* Zenless. The list has levels and Mindscapes, and each agent's own page has their gear. */
-  let whose = "", refused = false, code = 0;
+  let whose = "", refused = false, code = 0, lists = 0;
   const owner = (query) => (query.get("role_id") ? `?role_id=${encodeURIComponent(query.get("role_id"))}&server=${encodeURIComponent(query.get("server") || "")}` : "");
   /** The same from the page's address, or from what the page loaded before the bookmark was pressed. */
   function account() {
@@ -92,7 +92,7 @@ export function capture(planner, sites, version) {
     // The site's own links to these pages say whose they are. That stays here and isn't sent.
     whose = owner(query) || whose;
     const add = (key, now) => { const ids = new Set(now.map((a) => a.id)); out[key] = [...(out[key] || []).filter((a) => !ids.has(a.id)), ...now]; };
-    if (m[1] === "basic") out.avatars = d.avatar_list.map((a) => pick(a, ["id", "level", "rank"]));
+    if (m[1] === "basic") lists++, out.avatars = d.avatar_list.map((a) => pick(a, ["id", "level", "rank"]));
     else add("details", d.avatar_list.map((a) => ({
       ...pick(a, ["id", "level", "rank"]), weapon: a.weapon ? pick(a.weapon, ["id", "name", "level", "star", "rarity"]) : null,
       equip: (a.equip || []).map((e) => ({ ...pick(e, ["id", "level", "rarity", "equipment_type"]), equip_suit: pick(e.equip_suit, ["suit_id"]), main_properties: (e.main_properties || []).map(value), properties: (e.properties || []).map(value) })),
@@ -205,32 +205,46 @@ export function capture(planner, sites, version) {
   let slow = 0, stuck = false;
   /** Agents whose gear isn't here yet. */
   const bare = () => { const got = new Set((out.details || []).map((a) => a.id)); return zenless ? out.avatars.filter((a) => !got.has(a.id)) : []; };
-  /** Opens each agent's page in turn, as slowly as a quick reader would. Pressed again, it stops. If HoYoLAB refuses, it stops and asks for nothing more. */
-  let walking = false, blocked = false;
+  /**
+   * Opens one agent's page, then presses the others' pictures in the row at its top, as a
+   * reader would. Each press makes the site ask for that agent and nothing else. Changing the
+   * address instead makes it check the account and load the whole list again every time.
+   * Pressed again, it stops. If HoYoLAB refuses, it stops and asks for nothing more.
+   */
+  let walking = false, blocked = false, opened = "";
   const tried = new Set();
   async function walk() {
     if (walking) { walking = false; return; }
     const wait = (ms) => new Promise((done) => setTimeout(done, ms)), page = pages.find((p) => p.each);
+    // An answer that is on its way gets longer.
+    const until = async (ok) => { for (let i = 0; (i < 80 || (loading && i < 160)) && walking && !refused && !ok(); i++) await wait(250); return ok(); };
+    // One picture for each agent, in the order of the site's last list.
+    const row = () => { const all = [...document.querySelectorAll(".role-swiper .role-swiper-item")]; return location.hash === opened && all.length === out.avatars.length ? all : null; };
     let missed = 0;
     walking = true; blocked = refused = false; code = 0;
     if (bare().every((a) => tried.has(a.id))) tried.clear();
     for (let a; walking && (a = bare().find((x) => !tried.has(x.id)));) {
       tried.add(a.id); draw();
-      const got = () => !bare().some((x) => x.id === a.id), to = page.each.replace("{id}", a.id) + account(), between = page.hash + account();
-      // Straight from one agent to the next, the site keeps showing the first one. So it goes back to the list in between.
-      const visit = async () => {
-        if (location.hash !== between) { location.hash = between; await wait(300); for (let i = 0; i < 40 && walking && loading; i++) await wait(250); await wait(300); }
-        if (walking && !refused) location.hash = to;
-      };
-      await visit();
-      for (let i = 0; (i < 32 || (loading && i < 100)) && walking && !got() && !refused; i++) {
-        await wait(250);
-        if (i === 15 && !loading && !got() && !refused) await visit();
+      const got = () => !bare().some((x) => x.id === a.id), pictures = row();
+      if (pictures) {
+        pictures[out.avatars.findIndex((x) => x.id === a.id)].click();
+        // The site keeps what it loaded before and asks for nothing then, so a new page is next.
+        await wait(500);
+        if (loading || got()) await until(got);
+        if (!got()) opened = "";
+      } else {
+        // From one agent's address to another's the site loads nothing, so the list comes in between.
+        // It checks the account before it moves, and a new address before then would cancel the move.
+        const before = lists;
+        if (location.hash.split("?")[0] !== page.hash) { location.hash = page.hash + account(); await until(() => lists > before); await wait(500); }
+        if (walking && !refused && (lists > before || location.hash.split("?")[0] === page.hash)) { location.hash = opened = page.each.replace("{id}", a.id) + account(); await until(() => got() && (row() || !loading)); }
+        if (!got() && !row()) { blocked = walking; break; }
       }
       missed = got() ? 0 : missed + 1;
       if (refused || missed >= 3) { blocked = true; break; }
-      await wait(700);
+      await wait(1500);
     }
+    if (refused) blocked = true;
     walking = false; draw();
   }
   /** The page being opened: { p, since, long }. */
@@ -295,8 +309,8 @@ export function capture(planner, sites, version) {
     const waiting = !left.length ? bare().length : 0, all = out.avatars.length;
     if (waiting) {
       help.textContent = walking ? `Opening each agent's page. ${all - waiting} of ${all} done. Leave this tab open.`
-        : blocked ? `${refused ? `HoYoLAB refused the last page${code ? ` (code ${code})` : ""}. If it asks you to confirm something, do that. Otherwise wait a few minutes and go on` : "Three pages in a row didn't load. Go on to try again"}, or send what's ready. W-Engines and discs are here for ${all - waiting} of ${all} agents.`
-        : `Found ${all} agents. Their W-Engines, discs and skills are on each agent's own page. The button opens those one after another, which takes a few seconds each.`;
+        : blocked ? `${refused ? `HoYoLAB refused the last page${code ? ` (code ${code})` : ""}. If it asks you to confirm something, do that. Otherwise wait a few minutes and go on` : "HoYoLAB stopped answering. Wait a few minutes and go on"}, or send what's ready. W-Engines and discs are here for ${all - waiting} of ${all} agents.`
+        : `Found ${all} agents. Their W-Engines, discs and skills are on each agent's own page. The button opens those one after another, which takes about ${Math.max(1, Math.round(waiting / 25))} min.`;
       next.style.display = ""; next.textContent = walking ? "Stop" : `Read ${waiting} agent${waiting === 1 ? "'s" : "s'"} gear`; next.onclick = walk;
     }
     for (const b of [send, copy]) b.style.display = right && (left.length < pages.length || out.details?.length) ? "" : "none";

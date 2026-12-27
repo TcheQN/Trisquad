@@ -6,6 +6,13 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Zenless import reads every agent",
+    items: [
+      "**The Zenless import from HoYoLAB no longer stops after one agent.** It now goes through your agents on one page, one press at a time, and asks HoYoLAB for much less. Make the bookmark again to get this.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "W-Engine comparison for Zenless",
     items: [
       "**The Zenless import from HoYoLAB reads all your agents.** It opened a wrong page for the list, and stopped after a few agents. Make the bookmark again to get this.",

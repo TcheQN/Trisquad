@@ -142,6 +142,10 @@ Loaded or contacted while you use the planner:
 
 Cycle notes, bonus values, banner dates and income come from community guides. Each data file lists its own at the top: `src/games/hsr/data.js`, `src/games/hsr/bonuses.js`, `src/games/genshin/bonuses.js`, and `hsr.js`, `genshin.js` and `zzz.js` in `src/gacha/`.
 
+## Licence
+
+Trisquad's own code is under the MIT licence, in `LICENSE`. The projects listed above keep their own licences. Game names, text and art belong to HoYoverse and aren't covered.
+
 ## Known limits
 
 - Bonus values come from community guides. Check them against the game.

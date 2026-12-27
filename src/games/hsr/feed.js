@@ -184,8 +184,19 @@ async function lookUp(hashes) {
   return found;
 }
 
-/** Downloads the tables and returns { cycles, pending }. */
-export async function fetchCycles(serverNow, { names = {}, onProgress = () => {} } = {}) {
+/** The cycles live now, and with `ahead`, those that start within that many days. */
+function upTo(tables, names, serverNow, ahead) {
+  const now = buildCycles(tables, names, serverNow), missing = new Set(now.missing), all = [...now.cycles];
+  for (let d = 1; d <= ahead; d++) {
+    const later = buildCycles(tables, names, serverNow + d * 86400000);
+    later.missing.forEach((h) => missing.add(h));
+    all.push(...later.cycles.filter((c) => !all.some((x) => x.id === c.id && x.window.start === c.window.start)));
+  }
+  return { ...now, cycles: all, missing: [...missing] };
+}
+
+/** Downloads the tables and returns { cycles, pending, names }. */
+export async function fetchCycles(serverNow, { names = {}, onProgress = () => {}, ahead = 0 } = {}) {
   onProgress("Checking the game files…");
   const texts = await Promise.all(TABLES.map((n) => get(`ExcelOutput/${n}.json`)));
   let tables;
@@ -193,11 +204,11 @@ export async function fetchCycles(serverNow, { names = {}, onProgress = () => {}
   catch { throw new Error("The data source sent a file the planner can't read."); }
   let known = { ...NAMES, ...names }, result;
   try {
-    result = buildCycles(tables, known, serverNow);
+    result = upTo(tables, known, serverNow, ahead);
     if (result.missing.length) {
       onProgress("New names found. Downloading the text file, about 24 MB…");
       names = { ...names, ...(await lookUp(result.missing)) };
-      result = buildCycles(tables, { ...known, ...names }, serverNow);
+      result = upTo(tables, { ...known, ...names }, serverNow, ahead);
     }
   } catch (err) {
     if (err instanceof TypeError) throw new Error("The game files changed shape, so this update can't be read.");

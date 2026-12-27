@@ -22,19 +22,51 @@ export function resets(every, from, to, server) {
   return month(b) - month(a);
 }
 
-/** Jade and passes earned between `now` and `until`. `s` holds the user's income choices. */
-export function income(data, s, now, until, server) {
-  const got = { jade: 0, passes: 0 };
-  if (until <= now) return got;
-  const add = (x, times = 1) => { got.jade += (x.jade || 0) * times; got.passes += (x.passes || 0) * times; };
-  const inc = data.income, versionEnd = moment(inc.versionEnd, server);
-  for (const r of inc.recurring) if (s.recurring[r.id] ?? r.on) add(r, resets(r.every, now, until, server));
-  add({ jade: s.steady ?? inc.steady.jade }, (until - now) / DAY / inc.versionDays);
+/** What is still to collect of a one-time reward. `left` holds the user's amounts, by reward. */
+export function remaining(o, left = {}) {
+  const part = (k) => (o[k] ? Math.min(o[k], Math.max(0, left[o.id]?.[k] ?? o[k])) : 0);
+  return { jade: part("jade"), passes: part("passes") };
+}
+
+/**
+ * Where income between `now` and `until` comes from. `s` holds the user's choices.
+ * Returns [{ group, label, how, jade, passes, src, own }]. `src` names one of the
+ * game's `sources`, and `own` is true when the amount is the user's own number.
+ */
+export function earnings(data, s, now, until, server) {
+  const out = [];
+  if (until <= now) return out;
+  const inc = data.income, versionEnd = moment(inc.versionEnd, server), days = (until - now) / DAY;
+  const amount = (x) => [x.jade && `${x.jade.toLocaleString("en-US")} ${data.money}`, x.passes && `${x.passes} ${data.pass[x.passes === 1 ? 0 : 1]}`].filter(Boolean).join(" and ");
+  const add = (group, x, times, how, more = {}) => {
+    const row = { group, label: x.label, jade: (x.jade || 0) * times, passes: (x.passes || 0) * times, how, src: x.src, note: x.note, ...more };
+    if (row.jade || row.passes) out.push(row);
+  };
+  for (const r of inc.recurring) {
+    const n = resets(r.every, now, until, server);
+    if (s.recurring[r.id] ?? r.on) add("Repeats", r, n, `${n} ${r.every}${n === 1 ? "" : "s"} × ${amount(r)}`);
+  }
+  const own = s.steady !== undefined && s.steady !== inc.steady.jade, steady = { ...inc.steady, label: inc.steady.name, jade: s.steady ?? inc.steady.jade };
+  const share = (n, x) => `${Math.round(n)} day${Math.round(n) === 1 ? "" : "s"}, at ${amount(x)} per ${inc.versionDays}-day version`;
+  add("Repeats", steady, days / inc.versionDays, share(days, steady), { own });
   if (now < versionEnd) {
-    for (const o of inc.oneOff) if ((s.oneOff[o.id] ?? o.on) && (!o.from || moment(o.from, server) <= until) && (!o.until || moment(o.until, server) > now)) add(o);
+    for (const o of inc.oneOff) if ((s.oneOff[o.id] ?? o.on) && (!o.from || moment(o.from, server) <= until) && (!o.until || moment(o.until, server) > now)) {
+      const x = remaining(o, s.left), all = x.jade === (o.jade || 0) && x.passes === (o.passes || 0);
+      add(`Version ${inc.version}`, { ...o, ...x }, 1, all ? "once" : `${amount(x)} left of ${amount(o)}`);
+    }
   }
   const laterDays = Math.max(0, until - Math.max(now, versionEnd)) / DAY;
-  add({ jade: s.laterJade ?? inc.later.jade, passes: s.laterPasses ?? inc.later.passes }, laterDays / inc.versionDays);
+  for (const [key, id, label] of [["jade", "laterJade", `Event ${data.money}`], ["passes", "laterPasses", `Free ${data.pass[1]}`]]) {
+    const x = { label, [key]: s[id] ?? inc.later[key] };
+    add("Later versions", x, laterDays / inc.versionDays, share(laterDays, x), { guess: true, own: s[id] !== undefined && s[id] !== inc.later[key] });
+  }
+  return out;
+}
+
+/** Jade and passes earned between `now` and `until`. */
+export function income(data, s, now, until, server) {
+  const got = { jade: 0, passes: 0 };
+  for (const x of earnings(data, s, now, until, server)) { got.jade += x.jade; got.passes += x.passes; }
   return got;
 }
 

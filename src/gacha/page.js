@@ -1,23 +1,19 @@
 // The gacha planner page: banners, savings, income and the odds of a plan.
 // Each game's banners and rules live in their own file and are listed here.
 import { SERVERS, guessServer, serverOfUid, timeLeft } from "../endgame.js";
+import { img } from "../icons.js";
 import { getUid, setUid } from "../uids.js";
-import { GENSHIN } from "./genshin.js";
+import { byMonth, byPity, columns, watch } from "./charts.js";
 import { command, fetchOfficial } from "./game-link.js";
-import { fetchStarDb, join, pack, readFile, summarize, unpack } from "./history.js";
-import { HSR } from "./hsr.js";
-import { ZZZ } from "./zzz.js";
-import { inTimeOrder, income, moment, mustPrecede, rolls, simulate } from "./math.js";
+import { fetchStarDb, readFile, summarize } from "./history.js";
+import { earnings, inTimeOrder, income, moment, mustPrecede, remaining, rolls, simulate } from "./math.js";
+import { picture } from "./pictures.js";
+import { DATA, history, joined, keep, names, poolLabel, save, saved, sourcesOf, store } from "./saved.js";
 
-const DATA = { hsr: HSR, genshin: GENSHIN, zzz: ZZZ };
-const STORE_KEY = "gacha-planner:v1";
 // HoYoverse's history address refuses requests from a public site's pages. Sending
 // them through a server would hand it players' keys, so only the local app has this.
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 
-function load() {
-  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
-}
 /** The squad planner's server choice, read only, as a first guess. */
 function squadServer() {
   try {
@@ -27,24 +23,17 @@ function squadServer() {
 }
 
 export function createPage({ root, game, esc }) {
-  const store = load();
-  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* storage unavailable */ } };
   const data = () => DATA[game().id];
   const top = () => data().top || "5-star";
-  const mine = () => {
-    const s = (store[game().id] ||= {});
-    for (const k of ["wallet", "pity", "sure", "recurring", "oneOff"]) s[k] ||= {};
-    for (const k of ["plan", "custom"]) s[k] ||= [];
-    return s;
-  };
+  const mine = () => saved(game().id);
   const server = () => store.server || squadServer() || guessServer(-new Date().getTimezoneOffset() / 60);
   const $ = (sel) => root.querySelector(sel);
   const num = (n) => Math.round(n).toLocaleString("en-US");
   const rollCount = (n, more = "") => `${num(n)} ${more}${n === 1 ? data().roll : data().rolls}`;
   /** What an import found, waiting for the user to accept it. */
   let found = null, importOpen = false, importNote = "", busy = 0, linkOpen = false;
-  const names = (list) => new Intl.ListFormat("en").format(list);
-  const sourcesOf = (h) => h?.sources || (h ? [h.source] : []);
+  /** The date picked for the breakdown, and the banner type picked for the history. Null means the usual one. */
+  let upTo = null, pool = null;
   const when = (ms) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const date = (ms) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const percent = (p, certain) => (p >= 0.995 && !certain ? "over 99%" : p > 0 && p < 0.005 ? "under 1%" : `${Math.round(p * 100)}%`);
@@ -80,7 +69,9 @@ export function createPage({ root, game, esc }) {
     const about = b.estimated ? "about " : "";
     const time = !live ? `Opens ${about}${b.estimated ? date(b.start) : when(b.start)}, closes ${about}${b.estimated ? date(b.end) : when(b.end)}`
       : b.end === null ? "Open, no end date" : `Closes ${when(b.end)}, ${timeLeft(b.end - now)} left`;
+    const art = b.items.map((i, n) => img(picture(game().id, { id: i.pic, name: i.name }, true), { cls: n ? "gp-arm" : "gp-art", size: n ? 60 : 124, name: i.name.replace(" •", "") })).join("");
     return `<article class="gp-card ${live ? "live" : ""}">
+      <div class="gp-pics">${art}</div>
       <header><h4>${esc(b.items[0].name)}</h4>${b.estimated ? '<span class="gp-tag">Dates not official</span>' : ""}
         ${b.custom ? `<button class="gp-link" data-gp="uncustom" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.items[0].name)}">Delete</button>` : ""}</header>
       <p class="gp-sub">${esc([b.items[0].about, b.version].filter(Boolean).join(" · "))}</p>
@@ -136,12 +127,43 @@ export function createPage({ root, game, esc }) {
       ${inc.recurring.map((r) => check(`gp-r-${r.id}`, `${r.label}: ${amount(r)} a ${r.every}`, s.recurring[r.id] ?? r.on, `data-gp="recurring" data-id="${r.id}"`)).join("")}
       <div class="gp-fields">${number("gp-steady", inc.steady.label, s.steady ?? inc.steady.jade, 'data-gp="amount" data-id="steady"')}</div>
       <p class="hint">${esc(inc.steady.hint)}</p>
-      ${live ? `<h3>Still to collect in ${esc(inc.version)}</h3><p class="hint">Tick what you haven't collected yet.</p>
-        ${inc.oneOff.filter((o) => !o.until || moment(o.until, server()) > Date.now()).map((o) => check(`gp-o-${o.id}`, `${o.label}: ${amount(o)}`, s.oneOff[o.id] ?? o.on, `data-gp="oneOff" data-id="${o.id}"`)).join("")}` : ""}
+      ${live ? `<h3>Still to collect in ${esc(inc.version)}</h3><p class="hint">Tick what you haven't collected yet. If you've collected part of it, set how much is left.</p>
+        ${inc.oneOff.filter((o) => !o.until || moment(o.until, server()) > Date.now()).map((o) => {
+          const on = s.oneOff[o.id] ?? o.on, left = remaining(o, s.left);
+          return `<div class="gp-one">${check(`gp-o-${o.id}`, `${o.label}: ${amount(o)}`, on, `data-gp="oneOff" data-id="${o.id}"`)}
+            <div class="gp-left" id="gp-l-${o.id}" ${on ? "" : "hidden"}>${[["jade", d.money], ["passes", d.pass[1]]].filter(([k]) => o[k]).map(([k, unit]) =>
+              `<label for="gp-l-${o.id}-${k}"><input id="gp-l-${o.id}-${k}" type="number" inputmode="numeric" min="0" max="${o[k]}" step="1" value="${left[k]}" data-gp="left" data-id="${o.id}" data-unit="${k}" aria-label="${esc(`${o.label}: ${unit} left`)}"> of ${num(o[k])} ${esc(unit)} left</label>`).join("")}</div></div>`;
+        }).join("")}` : ""}
       <h3>Later versions</h3>
       <div class="gp-fields">${number("gp-laterJade", `Event ${d.money} per version`, s.laterJade ?? inc.later.jade, 'data-gp="amount" data-id="laterJade"')}
         ${number("gp-laterPasses", `Free ${d.pass[1]} per version`, s.laterPasses ?? inc.later.passes, 'data-gp="amount" data-id="laterPasses"')}</div>
       <p class="hint">These two are guesses based on ${esc(inc.version)}.</p>`;
+  }
+
+  /** Where the rolls for one date come from, with the source of each amount. */
+  function breakdown(rows, ends, list) {
+    const d = data(), s = mine(), now = Date.now();
+    if (!ends.length) return "";
+    const until = ends.includes(upTo) ? upTo : ends.includes(rows[0]?.end) ? rows[0].end : ends[ends.length - 1];
+    const have = d.wallet.map((w) => ({ group: "Saved", label: w.label, own: true, have: s.wallet[w.id] || 0, jade: w.jade ? s.wallet[w.id] || 0 : 0, passes: w.jade ? 0 : Math.floor((s.wallet[w.id] || 0) / w.per), how: w.per > 1 ? `${num(s.wallet[w.id] || 0)}, at ${w.per} each` : "" })).filter((w) => w.have);
+    const all = [...have, ...earnings(d, s, now, until, server())], total = rollsBy(until);
+    const worth = (x) => x.passes + x.jade / d.jadePerRoll;
+    const one = (n) => (n > 0 && n < 0.05 ? "<0.1" : n.toLocaleString("en-US", { maximumFractionDigits: 1 }));
+    const from = (x) => {
+      if (x.own) return x.group === "Saved" ? "" : "Your number";
+      if (x.guess) return `A guess based on ${esc(d.income.version)}, no source`;
+      const [name, url] = d.sources[x.src];
+      return `Source: <a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`;
+    };
+    const row = (x) => `<tr><th scope="row">${esc(x.label)}<small>${[x.how && esc(x.how), from(x), x.note && !x.own && esc(x.note)].filter(Boolean).join(" · ")}</small></th>
+      <td class="gp-n">${x.jade ? `${num(x.jade)}` : ""}</td><td class="gp-n">${one(worth(x))}</td></tr>`;
+    return `<div class="gp-break"><h3>Where they come from</h3>
+      <label class="f" for="gp-until"><span>Counted up to</span><select id="gp-until" data-gp="until">${ends.map((t) => `<option value="${t}" ${t === until ? "selected" : ""}>${list.some((b) => b.end === t && b.estimated) ? "About " : ""}${date(t)}, ${esc(list.filter((b) => b.end === t).map((b) => b.items[0].name).join(", "))}</option>`).join("")}</select></label>
+      <table class="gp-table"><thead><tr><th scope="col">From</th><th scope="col" class="gp-n">${esc(d.money[0].toUpperCase() + d.money.slice(1))}</th><th scope="col" class="gp-n">${esc(d.rolls[0].toUpperCase() + d.rolls.slice(1))}</th></tr></thead>
+      ${[...new Set(all.map((x) => x.group))].map((g) => { const part = all.filter((x) => x.group === g);
+        return `<tbody><tr class="gp-group-row"><th scope="rowgroup">${esc(g)}</th><td class="gp-n">${num(part.reduce((n, x) => n + x.jade, 0))}</td><td class="gp-n">${one(part.reduce((n, x) => n + worth(x), 0))}</td></tr>${part.map(row).join("")}</tbody>`; }).join("")}
+      <tfoot><tr><th scope="row">Total<small>Rounded down to whole ${esc(d.rolls)}</small></th><td class="gp-n">${num(all.reduce((n, x) => n + x.jade, 0))}</td><td class="gp-n">${num(total)}</td></tr></tfoot></table>
+      <p class="hint">${d.jadePerRoll} ${esc(d.money)} make one ${esc(d.roll)}. Change what counts under What you'll earn. The sources are player guides, not HoYoverse, read on ${esc(d.asOf)}.</p></div>`;
   }
 
   function renderResults() {
@@ -161,7 +183,7 @@ export function createPage({ root, game, esc }) {
         const r = res.targets[i], short = r.p90 - caps[i], p = d.pools[t.pool];
         const up = i > 0 && !mustPrecede(rows[i - 1], t), down = i < rows.length - 1 && !mustPrecede(t, rows[i + 1]);
         const by = t.end === null ? `by ${date(last)}, the last date listed` : `by ${t.banner.estimated ? "about " : ""}${date(t.end)}`;
-        return `<li><header><h4>${esc(t.name)}</h4><b class="gp-chance ${r.chance >= 0.8 ? "good" : r.chance >= 0.5 ? "" : "low"}">${percent(r.chance, caps[i] >= r.worst)}</b></header>
+        return `<li><header><h4>${img(picture(game().id, { id: t.pic, name: t.name }), { cls: "gp-face", size: 36, name: t.name.replace(" •", "") })}${esc(t.name)}</h4><b class="gp-chance ${r.chance >= 0.8 ? "good" : r.chance >= 0.5 ? "" : "low"}">${percent(r.chance, caps[i] >= r.worst)}</b></header>
           <div class="gp-bar" aria-hidden="true"><i style="width:${(r.chance * 100).toFixed(1)}%"></i></div>
           <p>You'll have <b>${rollCount(caps[i])}</b> in total ${by}. ${i ? "Everything down to here" : "This"} takes ${num(r.p50)} or fewer half the time, and ${num(r.p90)} or fewer nine times in ten.</p>
           <p class="${short > 0 ? "gp-short" : "gp-ok"}">${short > 0 ? `${rollCount(short, "more ")} (${num(short * d.jadePerRoll)} ${d.money}) would ${i ? "get you everything down to here" : "get you this"} nine times in ten.` : "Your rolls cover at least nine times in ten."}</p>
@@ -185,7 +207,8 @@ export function createPage({ root, game, esc }) {
         const closing = list.filter((b) => b.end === t), n = rollsBy(t);
         return line(`${closing.some((b) => b.estimated) ? "About " : ""}${date(t)}`, `${closing.map((b) => b.items[0].name).join(", ")} close${closing.length === 1 ? "s" : ""}`, n, `+${num(n - have)}`);
       }).join("")}</tbody></table>
-      <p class="hint">Totals if you spend nothing before that date.</p>`;
+      <p class="hint">Totals if you spend nothing before that date.</p>
+      ${breakdown(rows, ends, list)}`;
     if (focus && document.activeElement?.id !== focus) {
       const el = document.getElementById(focus);
       if (el && root.contains(el)) el.focus();
@@ -197,8 +220,8 @@ export function createPage({ root, game, esc }) {
     root.hidden = !importOpen;
     $("#gp-import-open").setAttribute("aria-expanded", String(importOpen));
     if (!importOpen) return;
-    const p = found?.profiles[found.pick], next = p && joined(p), sum = p && summarize(next, cfg, data().pools);
-    const label = (id) => data().pools[id]?.label || cfg.extra[id];
+    const p = found?.profiles[found.pick], next = p && joined(game().id, p), sum = p && summarize(next, cfg, data().pools);
+    const label = (id) => poolLabel(game().id, id);
     const last = sum && Math.max(...Object.values(sum).map((x) => x.last || 0));
     root.innerHTML = `<h2>Import your ${esc(data().roll)} history</h2>
       ${p ? `<p>Found in ${esc(found.source)}: ${rollCount(Object.values(p.pools).reduce((n, x) => n + x.length, 0))}.${!next.kept ? "" : next.added ? ` ${num(next.added)} ${next.added === 1 ? "is" : "are"} new. Your history from ${esc(names(sourcesOf(mine().history)))} is kept, and ${next.added === 1 ? "it's" : "they're"} added to it.` : ` None are new: you already have them from ${esc(names(sourcesOf(mine().history)))}.`}</p>
@@ -231,23 +254,34 @@ export function createPage({ root, game, esc }) {
   }
 
   function renderHistory() {
-    const h = mine().history, root = $("#gp-history"), d = data();
+    const h = history(game().id), root = $("#gp-history"), d = data();
     root.hidden = !h;
     if (!h) return;
-    const word = { won: "won", lost: "lost", guaranteed: "guaranteed" };
+    const ids = Object.keys(h.pools), word = { won: "won", lost: "lost", guaranteed: "guaranteed" };
+    if (!ids.includes(pool)) pool = ids.find((id) => d.pools[id]) || ids[0];
+    const x = h.pools[pool], rule = d.pools[pool], hard = rule?.hard || 90, year = (t) => new Date(t).getFullYear();
+    const Rolls = d.rolls[0].toUpperCase() + d.rolls.slice(1), won = x.fives.filter((f) => f.result === "won").length, lost = x.fives.filter((f) => f.result === "lost").length;
+    const sound = x.fives.filter((f) => !f.off), off = x.fives.filter((f) => f.off);
+    const mean = sound.length ? sound.reduce((n, f) => n + f.pity, 0) / sound.length : 0;
+    const stat = (k, v) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`;
+    const months = h.pulls && byMonth(h.pulls[pool]), tops = (n) => `${n} ${top()}${n === 1 ? "" : "s"}`;
+    const wasOpen = new Set([...root.querySelectorAll("details[open]")].map((e) => e.dataset.keep));
     root.innerHTML = `<h2>Your ${esc(d.roll)} history</h2>
-      ${Object.entries(h.pools).map(([id, x]) => {
-        const rule = d.pools[id], won = x.fives.filter((f) => f.result === "won").length, lost = x.fives.filter((f) => f.result === "lost").length;
-        const sound = x.fives.filter((f) => !f.off), off = x.fives.filter((f) => f.off);
-        const mean = sound.length ? sound.reduce((n, f) => n + f.pity, 0) / sound.length : 0;
-        const stat = (k, v) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`;
-        return `<h3>${esc(rule?.label || d.history.extra[id])}</h3><dl class="gp-stats">${stat(d.rolls[0].toUpperCase() + d.rolls.slice(1), num(x.total))}${stat(`${top()}s`, num(x.fives.length))}
-          ${mean ? stat("Average pity", mean.toFixed(1)) : ""}${rule && won + lost ? stat(`${rule.contest} won`, `${won} of ${won + lost}`) : ""}</dl>
-          ${off.length ? `<p class="hint">Your history is missing ${esc(d.rolls)}, or has some twice, before ${off.map((f) => `${esc(f.name)} on ${date(f.time)}, ${new Date(f.time).getFullYear()}`).join("; ")}. The average leaves ${off.length === 1 ? "that one" : "those"} out.</p>` : ""}
-          ${x.fives.length ? `<details class="gp-fives"><summary>${esc(top())}s, newest first</summary><ol>${x.fives.slice().reverse().map((f) =>
-            `<li><span>${esc(f.name)}<small>${date(f.time)}, ${new Date(f.time).getFullYear()}</small></span><span class="gp-n">${f.off ? "?" : f.pity}${f.result ? `<small class="${f.result === "lost" ? "gp-short" : ""}">${word[f.result]}</small>` : ""}</span></li>`).join("")}</ol></details>` : ""}`;
-      }).join("")}
-      <p class="hint">From ${esc(names(sourcesOf(h)))}, imported ${date(h.at)}. Your oldest ${esc(d.rolls)} may not be in it. <button class="gp-link" data-gp="forget">Delete this history</button></p>`;
+      ${ids.length > 1 ? `<label class="f gp-pool" for="gp-pool"><span>Banner type</span><select id="gp-pool" data-gp="pool">${ids.map((id) => `<option value="${id}" ${id === pool ? "selected" : ""}>${esc(poolLabel(game().id, id))}</option>`).join("")}</select></label>` : ""}
+      <dl class="gp-stats">${stat(Rolls, num(x.total))}${stat(`${top()}s`, num(x.fives.length))}
+        ${mean ? stat("Average pity", mean.toFixed(1)) : ""}${rule && won + lost ? stat(`${rule.contest} won, ${Math.round(won / (won + lost) * 100)}%`, `${won} of ${won + lost}`) : ""}</dl>
+      ${months ? columns("gp-by-month", `${Rolls} per ${months.every}`, months.bars.map((b) => ({ ...b, tip: `${b.label}: ${rollCount(b.n)}, ${tops(b.tops)}`, cells: b.n ? [b.label, num(b.n), num(b.tops)] : null })), [months.every === "month" ? "Month" : "Quarter", Rolls, `${top()}s`], esc)
+        : `<p class="hint">Import again to see ${esc(d.rolls)} per month.</p>`}
+      ${sound.length ? columns("gp-by-pity", `How many ${d.rolls} each ${top()} took`, byPity(x.fives, hard).map((b) => ({ ...b, tip: `${b.label.replace("rolls", d.rolls)}: ${tops(b.n)}`, cells: [b.label.replace(" rolls", ""), num(b.n)] })), [Rolls, `${top()}s`], esc) : ""}
+      ${off.length ? `<p class="hint">Your history is missing ${esc(d.rolls)}, or has some twice, before ${off.map((f) => `${esc(f.name)} on ${date(f.time)}, ${year(f.time)}`).join("; ")}. The average and the graph leave ${off.length === 1 ? "that one" : "those"} out.</p>` : ""}
+      ${x.fives.length ? `<details class="gp-fives" data-keep="fives" open><summary>${esc(top())}s, newest first</summary><ol>${x.fives.slice().reverse().map((f) =>
+        `<li>${img(picture(game().id, f), { cls: "gp-face", size: 36, name: f.name })}<span>${esc(f.name)}<small>${date(f.time)}, ${year(f.time)}</small></span>
+          <span class="gp-bar" aria-hidden="true"><i style="width:${f.off ? 0 : Math.min(100, f.pity / hard * 100).toFixed(1)}%"></i></span>
+          <span class="gp-n">${f.off ? "?" : f.pity}${f.result ? `<small class="${f.result === "lost" ? "gp-short" : ""}">${word[f.result]}</small>` : ""}</span></li>`).join("")}</ol></details>` : ""}
+      <p class="hint">From ${esc(names(h.sources))}, imported ${date(h.at)}. Your oldest ${esc(d.rolls)} may not be in it. <button class="gp-link" data-gp="forget">Delete this history</button></p>`;
+    const list = $("#gp-history .gp-fives");
+    if (list && root.dataset.drawn && !wasOpen.has("fives")) list.open = false;
+    root.dataset.drawn = "1";
   }
 
   function render() {
@@ -264,22 +298,10 @@ export function createPage({ root, game, esc }) {
         <div class="gp-col"><section class="panel" id="gp-banners"></section><section class="panel" id="gp-inputs"></section></div>
         <div class="gp-col"><section class="panel" id="gp-plan" aria-live="off"></section><section class="panel" id="gp-rolls"></section><section class="panel" id="gp-history" hidden></section></div>
       </div></div>`;
-    if (shown !== game().id) { shown = game().id; found = null; importOpen = false; importNote = ""; busy = 0; linkOpen = false; }
+    if (shown !== game().id) { shown = game().id; found = null; importOpen = false; importNote = ""; busy = 0; linkOpen = false; upTo = pool = null; }
     renderImport(); renderBanners(); renderInputs(); renderResults(); renderHistory();
   }
   let shown = null;
-
-  /** What the saved history becomes with a found one added: { pools, kept, added, warn }. */
-  function joined(p) {
-    const h = mine().history, here = names(sourcesOf(h)), rolled = data().rolls;
-    if (!h) return { pools: p.pools };
-    if (!h.pulls) return { pools: p.pools, warn: `Your saved history is from an older version of the planner, so this replaces it. To keep older ${rolled}, cancel and import from ${here} again first.` };
-    const all = join(unpack(h.pulls), p.pools);
-    if ((h.uid && p.uid && h.uid !== p.uid) || all.other) return { pools: p.pools, warn: `This looks like a different account from the history you have from ${here}. Using it replaces that history.` };
-    const label = (id) => data().pools[id]?.label || data().history.extra[id];
-    return { pools: all.pools, kept: true, added: all.added,
-      warn: all.gaps.length ? `Some ${rolled} may be missing between the two histories in ${names(all.gaps.map(label))}, so check the pity and the guarantee there.` : "" };
-  }
 
   /** Runs a reader and shows what it found. Ignores it if the game or import changed meanwhile. */
   let turn = 0;
@@ -297,19 +319,16 @@ export function createPage({ root, game, esc }) {
   }
 
   function useFound() {
-    const s = mine(), p = found.profiles[found.pick], next = joined(p), pools = summarize(next, data().history, data().pools);
-    for (const [id, rule] of Object.entries(data().pools)) {
-      if (!pools[id]) continue;
-      s.pity[id] = Math.min(pools[id].pity, rule.hard - 1);
-      if (!rule.resets) s.sure[id] = pools[id].sure;
-    }
-    s.history = { sources: [...new Set([...(next.kept ? sourcesOf(s.history) : []), found.source])], at: Date.now(), pools,
-      uid: p.uid || (next.kept && s.history.uid) || "", pulls: pack(next.pools) };
+    keep(game().id, found.source, found.profiles[found.pick]);
     found = null; importOpen = false; linkOpen = false; importNote = "";
-    save(); render(); $("#gp-import-open").focus();
+    render(); $("#gp-import-open").focus();
   }
 
   /* ---------- events ---------- */
+
+  watch(root);
+  // Settings can import too.
+  addEventListener("gacha-history", () => { if (root.querySelector("#gp-history")) render(); });
 
   const whole = (el) => Math.min(Number(el.max) || 9999999, Math.max(0, Math.floor(Number(el.value) || 0)));
 
@@ -341,11 +360,19 @@ export function createPage({ root, game, esc }) {
     const t = e.target, a = t.dataset?.gp, id = t.dataset?.id, s = mine();
     if (!a) return;
     if (a === "file") { const file = t.files[0]; if (file) bring(async () => readFile(await file.text(), data().history), "Reading the file…"); return; }
+    if (a === "until") { upTo = Number(t.value); renderResults(); return; }
+    if (a === "pool") { pool = t.value; renderHistory(); $("#gp-pool").focus(); return; }
     if (a === "profile") { found.pick = Number(t.value); renderImport(); $("#gp-profile").focus(); return; }
     if (a === "server") { store.server = t.value; save(); render(); $("#gp-server").focus(); return; }
     if (a === "wallet" || a === "pity") s[a][id] = t.value = whole(t);
     else if (a === "amount") s[id] = t.value = whole(t);
-    else if (a === "sure" || a === "recurring" || a === "oneOff") s[a][id] = t.checked;
+    else if (a === "sure" || a === "recurring" || a === "oneOff") { s[a][id] = t.checked; if (a === "oneOff") $(`#gp-l-${id}`).hidden = !t.checked; }
+    else if (a === "left") {
+      // An emptied box goes back to the full amount.
+      const n = t.value === "" ? Number(t.max) : whole(t);
+      t.value = n;
+      if (n < Number(t.max)) (s.left[id] ||= {})[t.dataset.unit] = n; else if (s.left[id]) delete s.left[id][t.dataset.unit];
+    }
     else if (a === "measured") s.measured = t.checked;
     else if (a === "copies") setPlan(plan(banners()).map((r) => (r.id === id ? { ...r, copies: Number(t.value) } : r)));
     else return;

@@ -12,7 +12,11 @@ import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-UID = re.compile(r"/api/hsr/uid/(\d{9,10})")
+# The only lookups that are forwarded. Star Rail's answer includes the showcase.
+# The other two ask for the profile alone.
+ENKA = {"hsr": "https://enka.network/api/hsr/uid/{}", "zzz": "https://enka.network/api/zzz/uid/{}?info",
+        "genshin": "https://enka.network/api/uid/{}?info"}
+UID = re.compile(r"/api/(hsr|zzz|genshin)/uid/(\d{9,10})")
 CACHE_SECONDS = 60
 cache = {}
 
@@ -34,7 +38,7 @@ class Handler(SimpleHTTPRequestHandler):
         match = UID.fullmatch(self.path)
         if not match:
             return self.reply(400, b'{"error":"bad request"}')
-        self.reply(*fetch_showcase(match.group(1)))
+        self.reply(*fetch_player(*match.groups()))
 
     def reply(self, status, body):
         self.send_response(status)
@@ -44,12 +48,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def fetch_showcase(uid):
-    hit = cache.get(uid)
+def fetch_player(game, uid):
+    hit = cache.get((game, uid))
     if hit and time.time() - hit[0] < CACHE_SECONDS:
         return 200, hit[1]
     request = urllib.request.Request(
-        f"https://enka.network/api/hsr/uid/{uid}", headers={"User-Agent": "SquadPlanner/1.0"})
+        ENKA[game].format(uid), headers={"User-Agent": "SquadPlanner/1.0"})
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             body = response.read()
@@ -57,7 +61,7 @@ def fetch_showcase(uid):
         return error.code, b'{"error":"enka"}'
     except OSError:
         return 502, b'{"error":"could not reach enka.network"}'
-    cache[uid] = (time.time(), body)
+    cache[game, uid] = (time.time(), body)
     return 200, body
 
 

@@ -70,7 +70,7 @@ export function createRoster(ctx) {
     $("#roster").innerHTML = `
       <div class="imports">
         ${g.importRecords ? `<div class="hoyo"><div><b>${state.hoyolab ? "Update your characters" : "Import all your characters"}</b><span>${state.hoyolab ? `Saved in this browser. Last updated ${esc(new Date(state.hoyolab).toLocaleString())}.` : "From your HoYoLAB battle records, with stats, light cones and relics."}</span></div>
-          <button class="btn" data-action="hoyolab">${state.hoyolab ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button></div>` : ""}
+          <span class="acts"><button class="btn" data-action="hoyolab">${state.hoyolab ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>${state.hoyolab ? ' <button class="btn ghost" data-action="hoyolab-status">What\'s missing</button>' : ""}</span></div>` : ""}
         <form class="import" id="import-form">
           <label class="f" for="uid"><span>Or import your public showcase by UID</span><input id="uid" inputmode="numeric" autocomplete="off" placeholder="9 or 10 digit UID" value="${esc(getUid(state.gameId))}"></label>
           <button class="btn ghost" type="submit">Import</button></form>
@@ -99,14 +99,14 @@ export function createRoster(ctx) {
     const mine = entry(openId), r = { ...g.defaults, ...mine }, pct = (v) => Math.round(v * 1000) / 10;
     const field = (key, label, v, step = 1) => `<label class="f" for="r-${key}"><span>${label}</span><input id="r-${key}" data-action="stat" data-id="${esc(c.id)}" data-k="${key}" type="number" step="${step}" value="${v}"></label>`;
     const sheet = Object.entries(r.gear?.sheet || {}), real = g.formulas && r.gear?.relics?.length;
-    box.innerHTML = `<header class="chead r${c.rarity || 5}">${img(g.icons.portrait(c, mine), { cls: "portrait", size: 150, name: c.name })}
-        <div><h2 id="h-char">${esc(c.name)}</h2><p>${el(c.element, 26)} ${esc(c.element)} ${img(g.icons.type(g.typeOf(c)), { cls: "ic white", size: 26, name: " " })} ${esc(g.typeOf(c))}</p>
-        <p>${"★".repeat(c.rarity || 5)} · ${ROLES[g.roleOf(c)]}${mine ? ` · Level ${r.level} · Eidolon ${r.eidolon || 0}` : ""}</p></div>
-        <button class="btn ghost" data-ro="close">Close</button></header>
+    const info = `<h2 id="h-char">${esc(c.name)}</h2><p>${el(c.element, 26)} ${esc(c.element)} ${img(g.icons.type(g.typeOf(c)), { cls: "ic white", size: 26, name: " " })} ${esc(g.typeOf(c))}</p>
+        <p>${"★".repeat(c.rarity || 5)} · ${ROLES[g.roleOf(c)]}${mine ? ` · Level ${r.level} · Eidolon ${r.eidolon || 0}` : ""}</p>`;
+    box.innerHTML = `${ctx.art.html(`${state.gameId}:${c.id}`, c.rarity || 5, g.icons.splash(c, mine), info, img(g.icons.portrait(c, mine), { cls: "portrait", size: 150, name: c.name }))}
       ${mine ? `<div class="cbody">
         ${sheet.length ? `<h3>Stats</h3><ul class="sheet">${sheet.map(([k, v]) => `<li>${img(g.icons.stat(k), { cls: "ic white", size: 20, name: " " })}<span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : ""}
         <h3>Light cone and relics</h3>${relics(r.gear)}
         ${ctx.bestRelics(c.id)}
+        ${ctx.upgrades?.(c.id) || ""}
         <details ${sheet.length || real ? "" : "open"}><summary>${real ? "Correct a stat for the damage estimate" : "Values used in the damage estimate"}</summary><div class="fields">
           ${field("level", "Level", r.level)}${field("atk", "ATK", r.atk)}${field("critRate", "Crit rate %", pct(r.critRate), "any")}${field("critDmg", "Crit DMG %", pct(r.critDmg), "any")}
           ${real ? "" : `${field("dmgBoost", "DMG boost %", pct(r.dmgBoost), "any")}${field("mult", "Hit mult %", pct(r.mult), "any")}${field("hits", "Hits / rotation", r.hits)}
@@ -114,6 +114,7 @@ export function createRoster(ctx) {
           <p class="hint">${real ? `The estimate already counts skills, the light cone and set effects. ${sheet.length ? "These are the stats on the character's screen." : "These came without light cone and set effects, and the estimate adds those. If you change one, type the value from the character's screen."}` : "Hit mult and hits are placeholders until you change them. Add set effects and light cone buffs to DMG boost. With relics saved, the real formulas replace all of this."}</p></details>
         <p><button class="link" data-ro="remove" data-id="${esc(c.id)}">Remove from my characters</button></p></div>`
         : `<div class="cbody"><p>This character isn't in your roster.</p><button class="btn" data-ro="add" data-id="${esc(c.id)}">Add to my characters</button></div>`}`;
+    ctx.art.mount();
   }
   function open(id) { openId = id; renderCard(); if (!$("#character").open) $("#character").showModal(); }
 

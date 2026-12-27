@@ -1,13 +1,14 @@
 // Game registry. Each game exposes the same shape so the UI stays game-agnostic:
 //   elements, characters, modes, roleOf(character), estimateSquad(...), importRoster(...),
 //   bonuses (see ../bonuses.js), dmgTypes
-// ZZZ and Genshin plug in here later with their own data and damage modules.
+// ZZZ and Genshin have only the gacha planner (../gacha/). Their squad planners would plug in here.
 import { ELEMENTS, PATHS, CHARACTERS, CYCLES, MODES, PATH_ROLE, currentModes } from "./hsr/data.js";
 import { estimateSquad } from "./hsr/damage.js";
 import * as formulas from "./hsr/formulas.js";
 import { findBest } from "./hsr/best-relics.js";
 import { importRoster } from "./hsr/enka.js";
 import { fetchCycles, mergeCycles } from "./hsr/feed.js";
+import { CHECKED, SHIPPED } from "./hsr/cycles-shipped.js";
 import { importRecords } from "./hsr/records.js";
 import { fetchSquads } from "./hsr/squads.js";
 import { canonicalId } from "./hsr/people.js";
@@ -44,6 +45,8 @@ export const GAMES = {
     importRoster: (uid) => importRoster(uid, CHARACTERS),
     // Optional: live cycle updates and results from HoYoLAB (see ../endgame-ui.js).
     cyclesFor: (day, extra, notesFirst) => currentModes(day, mergeCycles(CYCLES, extra, notesFirst)),
+    // Cycles from the game files that came with this version (tools/update-cycles.mjs).
+    shipped: { cycles: SHIPPED, checked: CHECKED },
     fetchCycles,
     fetchSquads,
     // Characters used here may be used on the other stages too.

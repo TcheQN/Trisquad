@@ -1,0 +1,22 @@
+/* The "How to use" guide and its first-visit offer. Colours come from styles.css. */
+#guide { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; overflow: hidden; }
+#guide::backdrop { background: none; }
+.gd-ring { position: absolute; border-radius: 14px; outline: 3px solid #ffd19a; box-shadow: 0 0 0 200vmax #070a18a8; pointer-events: none; }
+.gd-ring.glide { transition: left .28s ease, top .28s ease, width .28s ease, height .28s ease; }
+.gd-hand { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; transition: transform .7s cubic-bezier(.3, 0, .2, 1); filter: drop-shadow(0 2px 5px #000a); }
+.gd-hand svg { display: block; margin: -3px 0 0 -7px; fill: #fff; stroke: #151a30; stroke-width: 1.5; stroke-linejoin: round; }
+.gd-hand.press svg { transform: scale(.8); transform-origin: 20% 10%; }
+.gd-hand.press::before { content: ""; position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #ffd19a; }
+.gd-card { position: absolute; z-index: 1; width: min(370px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; padding: 16px 18px; border-radius: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 14px 44px #0009; }
+.gd-card h2 { margin: 2px 0 8px; }
+.gd-card p { margin: 0 0 8px; }
+.gd-card .gd-count, .gd-card .gd-own { color: var(--muted); font-size: .85rem; }
+.gd-card footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; }
+.gd-card footer span { flex: 1; }
+.gd-card footer .link { padding: 6px 0; }
+.guided * { scroll-margin-block: 18px; }
+
+#offer { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; border-color: var(--accent); }
+#offer p { margin: 0; flex: 1 1 280px; }
+#offer div { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .gd-ring.glide { transition: none; } }

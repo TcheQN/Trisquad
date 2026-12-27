@@ -5,6 +5,7 @@ import { build } from "esbuild";
 import { readFileSync, globSync } from "node:fs";
 import { dirname, resolve, relative } from "node:path";
 const [root, entry, outfile] = process.argv.slice(2).map((p) => resolve(p));
+const levels = resolve(dirname(entry), "levels.ts");
 // Vite's import.meta.glob, written out as plain imports.
 const glob = { name: "glob", setup(b) {
   b.onLoad({ filter: /\.tsx?$/ }, ({ path }) => {
@@ -14,6 +15,18 @@ const glob = { name: "glob", setup(b) {
       const at = "  const buffs = request.combatBuffs\n";
       if (!src.includes(at)) throw new Error("precomputeExtraCombatBuffs changed");
       return { loader: "ts", contents: src.replace(at, `  for (const b of (request as any).typedBuffs ?? []) x.buff(COMBAT_BUFF_KEY_TO_STAT_KEY[b.key] ?? (StatKey as any)[b.key], b.value, (b.damageType ? x.damageType(b.damageType) : x).targets(TargetTag.FullTeam).source(EXTRA_COMBAT_BUFF_SOURCE))\n${at}`) };
+    }
+    // Skill levels below the highest, see levels.ts.
+    if (path.endsWith("lib/conditionals/conditionalUtils.ts")) {
+      const from = src;
+      src = src.replace(/\b(\w+): ability\((\d)\)/g, "$1: levelled('$1', $2)").replace(/\b(\w+): tripleAbility\(\)/g, "$1: levelledTwice('$1')");
+      if (src === from || !src.includes("levelledTwice('elationSkill')")) throw new Error("conditionalUtils changed");
+      return { loader: "ts", contents: `import { levelled, levelledTwice } from ${JSON.stringify(levels)}\n${src}` };
+    }
+    if (path.endsWith("resolver/characterConditionalsResolver.ts")) {
+      const at = "return characterFn(request.characterEidolon, withContent, request.characterEx)";
+      if (!src.includes(at)) throw new Error("characterConditionalsResolver changed");
+      return { loader: "ts", contents: `import { asCharacter } from ${JSON.stringify(levels)}\n${src.replace(at, at.replace("characterFn(", "asCharacter(request.characterId, () => characterFn(") + ")")}` };
     }
     if (path.includes("node_modules") || !src.includes("import.meta.glob")) return;
     let n = 0; const head = [];

@@ -36,40 +36,45 @@ export const GENSHIN = {
   },
   banners: [
     { id: "anastasya", version: "7.3, phase 1", start: "2026-12-16T03:00Z", end: "2027-01-05T17:59", items: [
-      { id: "anastasya", name: "Anastasya", pool: "character", about: "Cryo, Bow" },
-      { id: "silverdawn", name: "Silverdawn", pool: "weapon" }] },
+      { id: "anastasya", pic: "10000149", name: "Anastasya", pool: "character", about: "Cryo, Bow" },
+      { id: "silverdawn", pic: "15517", name: "Silverdawn", pool: "weapon" }] },
     { id: "danica", version: "7.3, phase 1", start: "2026-12-16T03:00Z", end: "2027-01-05T17:59", items: [
-      { id: "danica", name: "Danica", pool: "character", about: "Electro, Claymore" },
-      { id: "torrents-of-spring", name: "Torrents of Spring", pool: "weapon" }] },
+      { id: "danica", pic: "10000147", name: "Danica", pool: "character", about: "Electro, Claymore" },
+      { id: "torrents-of-spring", pic: "12517", name: "Torrents of Spring", pool: "weapon" }] },
     { id: "nicole", version: "7.3, phase 2", start: "2027-01-05T18:00", end: "2027-01-26T14:59", estimated: true,
       note: "The character is official. The exact dates and the weapons aren't announced.", items: [
-      { id: "nicole", name: "Nicole", pool: "character", about: "Pyro, Catalyst" }] },
+      { id: "nicole", pic: "10000131", name: "Nicole", pool: "character", about: "Pyro, Catalyst" }] },
     { id: "varka", version: "7.3, phase 2", start: "2027-01-05T18:00", end: "2027-01-26T14:59", estimated: true,
       note: "The character is official. The exact dates and the weapons aren't announced.", items: [
-      { id: "varka", name: "Varka", pool: "character", about: "Anemo, Claymore" }] },
+      { id: "varka", pic: "10000128", name: "Varka", pool: "character", about: "Anemo, Claymore" }] },
     { id: "pingmo", version: "7.4", start: "2027-01-27T03:00Z", end: "2027-02-16T17:59", estimated: true,
       note: "The character is official. The 5-star rarity, phase and dates come from leaks.", items: [
       { id: "pingmo", name: "Pingmo", pool: "character", about: "Hydro" }] },
   ],
+  // Where each income number was read. `src` below names one of these.
+  sources: {
+    beebom: ["Beebom", "https://beebom.com/genshin-impact-7-3-primogem-count/"],
+    output: ["OutputLag, quoting the 7.3 notices", "https://outputlag.com/guides/genshin-impact-7-3/"],
+  },
   income: {
     versionEnd: "2027-01-26T22:00Z",
     versionDays: 42,
     recurring: [
-      { id: "daily", label: "Daily Commissions", jade: 60, every: "day", on: true },
-      { id: "shop", label: "Stardust Exchange Fates", passes: 5, every: "month", on: true },
-      { id: "welkin", label: "Blessing of the Welkin Moon (paid)", jade: 90, every: "day", on: false },
+      { id: "daily", label: "Daily Commissions", src: "beebom", jade: 60, every: "day", on: true },
+      { id: "shop", label: "Stardust Exchange Fates", src: "beebom", passes: 5, every: "month", on: true },
+      { id: "welkin", label: "Blessing of the Welkin Moon (paid)", src: "beebom", jade: 90, every: "day", on: false },
     ],
-    steady: { label: "Abyss and Theater, primogems per version", jade: 1800, hint: "1,800 is full clears of Spiral Abyss and Imaginarium Theater." },
+    steady: { name: "Abyss and Theater", src: "beebom", label: "Abyss and Theater, primogems per version", jade: 1800, hint: "1,800 is full clears of Spiral Abyss and Imaginarium Theater." },
     version: "7.3",
     oneOff: [
-      { id: "73-archon", label: "Archon Quest rewards", jade: 620 },
-      { id: "73-stygian", label: "Stygian Onslaught", jade: 450 },
-      { id: "73-study", label: "A Study in Divergence, until Dec 28", jade: 420, until: "2026-12-28T03:59" },
-      { id: "73-refrain", label: "The Wind's Refrain, from Dec 31", jade: 920, from: "2026-12-31T10:00", on: true },
-      { id: "73-planning", label: "Strategic Planning, from Jan 8", jade: 420, from: "2027-01-08T10:00", on: true },
-      { id: "73-trials", label: "Character trials", jade: 80 },
-      { id: "73-codes", label: "7.4 livestream codes, expected mid January", jade: 300, from: "2027-01-16T12:00Z", on: true },
-      { id: "73-hymn", label: "Gnostic Hymn (paid)", jade: 680, passes: 4 },
+      { id: "73-archon", label: "Archon Quest rewards", src: "output", jade: 620 },
+      { id: "73-stygian", label: "Stygian Onslaught", src: "output", jade: 450 },
+      { id: "73-study", label: "A Study in Divergence, until Dec 28", src: "output", jade: 420, until: "2026-12-28T03:59" },
+      { id: "73-refrain", label: "The Wind's Refrain, from Dec 31", src: "output", jade: 920, from: "2026-12-31T10:00", on: true },
+      { id: "73-planning", label: "Strategic Planning, from Jan 8", src: "output", jade: 420, from: "2027-01-08T10:00", on: true },
+      { id: "73-trials", label: "Character trials", src: "beebom", jade: 80 },
+      { id: "73-codes", label: "7.4 livestream codes, expected mid January", src: "beebom", jade: 300, from: "2027-01-16T12:00Z", on: true },
+      { id: "73-hymn", label: "Gnostic Hymn (paid)", src: "beebom", jade: 680, passes: 4 },
     ],
     later: { jade: 3500, passes: 0 },
   },

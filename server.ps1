@@ -11,6 +11,9 @@ $sep = [IO.Path]::DirectorySeparatorChar
 $root = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd($sep) + $sep
 $types = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.json' = 'application/json'; '.png' = 'image/png'; '.jpg' = 'image/jpeg'; '.svg' = 'image/svg+xml' }
 $cache = @{}
+# The only lookups that are forwarded. Star Rail's answer includes the showcase.
+# The other two ask for the profile alone.
+$enka = @{ 'hsr' = 'https://enka.network/api/hsr/uid/{0}'; 'zzz' = 'https://enka.network/api/zzz/uid/{0}?info'; 'genshin' = 'https://enka.network/api/uid/{0}?info' }
 
 function Send-Bytes($context, [int]$status, [string]$type, [byte[]]$body) {
   $response = $context.Response
@@ -23,11 +26,12 @@ function Send-Bytes($context, [int]$status, [string]$type, [byte[]]$body) {
 function Send-Error($context, [int]$status, [string]$message, [string]$type = 'application/json') {
   Send-Bytes $context $status $type ([Text.Encoding]::UTF8.GetBytes($message))
 }
-function Send-Showcase($context, [string]$uid) {
-  $hit = $cache[$uid]
+function Send-Player($context, [string]$game, [string]$uid) {
+  $key = "$game/$uid"
+  $hit = $cache[$key]
   if ($hit -and ((Get-Date) - $hit.Time).TotalSeconds -lt 60) { Send-Bytes $context 200 'application/json' $hit.Body; return }
   try {
-    $answer = Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -UserAgent 'SquadPlanner/1.0' -Uri "https://enka.network/api/hsr/uid/$uid"
+    $answer = Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -UserAgent 'SquadPlanner/1.0' -Uri ($enka[$game] -f $uid)
   } catch {
     $status = 502
     if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
@@ -35,7 +39,7 @@ function Send-Showcase($context, [string]$uid) {
     return
   }
   $body = $answer.RawContentStream.ToArray()
-  $cache[$uid] = @{ Time = Get-Date; Body = $body }
+  $cache[$key] = @{ Time = Get-Date; Body = $body }
   Send-Bytes $context 200 'application/json' $body
 }
 
@@ -48,7 +52,7 @@ try {
     $context = $listener.GetContext()
     try {
       $path = [Uri]::UnescapeDataString($context.Request.Url.AbsolutePath)
-      if ($path -match '^/api/hsr/uid/([0-9]{9,10})$') { Send-Showcase $context $Matches[1] }
+      if ($path -cmatch '^/api/(hsr|zzz|genshin)/uid/([0-9]{9,10})$') { Send-Player $context $Matches[1] $Matches[2] }
       elseif ($path.StartsWith('/api/')) { Send-Error $context 400 '{"error":"bad request"}' }
       else {
         if ($path.EndsWith('/')) { $path += 'index.html' }

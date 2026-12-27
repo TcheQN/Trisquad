@@ -38,19 +38,32 @@ function once(key, work) {
   return memo.get(key);
 }
 
+const SKILLS = { "001": "basic", "002": "skill", "003": "ult", "004": "talent", 301: "memoSkill", 302: "memoTalent", 420: "elationSkill" };
+/** What isn't fully levelled, in the engine's terms. Anything unknown is left out and counts as maxed. */
+function levelsOf(m, id) {
+  const out = {}, traces = m.gear?.traces, level = Number(m.level), cone = Number(m.gear?.cone?.level);
+  if (level > 0 && level < 80) out.level = level;
+  if (cone > 0 && cone < 80) out.coneLevel = cone;
+  if (!traces) return out;
+  out.skills = Object.fromEntries(Object.entries(SKILLS).filter(([k]) => k in traces).map(([k, name]) => [name, traces[k]]));
+  const missing = engine.minorTraces(id).map((t) => t.point).filter((p) => !traces[p]);
+  if (missing.length) out.missing = missing;
+  return out;
+}
+
 /** A squad member as the engine's input, or null when there is no gear to work from. */
 function inputOf(m) {
   const id = m.avatar && engine.currentId(String(m.avatar));
   if (!id || !m.gear?.relics?.length) return null;
   const cone = m.gear.cone, known = cone && engine.knowsCone(String(cone.id));
-  const base = { id, eidolon: Number(m.eidolon) || 0, ex: !!m.gear.ex, cone: known ? String(cone.id) : null, rank: cone?.rank || 1, relics: relicsFor(m.gear.relics) };
+  const base = { id, eidolon: Number(m.eidolon) || 0, ex: !!m.gear.ex, cone: known ? String(cone.id) : null, rank: cone?.rank || 1, relics: relicsFor(m.gear.relics), ...levelsOf(m, id) };
   // Stats from a UID import leave out light cone and set effects, so only the
   // game's own sheet and stats the player typed (`fixed`) can correct the engine.
   const typed = Object.entries(CARD).filter(([k]) => m.fixed?.[k]).map(([k, name]) => [name, m[k]]);
   const target = { ...Object.fromEntries(Object.entries(m.gear.sheet || {}).map(([k, v]) => stat([k, String(v)]))), ...Object.fromEntries(typed) };
   return once(JSON.stringify([base, target]), () => {
     const fight = engine.prepare(base), plain = engine.run(fight, base.relics);
-    // The engine assumes everything is levelled. The game's own sheet corrects that.
+    // The game's own sheet corrects what the planner doesn't know, such as traces an old import left out.
     const extra = Object.entries(target).filter(([k, v]) => k in plain.basic && k !== "Energy Regeneration Rate" && Number.isFinite(v) && Math.abs(v - plain.basic[k]) > (ROUNDING[k] || 0.006))
       .map(([k, v]) => [k, v - plain.basic[k]]);
     // What teammates' buffs grow with, such as a support's own CRIT DMG.
@@ -124,8 +137,38 @@ export function relicBench(m, others, target, team = {}, bonuses = []) {
   };
 }
 
+/**
+ * One character's fight, for trying changes to the character. `score(change)`
+ * takes engine input to replace, such as { skills } or { cone, rank }, and
+ * returns the damage. A support's own damage says little, so theirs is the
+ * damage of the squad's damage dealers: `through` lists them, and is empty when
+ * there are none to measure with. null when there is no gear to work from.
+ */
+export function upgradeBench(m, others, target, team = {}, bonuses = []) {
+  const me = inputOf(m);
+  if (!me) return null;
+  const mates = others.map((x) => ({ who: x, input: inputOf(x) || bare(x) })).filter((x) => x.input);
+  const enemyOf = (x) => ({ level: target.level, count: target.count || 1, weak: target.weaknesses.includes(x.element), broken: !!target.broken });
+  const fightOf = (x, input, rest) => { const { every, typed } = buffsOf(team, bonuses, x); return engine.prepare(input, rest, enemyOf(x), every, typed); };
+  const ranks = (x, input, rest) => engine.run(fightOf(x, input, rest), input.relics, input.extra).steps.filter((s) => STEP_NAMES[s.type]).length > 1;
+  const damage = (x, input, rest) => engine.run(fightOf(x, input, rest), input.relics, input.extra, true).combo;
+  const own = ranks(m, me, mates.map((x) => x.input));
+  const dealers = own ? [] : mates.filter((x) => x.input.relics.length && ranks(x.who, x.input, [me, ...mates.filter((y) => y !== x).map((y) => y.input)]));
+  return {
+    own, through: dealers.map((x) => x.who), input: me, path: engine.pathOf(me.id), traces: m.gear.traces || null,
+    score(change = {}) {
+      const next = { ...me, ...change };
+      if (own) return damage(m, next, mates.map((x) => x.input));
+      next.combat = engine.run(engine.prepare(next), next.relics, next.extra).combat;
+      return dealers.reduce((sum, x) => sum + damage(x.who, x.input, [next, ...mates.filter((y) => y !== x).map((y) => y.input)]), 0);
+    },
+  };
+}
+/** Every light cone in the game: [{ id, name, path, rarity }]. */
+export const cones = () => engine.cones();
+
 /** A teammate without gear still brings the buffs of their kit. */
 function bare(m) {
   const id = m.avatar && engine.currentId(String(m.avatar));
-  return id ? { id, eidolon: Number(m.eidolon) || 0, cone: null, rank: 1, relics: [] } : null;
+  return id ? { id, eidolon: Number(m.eidolon) || 0, cone: null, rank: 1, relics: [], ...levelsOf(m, id) } : null;
 }

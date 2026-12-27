@@ -2,6 +2,10 @@
 import { getUid } from "./uids.js";
 import { cycleStatus, doneKey, gameDay, guessServer, serverClock, serverOfUid, timeLeft } from "./endgame.js";
 
+// The published copy gets new data with each version. Only a copy on the player's
+// own computer can also download it, see tools/update-cycles.mjs.
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+
 /** `ctx`: { state, game, esc, save, render, addRoster, idOf, notesFirst, loadSquads } from app.js. */
 export function createEndgame(ctx) {
   const { state, game, esc, save, render } = ctx;
@@ -10,9 +14,14 @@ export function createEndgame(ctx) {
   const today = () => gameDay(server(), Date.now());
   let message = "", busy = false;
 
+  /** Downloaded cycles and the ones that came with this version. The newer copy of a cycle wins. */
+  function filed() {
+    const own = feed().cycles, { cycles = [], checked = 0 } = game().shipped || {}, [first, second] = checked > (feed().checked || 0) ? [cycles, own] : [own, cycles];
+    return [...first, ...second.filter((c) => !first.some((x) => x.id === c.id && x.cycle === c.cycle))];
+  }
   /** Puts the cycles that are live now into the game's mode list. */
   function refreshModes() {
-    if (game().cyclesFor) game().modes = game().cyclesFor(today(), ctx.useFiles() ? feed().cycles : [], ctx.notesFirst());
+    if (game().cyclesFor) game().modes = game().cyclesFor(today(), ctx.useFiles() ? filed() : [], ctx.notesFirst());
   }
   const status = (m) => cycleStatus(m, state.done[doneKey(state.gameId, m)], server(), Date.now());
   const when = (ms) => new Date(ms).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -20,7 +29,7 @@ export function createEndgame(ctx) {
   /** The strip below a mode card: done mark, stars and time left. */
   function modeFoot(m) {
     const s = status(m), r = state.done[doneKey(state.gameId, m)], id = `done-${m.id}`;
-    const left = s.phase === "soon" ? `starts in ${timeLeft(s.start - Date.now())}` : s.phase === "ended" ? "ended, check for new data"
+    const left = s.phase === "soon" ? `starts in ${timeLeft(s.start - Date.now())}` : s.phase === "ended" ? (LOCAL ? "ended, check for new data" : "ended, a planner update is coming")
       : s.left === null ? "end date not known" : `${timeLeft(s.left)} left`;
     const tone = s.phase !== "live" ? s.phase : s.alert === "urgent" ? "urgent" : "live";
     const dates = `${s.start ? `${when(s.start)} to ` : "Ends "}${s.end ? when(s.end) : "an unknown date"}`;
@@ -44,10 +53,10 @@ export function createEndgame(ctx) {
     if (root.hidden) return;
     const f = feed();
     root.innerHTML = `<div class="eg-alerts">${alerts()}
-      ${f.pending ? `<p class="alert">Anomaly Arbitration may have a new cycle. The game files give no dates for it, so check in game first. <button class="link" data-eg="pending">It's live, load it</button></p>` : ""}</div>
+      ${LOCAL && f.pending ? `<p class="alert">Anomaly Arbitration may have a new cycle. The game files give no dates for it, so check in game first. <button class="link" data-eg="pending">It's live, load it</button></p>` : ""}</div>
       <div class="eg-actions"><button class="btn" data-action="hoyolab">${state.hoyolab ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>
-        <button class="btn ghost" data-eg="update" ${busy ? "disabled" : ""}>Check for new data</button></div>
-      <p class="hint" id="eg-msg" role="status">${esc(message || [state.hoyolab && `Your results were last updated ${when(state.hoyolab)}.`, f.checked ? `Enemy data checked ${when(f.checked)}.` : "Enemy data came with the planner and hasn't been checked yet."].filter(Boolean).join(" "))}</p>`;
+        ${LOCAL ? `<button class="btn ghost" data-eg="update" ${busy ? "disabled" : ""}>Check for new data</button>` : ""}</div>
+      <p class="hint" id="eg-msg" role="status">${esc(message || [state.hoyolab && `Your results were last updated ${when(state.hoyolab)}.`, `Enemy data checked ${when(Math.max(f.checked || 0, game().shipped?.checked || 0))}.`].filter(Boolean).join(" "))}</p>`;
   }
 
   const say = (text) => { message = text; const el = document.querySelector("#eg-msg"); if (el) el.textContent = text; };
@@ -90,7 +99,7 @@ export function createEndgame(ctx) {
         if (i < 0) cycles.push(dated); else cycles[i] = dated;
       }
       const key = doneKey(state.gameId, m);
-      state.done[key] = { done: res.done || !!state.done[key]?.done, stars: res.stars, max: res.max, extra: res.extra };
+      state.done[key] = { done: res.done || !!state.done[key]?.done, stars: res.stars, max: res.max, extra: res.extra, at: Date.now() };
       const teams = Object.entries(res.teams || {}).map(([k, ids]) => [k, ids.map(ctx.idOf)]);
       if (teams.length) state.last[key] = Object.fromEntries(teams);
       matched++;
@@ -98,9 +107,10 @@ export function createEndgame(ctx) {
     refreshModes();
     ctx.addRoster(r.found);
     state.hoyolab = Date.now();
+    state.hoyo = { ...state.hoyo, ...(r.found.length ? { avatars: state.hoyolab } : {}), bookmark: r.bookmark || state.hoyo?.bookmark || 0 };
     const skipped = r.modes.length - matched;
     message = `Imported ${r.found.length} character${r.found.length === 1 ? "" : "s"} and ${matched} endgame result${matched === 1 ? "" : "s"}.` +
-      (skipped ? ` ${skipped} belong to a newer cycle. Check for new data, then import again.` : "") +
+      (skipped ? ` ${skipped} belong to a newer cycle than the planner has. ${LOCAL ? "Check for new data, then import again" : "Import again after the next planner update"}.` : "") +
       (r.unmapped.length ? ` ${r.unmapped.length} characters could not be matched.` : "");
     save(); render();
     return message;

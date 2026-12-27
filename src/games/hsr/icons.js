@@ -34,6 +34,11 @@ export const icons = {
     const n = entry?.avatar || c.avatar || /^av(\d+)$/.exec(c.id)?.[1];
     return [n && `${A}image/character_preview/${art(n)}.webp`, n && `${B}image/character_preview/${n}.png`, safeIcon(entry?.icon)];
   },
+  /** The full splash art, with see-through edges. */
+  splash: (c, entry) => {
+    const n = entry?.avatar || c.avatar || /^av(\d+)$/.exec(c.id)?.[1];
+    return n ? [`${A}image/character_portrait/${art(n)}.webp`, `${B}image/character_portrait/${n}.png`] : [];
+  },
   relic: (r) => {
     const n = `${r.set}_${r.slot > 4 ? r.slot - 5 : r.slot - 1}`;
     return [`${A}icon/relic/${n}.webp`, safeIcon(r.icon), `${B}icon/relic/${n}.png`];

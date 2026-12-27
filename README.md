@@ -28,7 +28,9 @@ Trisquad is an unofficial, non-commercial fan project. It is not affiliated with
 - Odds for the banners you plan, counting pity and guarantees
 - Pull history from a UID, a file or the game, with statistics
 
-What you enter is saved only in your browser. Importing by UID sends the UID to Enka.Network or StarDB.
+New here? **How to use** in the menu shows each planner step by step, with a made-up player.
+
+What you enter is saved only in your browser. A saved UID is sent to Enka.Network to show your in-game name and picture, and importing sends it to Enka.Network or StarDB.
 
 ## Run
 
@@ -47,7 +49,11 @@ Open http://localhost:8000. Opening `index.html` directly from disk will not wor
 - Builds a 4-slot squad per stage from your roster, shows which weaknesses the squad covers, and can suggest a squad.
 - Estimates the damage each squad member does in one rotation, from their real skills, eidolons, traces, light cone, relics and set effects, and the buffs of the squad. You can add extra buffs, Weakness Break and the number of enemies.
 - Roster entry by hand, or by UID through Enka.Network.
-- One saved UID per game, under Settings > My UIDs. Every import uses it, and it stays in the browser. Code: `src/uids.js`.
+- One saved UID per game, under **Settings > My UIDs and imports**. Every import uses it. Code: `src/uids.js`.
+- The same page lists each game's sources, with a link and a **Fetch** button. **Import everything** runs them all. It asks before a showcase replaces characters that came from HoYoLAB with more detail. Code: `src/import-all.js`.
+- The in-game name, level and picture behind each UID, on the game buttons and in Settings. The planner has no accounts. Enka.Network answers through the same local forwarding as the showcase, and a saved name is checked again about once a week. Code: `src/profiles.js`.
+- Character pages have a background: the character's art or the player's own picture, which stays in the browser. Code: `src/card-art.js` and `src/card-art-ui.js`.
+- **What's new** lists changes for players. Add yours at the top of `src/changelog.js`.
 
 - Adds bonus flags to the estimate. Under **Bonuses**, pick a bonus for the current mode and set its conditions. The panel says which characters it counts for and how much damage the bonuses add. Many bonuses target one kind of damage, and only that part of a rotation gets them.
 
@@ -57,7 +63,7 @@ Open http://localhost:8000. Opening `index.html` directly from disk will not wor
 
 - The rotation is the optimizer's usual one for that character, against one main target. Most supports have none, so they show one Basic ATK, and their buffs count in the others' damage.
 - Situational effects, such as stacks, are on as the optimizer sets them by default.
-- Characters, traces and light cones count as fully levelled. When a character's final stats are known from HoYoLAB, the difference to them is corrected, so lower levels count. A UID import doesn't bring final stats, so those characters count as levelled. Skill levels are always counted as maxed.
+- Character, light cone, skill and stat trace levels count as the import gave them. Characters imported before skill levels were read count as maxed in skills and traces until the next import. Bonus abilities always count as unlocked. When a character's final stats are known from HoYoLAB, any remaining difference to them is corrected.
 - A character without saved relics gets a rough guess from the numbers on their card (`damage.js`), and the table says so.
 - **Suggest a squad** compares the estimated damage of the 12 likeliest squads. To compare characters it uses damage per turn, scaled by speed.
 
@@ -66,6 +72,15 @@ Open http://localhost:8000. Opening `index.html` directly from disk will not wor
 A character's card can search the relics you have for the mix with the most damage against the selected enemy, with their squad and bonuses. It covers damage dealers only, because a support's worth isn't its own damage. By default it keeps the current SPD and Energy Regen, which the damage of one rotation doesn't show, and leaves the relics of characters in this mode's squads alone.
 
 Code: `src/best-relics-ui.js` (the card) and `src/games/hsr/best-relics.js` (the search). The search doesn't try every mix, so a slightly better one can exist. `test/best-relics.test.mjs` compares it with trying everything on small collections.
+
+## Upgrades
+
+**Suggest upgrades** on a character's card ranks what would add the most damage against the selected enemy: levels, skills, stat traces, relic levels and light cones. Upgrades that need pulls are folded away at the end. For a support, it measures the damage of the squad's damage dealers. It names skills that add nothing.
+
+- Imports list only the light cones someone wears. 4-star ones are shown as something to look for in the bag. `sourceOf` in `upgrades.js` decides where a light cone comes from.
+- HoYoLAB doesn't say whether its skill levels include the ones from eidolons. `levelsIncludeEidolons` in `gear.js` works it out from the whole import.
+
+Code: `src/upgrades-ui.js` (the card), `src/games/hsr/upgrades.js` (the list), `upgradeBench` in `formulas.js`, and `vendor/fribbels/build/levels.ts` (skill levels in the engine).
 
 ## Bonus flags
 
@@ -76,6 +91,14 @@ Stellar-Conduct is a Genshin reaction. Its conditions and formula are in `src/ga
 ## Pages and menus
 
 The top menu and the side menu both list the pages in `src/pages.js`. Add a page there and it shows in both. The comment in that file explains the shape. The logo is `logo.svg`.
+
+## The guide
+
+**How to use** walks through the real page with a made-up player and presses the buttons itself. New visitors get an offer to start it until they answer or save something.
+
+- It opens the planner with `?guide=squad` or `?guide=gacha`. `src/guide-mode.js` then replaces `localStorage` with a temporary one for that page, before anything reads it. So the guide never sees or changes the player's data. Keep it as the first import in `app.js`.
+- The steps and their text are at the top of `src/guide.js`. When you move or rename a part of the page, check the step that points at it.
+- The made-up player is in `src/guide-sample.js`. Never put a real account's data there.
 
 ## Characters, squads and settings
 
@@ -96,9 +119,13 @@ Code: `src/relics-ui.js` (saved list), `src/relic-scan-ui.js` (window), `src/rel
 
 The strip under each mode card shows your result and the time left on your server. Point at the time to see the dates. The panel below warns you about live modes that aren't marked done. The warning turns stronger in the last three days. Alerts show only while the planner is open.
 
-- **Check for new data** downloads the live cycles from the game's data files, which the community repository [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) republishes after each game update. It brings dates, enemies and weaknesses. A new cycle's names can need one extra download of about 24 MB. Stage buff choices and bonus flags are not included, so add those by hand in `data.js` and `bonuses.js`.
+- Each version ships with the live and upcoming cycles, in `src/games/hsr/cycles-shipped.js`. `tools/update-cycles.mjs` writes it. See [UPDATING.md](UPDATING.md).
+- **Check for new data** shows only when the planner runs on your own computer. It downloads the live cycles from the game's data files, which the community repository [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) republishes after each game update. It brings dates, enemies and weaknesses. A new cycle's names can need one extra download of about 24 MB. Stage buff choices and bonus flags are not included, so add those by hand in `data.js` and `bonuses.js`.
 - The files give no dates for Anomaly Arbitration. They come from HoYoLAB when you import.
-- **Import from HoYoLAB** reads your stars, the squads you used, and your characters with light cones and relics. You sign in on HoYoLAB itself, and a bookmark reads only those from the page and sends them to the planner when you press the button. You can also paste a saved response. The planner shows what it found, and nothing changes until you confirm. The planner never sees your login. A mode counts as done at full regular stars (36 in Memory of Chaos, 12 in the others). You can also tick a mode yourself.
+- **Import from HoYoLAB** reads your stars, the squads you used, and your characters with light cones and relics. You sign in on HoYoLAB itself, and a bookmark reads only those from the pages you open and sends them to the planner when you press the button. You can also paste a saved response. The planner shows what it found, and nothing changes until you confirm. The planner never sees your login. A mode counts as done at full regular stars (36 in Memory of Chaos, 12 in the others). You can also tick a mode yourself.
+
+- The bookmark's box links to each HoYoLAB page it needs and says which are left. On another site it offers to open the right page. The addresses are in `src/hoyolab-pages.js` and hold nothing about an account. Raise `BOOKMARK` there when people need to make the bookmark again.
+- **Settings > My UIDs and imports > HoYoLAB** shows what came in, when, and what is missing. Code: `src/hoyolab-status.js`.
 
 Code: `src/endgame.js` (dates and alerts), `src/endgame-ui.js` (cards and alerts), `src/import-ui.js` (import window), `src/hoyolab-capture.js` (the bookmark), `src/games/hsr/feed.js` (updates), `src/games/hsr/records.js` (HoYoLAB import).
 
@@ -111,6 +138,9 @@ Shows open and upcoming banners, projects how many rolls you'll have when each o
 - `src/gacha/genshin-items.js` holds item names from Paimon.moe (MIT).
 - Banners, pull rules and income are in `src/gacha/hsr.js`, `genshin.js` and `zzz.js`, with sources. Update those files each version: the game files list banners without dates, so **Check for new data** can't fill them in. You can also add a banner on the page.
 - Banners marked "Dates not official" use community dates.
+- **Pictures:** each banner item's `pic` is its number in the game. `src/gacha/pictures.js` turns it into an address: the Star Rail repositories in `src/games/hsr/icons.js`, or Enka.Network for the other two. `pictures-data.js` is generated from Enka's API-docs and needs a refresh when new 5-star items come out. Items without a picture show their initials.
+- **Projected rolls** list where each roll comes from. Every income entry has a `src` that names a link in the same file's `sources`. Amounts for later versions are guesses and say so.
+- **Graphs** are in `src/gacha/charts.js`. Saved data and `importStarDb(gameId)`, which Settings can call, are in `src/gacha/saved.js`.
 - Odds come from 20,000 simulated runs in `src/gacha/math.js`. HoYoverse publishes the base rate, average rate and hard pity. Where the rate starts climbing is a community measurement.
 - To add a game, write a file shaped like `hsr.js` and list it in `DATA` in `src/gacha/page.js`.
 
@@ -133,7 +163,7 @@ Loaded or contacted while you use the planner:
 | --- | --- |
 | [MocDataProcessed](https://huggingface.co/datasets/LvlUrArti/MocDataProcessed) by LvlUrArti (MIT), the data behind [Prydwen](https://www.prydwen.gg/star-rail/memory-of-chaos)'s endgame pages | Squads players used |
 | [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) | New cycles, enemies and weaknesses |
-| [Enka.Network](https://enka.network) | Star Rail characters by UID |
+| [Enka.Network](https://enka.network) | Star Rail characters by UID, in-game names and profile pictures for all three games, and banner pictures for Genshin Impact and Zenless Zone Zero |
 | [StarDB](https://stardb.gg) | Pull history by UID |
 | HoYoLAB and HoYoverse's pull history address | Imports you start yourself |
 | HSR Optimizer and [StarRailRes](https://github.com/Mar-7th/StarRailRes) (AGPL-3.0) | Star Rail icons and art, and StarRailRes data for UID imports |
@@ -164,6 +194,7 @@ Create `src/games/<game>/` with data and a damage module, then register it in `s
 node test/damage.test.mjs
 node test/formulas.test.mjs
 node test/best-relics.test.mjs
+node test/upgrades.test.mjs
 node test/bonuses.test.mjs
 node test/cycles.test.mjs
 node test/enka.test.mjs
@@ -172,4 +203,5 @@ node test/planner.test.mjs
 node test/relic-scan.test.mjs
 node test/gacha.test.mjs
 node test/uids.test.mjs
+node test/guide.test.mjs
 ```

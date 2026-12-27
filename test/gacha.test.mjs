@@ -4,7 +4,9 @@ import { command, fetchOfficial, readLinks } from "../src/gacha/game-link.js";
 import { join, pack, readFile, readStarDb, summarize, unpack } from "../src/gacha/history.js";
 import { HSR } from "../src/gacha/hsr.js";
 import { ZZZ } from "../src/gacha/zzz.js";
-import { inTimeOrder, income, moment, rate, resets, rolls, simulate } from "../src/gacha/math.js";
+import { byMonth, byPity } from "../src/gacha/charts.js";
+import { picture } from "../src/gacha/pictures.js";
+import { earnings, inTimeOrder, income, moment, remaining, rate, resets, rolls, simulate } from "../src/gacha/math.js";
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not within ${by} of ${b}`);
 
@@ -210,3 +212,62 @@ console.log("gacha tests passed");
     { pause, get: serve({ 2: [item(1, { item_id: "1181", name: "Grace", rank_type: "4" })] }) });
   assert.equal(summarize(nap.profiles[0], ZZZ.history).character.fives.length, 1);
 }
+
+// The breakdown adds up to the projection, and every amount has a source.
+for (const d of [HSR, GENSHIN, ZZZ]) {
+  const s = { recurring: {}, oneOff: Object.fromEntries(d.income.oneOff.map((o) => [o.id, true])) };
+  const from = Date.parse("2026-12-27T12:00Z"), to = Date.parse("2027-02-20T12:00Z");
+  const rows = earnings(d, s, from, to, "america"), sum = income(d, s, from, to, "america");
+  for (const k of ["jade", "passes"]) assert.ok(Math.abs(rows.reduce((n, x) => n + x[k], 0) - sum[k]) < 1e-6);
+  for (const x of [...d.income.recurring, ...d.income.oneOff, d.income.steady]) assert.match(d.sources[x.src]?.[1] || "", /^https:/, x.label);
+  assert.ok(rows.every((x) => x.guess || d.sources[x.src]));
+  assert.deepEqual(earnings(d, s, to, from, "america"), []);
+  for (const b of d.banners) for (const i of b.items) if (i.pic) assert.ok(picture(d === HSR ? "hsr" : d === ZZZ ? "zzz" : "genshin", { id: i.pic, name: i.name })[0], i.name);
+}
+assert.ok(picture("genshin", { id: "diluc", name: "Diluc" })[0].endsWith("UI_AvatarIcon_Diluc.png"));
+assert.deepEqual(picture("zzz", { id: "1", name: "x" }), []);
+
+// Graphs.
+{
+  const at = (y, m, d = 10) => new Date(y, m, d).getTime(), p = (time, five) => ({ time, five });
+  const short = byMonth([p(at(2026, 9)), p(at(2026, 9), true), p(at(2026, 11))]);
+  assert.deepEqual([short.every, short.bars.map((b) => [b.n, b.tops])], ["month", [[2, 1], [0, 0], [1, 0]]]);
+  const long = byMonth([p(at(2022, 1)), p(at(2026, 11))]);
+  assert.deepEqual([long.every, long.bars.length, long.bars.at(-1).label], ["quarter", 20, "Oct to Dec 2026"]);
+  assert.deepEqual(byPity([{ pity: 1 }, { pity: 10 }, { pity: 11 }, { pity: 80 }, { pity: 130, off: true }], 80).map((b) => b.n), [2, 1, 0, 0, 0, 0, 0, 1]);
+}
+
+// Settings' import, with made-up answers.
+{
+  const box = new Map();
+  globalThis.localStorage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
+  const { importStarDb, saved, history } = await import("../src/gacha/saved.js");
+  const { setUid } = await import("../src/uids.js");
+  const real = globalThis.fetch;
+  let list = [...filler(5), star(1003, "Himeko", 5, "2026-11-21T10:00:00Z"), ...filler(2).map((p) => ({ ...p, timestamp: "2026-11-22T10:00:00Z" }))];
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ character: list }) });
+  assert.equal((await importStarDb("hsr")).status, "no-uid");
+  setUid("hsr", "600000001");
+  assert.deepEqual(await importStarDb("hsr"), { status: "done", total: 8, added: 8, message: "Imported 8 warps from StarDB." });
+  assert.deepEqual([saved("hsr").pity.character, saved("hsr").sure.character], [2, true]);
+  list = [...list, star(1001, "March 7th", 4, "2026-12-01T10:00:00Z")];
+  assert.equal((await importStarDb("hsr")).message, "Added 1 warp from StarDB.");
+  assert.match((await importStarDb("hsr")).message, /^Nothing new/);
+  setUid("hsr", "600000002");
+  assert.equal((await importStarDb("hsr")).status, "other-account");
+  assert.equal(history("hsr").pools.character.total, 9);
+  assert.equal((await importStarDb("hsr", { replace: true })).status, "done");
+  globalThis.fetch = async () => ({ ok: false, status: 403 });
+  assert.equal((await importStarDb("hsr")).status, "failed");
+  globalThis.fetch = real;
+}
+
+// Part of a reward already collected.
+for (const d of [HSR, GENSHIN, ZZZ]) {
+  const now = Date.parse("2026-12-27T12:00Z"), to = Date.parse(d.income.versionEnd), o = d.income.oneOff.find((x) => x.jade && !x.from && !x.until);
+  const get = (left) => income(d, { recurring: {}, oneOff: { [o.id]: true }, left }, now, to, "america").jade;
+  assert.equal(get(undefined) - get({ [o.id]: { jade: 30 } }), o.jade - 30);
+  assert.equal(get(undefined), get({ [o.id]: { jade: 999999 } }));
+  assert.match(earnings(d, { recurring: {}, oneOff: { [o.id]: true }, left: { [o.id]: { jade: 30 } } }, now, to, "america").find((x) => x.label === o.label).how, /^30 \S+ left of /);
+}
+assert.deepEqual(remaining({ id: "x", jade: 680, passes: 4 }, { x: { passes: 1 } }), { jade: 680, passes: 1 });

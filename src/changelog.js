@@ -1,0 +1,56 @@
+// What changed, for players. Newest first: add a new entry at the top.
+//   date   the day it was published, YYYY-MM-DD
+//   title  the main change in a few words
+//   items  one plain sentence each, about what a player can do or see now.
+//          Text in **stars** is shown in bold. No names or data of real players.
+export const CHANGES = [
+  {
+    date: "2026-12-27",
+    title: "HoYoLAB tab, backgrounds, upgrades and gacha graphs",
+    items: [
+      "**Character pages have a background.** Use the character's art or your own picture, then move, zoom and flip it, color the page to match, and add a caption and an art credit.",
+      "**Your name and picture** show on each game's button and next to your UID in Settings.",
+      "**Settings lists each game's sources,** with a link to the page and a button to fetch from it. **Import everything** runs them all with your saved UIDs.",
+      "**A HoYoLAB tab in Settings** shows what was imported, when, and what's missing.",
+      "**The HoYoLAB bookmark links to each page it needs** and says which are left. Delete the old bookmark and drag the new one from the HoYoLAB tab.",
+      "**Suggested upgrades** on a Star Rail character's page compare light cones, levels and skills by how much damage they add.",
+      "**The gacha planner has pictures and graphs.** Banners show their characters, and your history shows how your pulls went.",
+      "**Projected rolls say where each roll comes from,** with links to the sources.",
+      "**Endgame data comes with each version.** Upcoming cycles appear by themselves on the day they start.",
+      "This page lists what changed.",
+    ],
+  },
+  {
+    date: "2026-12-27",
+    title: "How to use",
+    items: ["**How to use** in the menu shows the squad planner and the gacha planner step by step, with a made-up player. It never touches your own data."],
+  },
+  {
+    date: "2026-12-27",
+    title: "Real damage and best relics",
+    items: [
+      "**The damage estimate uses real skills,** eidolons, light cones, relic sets and squad buffs, with the formulas of Fribbels' HSR Optimizer.",
+      "**Squad suggestions compare estimated damage** as well as how often other players use a squad.",
+      "**Find the best relics** on a character's page searches the relics you own for the most damage.",
+      "**Your UIDs are saved once** in Settings and used by every import.",
+    ],
+  },
+  {
+    date: "2026-12-27",
+    title: "Gacha planner and relic screenshots",
+    items: [
+      "**The gacha planner** covers Star Rail, Genshin Impact and Zenless Zone Zero. It shows banners, the rolls you'll have, and your odds.",
+      "**Roll history** comes from StarDB, a file, or the game itself on Windows when the planner runs on your own computer.",
+      "**Spare relics** can be read from screenshots you take.",
+    ],
+  },
+  {
+    date: "2026-12-27",
+    title: "First version",
+    items: [
+      "**Star Rail's endgame modes** with dates, enemies, weaknesses and special conditions.",
+      "**Your characters** by hand, by UID, or from HoYoLAB with stats and relics.",
+      "**Squads other players use,** suggestions from the characters you own, and alerts for modes you haven't finished.",
+    ],
+  },
+];

@@ -108,7 +108,7 @@ export function readFile(text, cfg) {
  * Pity and statistics for one pool.
  * `standard` lists items that can win a lost 50/50: [{ id, slug, featured }].
  * `featured` holds the dates when such an item was itself on the banner.
- * Returns { total, pity, sure, last, fives: [{ name, time, pity, result, off }] },
+ * Returns { total, pity, sure, last, fives: [{ id, name, time, pity, result, off }] },
  * where result is "won", "lost", "guaranteed" or null when that isn't known.
  * `off` marks a pity above `hard`. The game can't produce one, so the source
  * is missing pulls there, or holds some twice.
@@ -128,7 +128,7 @@ export function analyze(pulls, standard = null, hard = 90) {
       result = lost ? "lost" : off ? null : sure ? "guaranteed" : "won";
       sure = lost;
     }
-    fives.push({ name: p.name, time: p.time, pity: real, result, ...(off ? { off } : {}) });
+    fives.push({ id: p.id, name: p.name, time: p.time, pity: real, result, ...(off ? { off } : {}) });
     pity = 0;
   }
   return { total: pulls.length, pity, sure, last: pulls.length ? pulls[pulls.length - 1].time : null, fives };

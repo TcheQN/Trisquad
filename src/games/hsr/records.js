@@ -2,7 +2,7 @@
 // The copied text holds results, teams, character stats and gear, never a cookie or token.
 
 import { resolveCharacter } from "./enka.js";
-import { gearFromHoyolab } from "./gear.js";
+import { gearFromHoyolab, levelsIncludeEidolons } from "./gear.js";
 
 // HoYoLAB numbers the paths in this order, from 1.
 const PATHS = [null, "Destruction", "Hunt", "Erudition", "Harmony", "Nihility", "Preservation", "Abundance", "Remembrance", "Elation"];
@@ -83,18 +83,19 @@ function fromRaw(body) {
   return { records: { [key]: d } };
 }
 
-/** Reads the copied text, or one saved answer. Returns { server, modes, found, unmapped }. */
+/** Reads the copied text, or one saved answer. Returns { server, modes, found, unmapped, bookmark }. */
 export async function importRecords(text, characters, serverClockFor) {
   let data;
   // The first line alone covers an answer that was pasted twice.
   for (const part of [text, text.trim().split("\n")[0]]) {
     try { data = JSON.parse(part); break; } catch { /* handled below */ }
   }
-  if (data?.kind !== "squad-planner-hoyolab") data = fromRaw(data);
+  const raw = data?.kind !== "squad-planner-hoyolab";
+  if (raw) data = fromRaw(data);
   if (!data) throw new Error("That isn't data from the HoYoLAB battle records page.");
   const server = SERVER[data.server] || null;
   const modes = readModes(data.records, serverClockFor(server));
-  const found = [], unmapped = [];
+  const found = [], unmapped = [], included = levelsIncludeEidolons(data.avatars);
   for (const a of data.avatars || []) {
     // A character newer than the planner's list is described by the page itself.
     const own = a.name && a.element && PATHS[a.base_type]
@@ -104,8 +105,9 @@ export async function importRecords(text, characters, serverClockFor) {
     const character = !known.avatar && Number(a.rarity) ? { ...known, rarity: Number(a.rarity) } : known;
     found.push({
       character, level: Number(a.level) || 80, eidolon: Number(a.rank) || 0,
-      stats: readStats(a.properties, character.element), gear: gearFromHoyolab(a), avatar: a.id, icon: a.icon,
+      stats: readStats(a.properties, character.element), gear: gearFromHoyolab(a, included), avatar: a.id, icon: a.icon,
     });
   }
-  return { server, modes, found, unmapped };
+  // 0 for a saved answer, 1 for bookmarks from before they had a number.
+  return { server, modes, found, unmapped, bookmark: raw ? 0 : Number(data.bookmark) || 1 };
 }

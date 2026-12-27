@@ -1,4 +1,5 @@
 // Runs on the HoYoLAB battle records page, started by the user from a bookmark.
+// Its box links to each page to visit. Pressed on any other site, it only offers those links.
 // It watches the answers the page itself loads and keeps endgame results and
 // characters with their gear. It hands them only to the planner page that made the
 // bookmark, when the user presses the button, or to the clipboard. It never reads
@@ -6,10 +7,12 @@
 //
 // This function is turned into text, so it must not use anything outside itself.
 
-export function capture(planner) {
+import { BOOKMARK, PAGES, RECORDS } from "./hoyolab-pages.js";
+
+export function capture(planner, pages, records, version) {
   if (window.__squadPlanner) { window.__squadPlanner.show(); return; }
-  const NAMES = { challenge: "Memory of Chaos", challenge_story: "Pure Fiction", challenge_boss: "Apocalyptic Shadow", challenge_peak: "Anomaly Arbitration", avatars: "Characters" };
-  const out = { kind: "squad-planner-hoyolab", server: null, records: {}, avatars: [] };
+  const right = location.origin === new URL(records).origin && location.pathname === new URL(records).pathname;
+  const out = { kind: "squad-planner-hoyolab", bookmark: version, server: null, records: {}, avatars: [] };
   const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
   const group = (g) => pick(g, ["begin_time", "end_time"]);
 
@@ -17,6 +20,7 @@ export function capture(planner) {
     ...pick(r, ["id", "name", "level", "rarity", "icon"]), main_property: pick(r.main_property, ["property_type", "value"]),
     properties: (r.properties || []).map((p) => pick(p, ["property_type", "value", "times"])),
   });
+  const trace = (s) => pick(s, ["point_id", "level", "is_activated", "is_rank_work"]);
   const team = (n) => ({ avatars: (n?.avatars || []).map((a) => pick(a, ["id"])) });
   const floor = (f) => Object.fromEntries(Object.entries(f || {}).filter(([k]) => /^node_\d$/.test(k)).map(([k, n]) => [k, team(n)]));
 
@@ -36,6 +40,7 @@ export function capture(planner) {
         equip: a.equip ? pick(a.equip, ["id", "name", "level", "rank", "icon"]) : null,
         relics: (a.relics || []).map(relic), ornaments: (a.ornaments || []).map(relic),
         properties: (a.properties || []).map((p) => pick(p, ["property_type", "final"])),
+        skills: [...(a.skills || []), ...(a.servant_detail?.servant_skills || [])].map(trace),
       }));
     } else if (m[1] === "challenge_peak") {
       out.records.challenge_peak = { challenge_peak_records: (d.challenge_peak_records || []).map((r) => ({ group: group(r.group), ...pick(r, ["mob_stars", "boss_stars"]),
@@ -47,13 +52,13 @@ export function capture(planner) {
   }
 
   const realFetch = window.fetch;
-  window.fetch = async function (...args) {
+  if (right) window.fetch = async function (...args) {
     const res = await realFetch.apply(this, args);
     try { const url = String(args[0]?.url || args[0]); res.clone().text().then((t) => take(url, t), () => {}); } catch { /* the page goes on */ }
     return res;
   };
   const realOpen = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+  if (right) XMLHttpRequest.prototype.open = function (method, url, ...rest) {
     this.addEventListener("load", () => {
       try { take(String(url), this.responseType === "" || this.responseType === "text" ? this.responseText : this.response); } catch { /* the page goes on */ }
     });
@@ -61,14 +66,13 @@ export function capture(planner) {
   };
 
   const box = document.createElement("div");
-  box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483647;width:250px;padding:14px;border-radius:12px;background:#171b30;color:#e8eaf7;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px #0009";
-  const head = document.createElement("b"), help = document.createElement("div"), list = document.createElement("div"), copy = document.createElement("button"), close = document.createElement("button"), send = document.createElement("button");
-  head.textContent = "Squad Planner";
-  help.textContent = "Open your characters and each endgame mode on this page. They tick off as they load.";
+  box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483647;box-sizing:border-box;width:290px;max-width:calc(100vw - 24px);text-align:left;padding:14px;border-radius:12px;background:#171b30;color:#e8eaf7;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px #0009";
+  const next = document.createElement("button"), head = document.createElement("b"), help = document.createElement("div"), list = document.createElement("div"), copy = document.createElement("button"), close = document.createElement("button"), send = document.createElement("button");
+  head.textContent = "Trisquad: import from HoYoLAB";
   help.style.margin = "4px 0 8px";
-  for (const b of [send, copy, close]) b.style.cssText = "margin:10px 8px 0 0;padding:6px 12px;border:0;border-radius:8px;cursor:pointer;font:inherit;background:#8f95ff;color:#0e1121";
+  for (const b of [next, send, copy, close]) b.style.cssText = "margin:10px 8px 0 0;padding:6px 12px;border:0;border-radius:8px;cursor:pointer;font:inherit;background:#8f95ff;color:#0e1121";
   for (const b of [copy, close]) { b.style.background = "#2a3054"; b.style.color = "#e8eaf7"; }
-  send.textContent = "Send to planner"; copy.textContent = "Copy instead"; close.textContent = "Hide";
+  close.textContent = "Hide";
   close.onclick = () => { box.style.display = "none"; };
   let tab = null, timer = 0;
   send.onclick = () => {
@@ -93,21 +97,46 @@ export function capture(planner) {
     }
     copy.textContent = "Copied. Paste it in the planner";
   };
-  box.append(head, help, list, send, copy, close);
+  box.append(head, help, list, next, send, copy, close);
+
+  const has = (p) => (p.key === "avatars" ? out.avatars.length : out.records[p.key]);
+  const here = () => right && pages.find((p) => location.hash.split("?")[0] === p.hash);
+  let slow = 0, stuck = false;
+  /** Opens a page inside the site, which keeps this box. The site loads a page's data only on arrival. */
+  function go(p) {
+    stuck = false; clearTimeout(slow);
+    slow = setTimeout(() => { if (!has(p)) { stuck = true; draw(); } }, 8000);
+    if (here() === p) { location.hash = "#/hsr"; setTimeout(() => { location.hash = p.hash; }, 700); }
+    else location.hash = p.hash;
+  }
   function draw() {
-    list.replaceChildren(...Object.entries(NAMES).map(([k, name]) => {
-      const row = document.createElement("div");
-      const got = k === "avatars" ? out.avatars.length : out.records[k];
-      row.textContent = `${got ? "✓" : "○"} ${name}${k === "avatars" && got ? ` (${got})` : ""}`;
+    const at = here(), left = pages.filter((p) => !has(p)), to = left.includes(at) && !stuck ? at : left.find((p) => p !== at) || left[0];
+    help.textContent = !right ? "Your records are on another page. Open it, sign in there if it asks, then press this bookmark again on that page."
+      : !left.length ? "Everything is ready. Send it to the planner."
+      : stuck ? "That page didn't load. Sign in if it asks. If it says too many requests, wait a few minutes before you try again."
+      : `Open each page below. They tick off as they load. ${pages.length - left.length} of ${pages.length} done.`;
+    list.replaceChildren(...pages.map((p) => {
+      const row = document.createElement("div"), a = document.createElement("a"), done = has(p);
+      a.textContent = p.name; a.href = right ? p.hash : records + p.hash;
+      a.style.cssText = "color:#b9bdff;text-decoration:underline;font:inherit";
+      if (right) a.onclick = (e) => { e.preventDefault(); go(p); }; else { a.target = "_blank"; a.rel = "noopener"; }
+      row.style.cssText = `padding:3px 6px;border-radius:6px;${p === at ? "background:#2a3054" : ""}`;
+      row.append(right ? `${done ? "✓" : "○"} ` : "", a, `${p.key === "avatars" && done ? ` (${done})` : ""}${p === at ? ", you're here" : ""}`);
       return row;
     }));
-    send.textContent = "Send to planner"; copy.textContent = "Copy instead";
+    next.style.display = right && !left.length ? "none" : "";
+    next.textContent = !right ? "Open my battle records" : to === at ? `Load ${to.name}` : `Next: ${to?.name}`;
+    next.onclick = () => { if (right) go(to); else window.open(`${records}#/hsr`, "_blank", "noopener"); };
+    for (const b of [send, copy]) b.style.display = right && left.length < pages.length ? "" : "none";
+    send.style.background = left.length ? "#2a3054" : "#8f95ff"; send.style.color = left.length ? "#e8eaf7" : "#0e1121";
+    send.textContent = left.length ? "Send what's ready" : "Send to planner"; copy.textContent = "Copy instead";
   }
   draw();
+  if (right) addEventListener("hashchange", draw);
   document.body.append(box);
   window.__squadPlanner = { show() { box.style.display = ""; } };
 }
 
 /** The script for one planner address, which is where "Send to planner" goes. */
-export const script = (planner) => `(${capture.toString()})(${JSON.stringify(planner)})`;
+export const script = (planner) => `(${capture.toString()})(${[planner, PAGES.map(({ key, name, hash }) => ({ key, name, hash })), RECORDS, BOOKMARK].map((x) => JSON.stringify(x)).join()})`;
 export const bookmarklet = (planner) => `javascript:${encodeURIComponent(script(planner))}`;

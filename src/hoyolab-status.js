@@ -1,0 +1,39 @@
+// What the HoYoLAB import has brought in, and what is missing, for the HoYoLAB tab in Settings.
+import { BOOKMARK, PAGES, pageUrl } from "./hoyolab-pages.js";
+
+const names = (list) => (list.length > 5 ? `${list.slice(0, 4).join(", ")} and ${list.length - 4} more` : list.join(", ").replace(/, ([^,]*)$/, " and $1"));
+
+/**
+ * One row for each thing HoYoLAB can give: { id, name, tone, text, at, link?, linkText? }.
+ * `tone` is "ok", "part" (something to get) or "none" (not imported).
+ * `people`: [{ name, gear }] from the Star Rail roster. `modes`: [{ id, result }] with
+ * the live cycle's result, if any. `last`: the date of the last import. `saved`: { avatars, bookmark, modes }.
+ */
+export function hoyolabStatus({ people, modes, last, saved = {} }) {
+  // Only HoYoLAB gives a character's final stats, so they mark who came from there.
+  const here = people.filter((p) => p.gear?.sheet), other = people.filter((p) => !p.gear?.sheet), n = here.length;
+  const at = n ? saved.avatars || last || null : null, page = PAGES[0], link = pageUrl(page), all = (k) => (k === n ? `All ${n}` : `${k} of ${n}`);
+  const rows = [], row = (id, name, tone, text, more = {}) => rows.push({ id, name, tone, text, at, ...more });
+  const never = { link, linkText: "Open your characters" };
+  if (!n) for (const [id, name] of [["characters", "Characters, levels and eidolons"], ["skills", "Skill levels"], ["cones", "Light cones"], ["relics", "Relics"]]) row(id, name, "none", "Not imported yet.", id === "characters" ? never : {});
+  else {
+    row("characters", "Characters, levels and eidolons", other.length ? "part" : "ok", `${n} character${n === 1 ? "" : "s"}, with final stats.${other.length ? ` ${names(other.map((p) => p.name))} came from somewhere else, so there are no final stats for them. Import again if they're new.` : ""}`, other.length ? never : {});
+    const skilled = here.filter((p) => p.gear.traces).length;
+    row("skills", "Skill levels", skilled === n ? "ok" : skilled ? "part" : "none", skilled === n ? `${all(n)} characters.` : `${skilled ? all(skilled) : "None"} so far. Older bookmarks didn't read these. Replace the bookmark below, then import again.`, skilled === n ? {} : never);
+    const bare = here.filter((p) => !p.gear.cone);
+    row("cones", "Light cones", "ok", bare.length ? `${all(n - bare.length)} characters. ${names(bare.map((p) => p.name))} had none on.` : `${all(n)} characters.`);
+    const short = here.filter((p) => (p.gear.relics?.length || 0) < 6);
+    row("relics", "Relics", "ok", short.length ? `${all(n - short.length)} characters wear a full set of six. ${names(short.map((p) => p.name))} had empty slots.` : `${all(n)} characters, six each.`);
+  }
+  for (const m of modes) {
+    const p = PAGES.find((x) => x.mode === m.id), r = m.result, got = r?.max > 0;
+    if (!p) continue;
+    rows.push({ id: m.id, name: p.name, at: got ? r.at || last : null, tone: got ? "ok" : "none",
+      text: got ? `${r.stars} of ${r.max} stars${r.extra ? `, plus ${r.extra} extra` : ""}${r.teams ? ", with the squads you used" : r.stars ? "" : ". HoYoLAB had no result for this cycle yet"}.`
+        : "Not imported for the current cycle.", ...(got && r.stars >= r.max ? {} : { link: pageUrl(p), linkText: got ? "Open to update" : `Open ${p.name}` }) });
+  }
+  return rows;
+}
+
+/** Whether the last import may have come from a bookmark that should be replaced. Older versions didn't note which one it was. 0 means none was used. */
+export const oldBookmark = (last, saved) => !!last && saved?.bookmark !== 0 && (saved?.bookmark || 1) < BOOKMARK;

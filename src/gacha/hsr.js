@@ -47,18 +47,18 @@ export const HSR = {
   },
   banners: [
     { id: "ellen", version: "4.8", title: "Let Sleeping Sharks Lie", start: "2026-12-23T03:00Z", end: "2027-01-31T19:59Z", items: [
-      { id: "ellen", name: "Ellen", pool: "character", about: "Ice, Destruction" },
-      { id: "ellen-lc", name: "No Shifts on Rainy Days", pool: "lightCone" }] },
+      { id: "ellen", pic: "1514", name: "Ellen", pool: "character", about: "Ice, Destruction" },
+      { id: "ellen-lc", pic: "23066", name: "No Shifts on Rainy Days", pool: "lightCone" }] },
     { id: "astra-yao", version: "4.8", title: "The Greatest Glow", start: "2026-12-23T03:00Z", end: "2027-01-31T19:59Z",
       note: "Everyone can claim one Astra Yao free by logging in before version 5.0 ends.", items: [
-      { id: "astra-yao", name: "Astra Yao", pool: "character", about: "Quantum, Harmony" },
-      { id: "astra-yao-lc", name: "Shine Bright Like Her", pool: "lightCone" }] },
+      { id: "astra-yao", pic: "1515", name: "Astra Yao", pool: "character", about: "Quantum, Harmony" },
+      { id: "astra-yao-lc", pic: "23067", name: "Shine Bright Like Her", pool: "lightCone" }] },
     { id: "robin-summeretto", version: "4.8, phase 1", title: "Summer Chorus", start: "2026-12-23T03:00Z", end: "2027-01-13T11:59", items: [
-      { id: "robin-summeretto", name: "Robin • Summeretto", pool: "character", about: "Wind, Remembrance" },
-      { id: "robin-summeretto-lc", name: "Rise and Sing", pool: "lightCone" }] },
+      { id: "robin-summeretto", pic: "1512", name: "Robin • Summeretto", pool: "character", about: "Wind, Remembrance" },
+      { id: "robin-summeretto-lc", pic: "23063", name: "Rise and Sing", pool: "lightCone" }] },
     { id: "aventurine-waveflair", version: "4.8, phase 2", title: "Over the Gilded Tides", start: "2027-01-13T12:00", end: "2027-01-31T19:59Z", items: [
-      { id: "aventurine-waveflair", name: "Aventurine • Waveflair", pool: "character", about: "Quantum, Elation" },
-      { id: "aventurine-waveflair-lc", name: "Summer Rides the Surf", pool: "lightCone" }] },
+      { id: "aventurine-waveflair", pic: "1513", name: "Aventurine • Waveflair", pool: "character", about: "Quantum, Elation" },
+      { id: "aventurine-waveflair-lc", pic: "23064", name: "Summer Rides the Surf", pool: "lightCone" }] },
     { id: "firefly-afterflare", version: "5.0, phase 1", start: "2027-02-01T03:00Z", end: "2027-02-24T11:59", estimated: true,
       note: "The character is official. The dates and phase are not.", items: [
       { id: "firefly-afterflare", name: "Firefly • Afterflare", pool: "character", about: "Fire, Finality" },
@@ -68,40 +68,47 @@ export const HSR = {
       { id: "hearthlorn", name: "Hearthlorn", pool: "character", about: "Physical, Harmony" },
       { id: "hearthlorn-lc", name: "Hearthlorn's Light Cone", pool: "lightCone" }] },
     ...[
-      ["saber", "Saber", "Wind, Destruction", "A Thankless Coronation", "2025-07-11T12:00"],
-      ["archer", "Archer", "Quantum, Hunt", "The Hell Where Ideals Burn", "2025-07-11T12:00"],
-      ["gilgamesh", "Gilgamesh", "Lightning, Destruction", "I Am As You Behold", "2026-07-24T12:00"],
-      ["rin-tohsaka", "Rin Tohsaka", "Quantum, Erudition", "Flickering Stars", "2026-07-24T12:00"],
-    ].map(([id, name, about, cone, start]) => ({ id, version: "Fate collaboration", start, end: null, group: "Fate collaboration, no end date", items: [
-      { id, name, pool: "fateCharacter", about }, { id: `${id}-lc`, name: cone, pool: "fateLightCone" }] })),
+      ["saber", "Saber", "Wind, Destruction", "A Thankless Coronation", "2025-07-11T12:00", "1014", "23045"],
+      ["archer", "Archer", "Quantum, Hunt", "The Hell Where Ideals Burn", "2025-07-11T12:00", "1015", "23046"],
+      ["gilgamesh", "Gilgamesh", "Lightning, Destruction", "I Am As You Behold", "2026-07-24T12:00", "1509", "23062"],
+      ["rin-tohsaka", "Rin Tohsaka", "Quantum, Erudition", "Flickering Stars", "2026-07-24T12:00", "1508", "23061"],
+    ].map(([id, name, about, cone, start, pic, conePic]) => ({ id, version: "Fate collaboration", start, end: null, group: "Fate collaboration, no end date", items: [
+      { id, pic, name, pool: "fateCharacter", about }, { id: `${id}-lc`, pic: conePic, name: cone, pool: "fateLightCone" }] })),
   ],
+  // Where each income number was read. `src` below names one of these.
+  sources: {
+    pulls: ["HSR Pulls", "https://hsrpulls.com/jade-count"],
+    build: ["HSR Build", "https://hsr-build.com/pull-count"],
+    output: ["OutputLag, quoting the 4.8 notices", "https://outputlag.com/guides/honkai-star-rail-4-8/"],
+  },
   income: {
     versionEnd: "2027-01-31T19:59Z",
     versionDays: 40,
     // Paid on each server reset. Weekly is Monday, monthly is the 1st.
     recurring: [
-      { id: "daily", label: "Daily Training", jade: 60, every: "day", on: true },
-      { id: "weekly", label: "Divergent Universe and Currency Wars", jade: 225, every: "week", on: true },
-      { id: "shop", label: "Embers Exchange passes", passes: 5, every: "month", on: true },
-      { id: "supply", label: "Express Supply Pass (paid)", jade: 90, every: "day", on: false },
+      { id: "daily", label: "Daily Training", src: "pulls", jade: 60, every: "day", on: true },
+      { id: "weekly", label: "Divergent Universe and Currency Wars", src: "pulls", note: "The source gives 1,350 for six weeks.", jade: 225, every: "week", on: true },
+      { id: "shop", label: "Embers Exchange passes", src: "build", passes: 5, every: "month", on: true },
+      { id: "supply", label: "Express Supply Pass (paid)", src: "build", jade: 90, every: "day", on: false },
     ],
     // Amounts per version, spread evenly over its days.
-    steady: { label: "Endgame modes, jade per version", jade: 2400, hint: "2,400 is full stars in the three scoring modes." },
+    steady: { name: "Endgame modes", src: "build", label: "Endgame modes, jade per version", jade: 2400, hint: "2,400 is full stars in the three scoring modes." },
     // Rewards of the version that is live now. `from` is when they arrive.
     version: "4.8",
     oneOff: [
-      { id: "48-gift", label: "Gift of Odyssey login", passes: 10 },
-      { id: "48-mail", label: "Maintenance and bug-fix mail", jade: 600 },
-      { id: "48-arcadia", label: "Arcadia Symphony event", jade: 1000 },
-      { id: "48-containment", label: "Containment Starts With a Roll", jade: 500 },
-      { id: "48-feast", label: "Express Feast Party, from Dec 28", jade: 500, from: "2026-12-28T12:00", on: true },
-      { id: "48-trials", label: "Character trials", jade: 80 },
-      { id: "48-codes", label: "5.0 livestream codes, expected late January", jade: 300, from: "2027-01-24T12:00Z", on: true },
-      { id: "48-honor", label: "Nameless Glory (paid)", jade: 680, passes: 4 },
+      { id: "48-gift", label: "Gift of Odyssey login", src: "output", passes: 10 },
+      { id: "48-mail", label: "Maintenance and bug-fix mail", src: "output", jade: 600 },
+      { id: "48-arcadia", label: "Arcadia Symphony event", src: "build", jade: 1000 },
+      { id: "48-containment", label: "Containment Starts With a Roll", src: "build", jade: 500 },
+      { id: "48-feast", label: "Express Feast Party, from Dec 28", src: "pulls", jade: 500, from: "2026-12-28T12:00", on: true },
+      { id: "48-trials", label: "Character trials", src: "pulls", jade: 80 },
+      { id: "48-codes", label: "5.0 livestream codes, expected late January", src: "pulls", jade: 300, from: "2027-01-24T12:00Z", on: true },
+      { id: "48-honor", label: "Nameless Glory (paid)", src: "output", jade: 680, passes: 4 },
     ],
     // A guess for versions after the live one, based on the live one's rewards.
     later: { jade: 3000, passes: 10 },
-  },  history: {
+  },
+  history: {
     stardb: { path: "warps", page: "https://stardb.gg/en/warp-import",
       pools: { character: "character", light_cone: "lightCone", collab: "fateCharacter", collab_lc: "fateLightCone", standard: "standard" } },
     official: {

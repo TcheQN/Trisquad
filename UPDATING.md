@@ -1,0 +1,41 @@
+# Updating for a new game version
+
+Do this when a game updates. Star Rail and Genshin Impact update about every six weeks. Zenless Zone Zero has its own schedule. Work from the top down.
+
+## 1. Star Rail endgame
+
+1. Run `node tools/update-cycles.mjs`. It writes the live and upcoming cycles to `src/games/hsr/cycles-shipped.js` and lists what it found. If it fails, the old file stays.
+2. In `src/games/hsr/data.js`, add each new cycle's stage buffs, special conditions. The game files don't include them.
+3. Add Anomaly Arbitration by hand in `data.js` when it changes. The files give no dates for it.
+4. In `src/games/hsr/bonuses.js`, add the new cycle's bonuses and check the old ones still apply.
+
+## 2. Star Rail characters and formulas
+
+1. Update the damage engine as described in `vendor/fribbels/README.md`. Wait for Fribbels' optimizer to support the new version first.
+2. Check that new characters show up with an icon, a path and a role in `src/games/hsr/people.js`, and new light cones and relic sets in `gear-names.js`.
+
+## 3. Gacha planner
+
+For each game that updated, edit its file in `src/gacha/`: `hsr.js`, `genshin.js` or `zzz.js`.
+
+1. Banners: names, dates, phase and picture number. Mark dates that aren't official.
+2. Income for the version, each entry with its source.
+3. Characters added to the permanent pool, so they count as a lost 50/50.
+4. Refresh `pictures-data.js` if there are new 5-star items or S-ranks.
+
+## 4. Tell people
+
+Add an entry at the top of `src/changelog.js`: the date, a short title, and one plain sentence for each change. Don't use names or data of real players.
+
+## 5. Check
+
+1. Run every file in `test/` with `node`.
+2. Open the planner and look at each endgame mode, one character's page, and the gacha planner for each game.
+3. Run both guides from **How to use**.
+
+## 6. Publish
+
+1. Copy the files to the planner's folder on the PC. Restart `start.bat` only if `server.ps1` changed.
+2. Look through the changes for names, UIDs and keys, because the repository is public. Then commit and push.
+3. Build and publish the public site.
+4. Open the public site and check that What's new shows the new entry.

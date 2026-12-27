@@ -1,10 +1,14 @@
-import { setUid } from "./uids.js";
+import { GUIDE, guideSeen, markGuideSeen, startGuide } from "./guide-mode.js"; // First: it decides which storage the rest uses.
+import { getUid, setUid } from "./uids.js";
 import { GAMES } from "./games/index.js";
 import { createEndgame } from "./endgame-ui.js";
 import { createImport } from "./import-ui.js";
 import { createRoster } from "./roster-ui.js";
 import { createRelics } from "./relics-ui.js";
 import { createBestRelics } from "./best-relics-ui.js";
+import { lookUp, profileOf, refreshProfile, refreshProfiles } from "./profiles.js";
+import { createUpgrades } from "./upgrades-ui.js";
+import { createCardArt } from "./card-art-ui.js";
 import { createSettings } from "./settings-ui.js";
 import { SQUAD_COUNTS, ENEMY_SOURCES, outranks, withDefaults } from "./settings.js";
 import { readiness, suggestSquad } from "./suggest.js";
@@ -26,7 +30,7 @@ const state = loadState();
 for (const [gameId, list] of Object.entries(state.imported)) list.forEach((c) => addCharacter(gameId, c));
 
 function loadState() {
-  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, hoyolab: null, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
+  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, hoyolab: null, hoyo: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
   try {
     const raw = localStorage.getItem(STORE_KEY);
     const saved = raw && JSON.parse(raw);
@@ -52,17 +56,26 @@ function addCharacter(gameId, c) {
   return true;
 }
 /** Adds imported characters to the roster. Values the import lacks stay as they were. */
-function addRoster(found) {
+function addRoster(found, gameId = state.gameId) {
   for (const { character: c, level, eidolon, stats, gear, avatar, icon } of found) {
-    if (addCharacter(state.gameId, c)) (state.imported[state.gameId] ||= []).push(c);
-    const key = `${state.gameId}:${c.id}`;
-    state.roster[key] = { ...game().defaults, ...state.roster[key], level, eidolon, ...stats };
+    if (addCharacter(gameId, c)) (state.imported[gameId] ||= []).push(c);
+    const key = `${gameId}:${c.id}`;
+    state.roster[key] = { ...GAMES[gameId].defaults, ...state.roster[key], level, eidolon, ...stats };
     delete state.roster[key].fixed;
     // Gear from HoYoLAB includes final stats, which a UID import lacks.
     if (gear) state.roster[key].gear = gear;
     if (avatar) state.roster[key].avatar = Number(avatar);
     if (icon) state.roster[key].icon = icon;
   }
+}
+/** Applies what importRoster returned, and says what was imported. */
+function addShowcase(r, gameId = state.gameId) {
+  addRoster(r.found, gameId);
+  save(); render();
+  const n = r.found.length, noStats = r.found.filter((c) => !c.stats).length;
+  return `Imported ${n} character${n === 1 ? "" : "s"}${r.player ? ` for ${r.player}` : ""}, with light cones and relics.` +
+    (r.unmapped.length ? ` ${r.unmapped.length} could not be matched. Add them by hand.` : "") +
+    (noStats ? ` Stats for ${noStats} could not be read, so check them.` : "");
 }
 function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* ignore */ }
@@ -107,20 +120,30 @@ const endgame = createEndgame({
   notesFirst: () => outranks(state.settings.enemySources, "notes", "files"),
   loadSquads: (force) => loadSquads(force),
 });
-const hoyolab = createImport({ read: endgame.readRecords, apply: endgame.applyRecords });
-const settings = createSettings({ state, games: Object.values(GAMES), esc, save, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
+// HoYoLAB data is Star Rail's, whichever game is open when it arrives.
+const toStarRail = () => { if (state.gameId !== "hsr") { Object.assign(state, { gameId: "hsr", modeId: null, stageId: null }); state.sim.enemyIdx = 0; endgame.refreshModes(); save(); render(); } };
+const hoyolab = createImport({ read: (text) => { toStarRail(); return endgame.readRecords(text); }, apply: (r) => { toStarRail(); return endgame.applyRecords(r); }, changed: () => settings.imported() });
+/** Star Rail's roster and live results, for the HoYoLAB tab in Settings. */
+function hoyolabState() {
+  const g = GAMES.hsr, result = (m) => { const key = doneKey("hsr", m), r = state.done[key]; return r && { ...r, teams: !!state.last[key] }; };
+  const people = Object.entries(state.roster).filter(([k]) => k.startsWith("hsr:")).map(([k, r]) => ({ name: g.characters.find((c) => c.id === k.slice(4))?.name || k.slice(4), gear: r.gear }));
+  return { people, modes: g.modes.map((m) => ({ id: m.id, result: result(m) })), last: state.hoyolab, saved: state.hoyo || {} };
+}
+const settings = createSettings({ hoyolabState, profile: (gameId) => { const p = GUIDE ? Promise.reject(new Error("Not in the guide.")) : lookUp(gameId); return p.finally(renderHeader); }, openRelics: () => { state.page = "squad"; toStarRail(); save(); render(); $("#relics").scrollIntoView(); }, playerBadge, player: async (gameId, force) => { const did = !GUIDE && await refreshProfile(gameId, force); if (did) renderHeader(); return did; }, state, games: Object.values(GAMES), esc, save, addShowcase, hoyolab, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
 const relics = createRelics({ state, game, save });
+/** The fight on the page for one character: with the squad when they're in it, otherwise alone. */
+function fightOf(id) {
+  const ids = squadIds(), at = ids.indexOf(id), { target, enemy, team, active } = fightNow();
+  return { member: memberOf(id, Math.max(0, at)), others: at < 0 ? [] : ids.map((x, i) => x && x !== id && memberOf(x, i)).filter(Boolean), target, targetName: enemy.name, team, bonuses: active };
+}
 const best = createBestRelics({
-  state, game, esc, charById,
-  // The fight on the page: with the squad when they're in it, otherwise alone.
-  fightOf(id) {
-    const ids = squadIds(), at = ids.indexOf(id), { target, enemy, team, active } = fightNow();
-    return { member: memberOf(id, Math.max(0, at)), others: at < 0 ? [] : ids.map((x, i) => x && x !== id && memberOf(x, i)).filter(Boolean), target, targetName: enemy.name, team, bonuses: active };
-  },
+  state, game, esc, charById, fightOf,
   busy: () => new Set([...squadIds().filter(Boolean), ...mode().stages.flatMap((s) => state.squads[squadKeyOf(s)] || []).filter(Boolean)]),
 });
+const upgrades = createUpgrades({ state, game, esc, charById, fightOf });
 const roster = createRoster({
-  bestRelics: best.html,
+  upgrades: upgrades.html,
+  bestRelics: best.html, art: createCardArt({ esc, temporary: !!GUIDE }),
   state, game, esc, save, render: () => render(), charById, usedElsewhere, squadIds,
   setSlot(i, id) {
     const ids = squadIds(), was = ids.indexOf(id);
@@ -143,16 +166,24 @@ function chip(el, extra = "") {
   return `<span class="chip el-${el.toLowerCase()} ${extra}">${elementIcon(el)}${esc(el)}</span>`;
 }
 
+/** Whose UID is saved for a game: name, level and picture, or a plain figure. */
+function playerBadge(gameId) {
+  const uid = getUid(gameId), p = uid && profileOf(gameId), none = !p?.name;
+  const face = p?.icon ? img([p.icon], { cls: "pface", size: 48, name: p.name }) : `<span class="pface nobody" aria-hidden="true">${none ? "👤" : esc([...p.name][0])}</span>`;
+  return `<span class="player ${none ? "none" : ""}"><span class="pname"><b>${none ? (uid ? (p ? "Not found" : "Looking up…") : "No UID saved") : esc(p.name)}</b>${p?.level ? `<i>Level ${p.level}</i>` : ""}</span>${face}</span>`;
+}
 function renderHeader() {
   $("#games").innerHTML = Object.values(GAMES).map((g) => {
     const on = g.id === state.gameId;
     return `<button class="game game-${g.id} ${on ? "on" : ""}" data-action="game" data-id="${g.id}" aria-pressed="${on}">
       <img src="${esc(g.icon)}" alt="" width="64" height="64">
-      <span><b>${esc(g.name)}</b><small>${on ? "Selected" : "Open"}</small></span></button>`;
+      <span><b>${esc(g.name)}</b><small>${on ? "Selected" : "Open"}</small></span>${playerBadge(g.id)}</button>`;
   }).join("");
-  const links = PAGES.map((p) => `<button data-action="page" data-id="${p.id}" class="${p.id === page().id ? "on" : ""}" ${p.id === page().id ? 'aria-current="page"' : ""}><span aria-hidden="true">${p.icon}</span>${esc(p.name)}</button>`).join("");
-  $("#topmenu").innerHTML = `${links}<button class="gearbtn" data-action="settings" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span></button>`;
-  $("#sidemenu").innerHTML = `<div class="side"><p>${esc(game().name)}</p>${links}<hr><button data-action="settings"><span aria-hidden="true">⚙</span>Settings</button></div>`;
+  const linksTo = (list, cls = "") => list.map((p) => `<button data-action="page" data-id="${p.id}" class="${cls} ${p.id === page().id ? "on" : ""}" ${p.id === page().id ? 'aria-current="page"' : ""}><span aria-hidden="true">${p.icon}</span>${esc(p.name)}</button>`).join("");
+  const links = linksTo(PAGES.filter((p) => !p.below)), below = PAGES.filter((p) => p.below);
+  const help = '<button data-action="guide"><span aria-hidden="true">?</span>How to use</button>';
+  $("#topmenu").innerHTML = `${links}${help}<button class="gearbtn" data-action="settings" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span></button>${linksTo(below, "narrow")}`;
+  $("#sidemenu").innerHTML = `<div class="side"><p>${esc(game().name)}</p>${links}<hr>${help}<button data-action="settings"><span aria-hidden="true">⚙</span>Settings</button>${linksTo(below)}</div>`;
 }
 
 function renderModes() {
@@ -320,7 +351,7 @@ function renderSim() {
       ${active.length ? `<tr><td>Added by bonuses</td><td class="n">${fmt(res.total - plain)}${plain ? ` (${res.total >= plain ? "+" : ""}${pct(res.total / plain - 1)}%)` : ""}</td></tr>` : ""}</tfoot></table>`
       : waiting ? '<p class="hint" role="status">Loading the damage formulas…</p>' : '<p class="hint">Fill the squad slots to see damage.</p>'}
     ${formulasFailed ? '<p class="warn">The damage formulas could not be loaded, so these are rough guesses. Reload to try again.</p>' : ""}
-    <p class="hint">${f?.ready() && res.rows.some((r) => r.steps) ? `Average damage to the target, crits included. It uses each character's skills, eidolons, traces, light cone and relics, the squad's buffs, and the character's usual rotation. Rotations differ in length, so compare gear or squads rather than two characters. Skill levels count as maxed. Enter only extra buffs above. Formulas: <a href="https://github.com/fribbels/hsr-optimizer" target="_blank" rel="noopener">Fribbels' HSR Optimizer</a>.`
+    <p class="hint">${f?.ready() && res.rows.some((r) => r.steps) ? `Average damage to the target, crits included. It uses each character's skills, eidolons, traces, light cone and relics, the squad's buffs, and the character's usual rotation. Rotations differ in length, so compare gear or squads rather than two characters. Skill levels count when an import brought them, otherwise as maxed. Enter only extra buffs above. Formulas: <a href="https://github.com/fribbels/hsr-optimizer" target="_blank" rel="noopener">Fribbels' HSR Optimizer</a>.`
       : "Estimates use each hit's expected value (crit rate × crit damage). Enter final stats from the character screen and fold set effects and light cone buffs into DMG %."}</p>`;
 }
 let formulasFailed = false;
@@ -348,10 +379,19 @@ async function renderPage(p) {
   } catch (err) { console.error(err); if (page() === p) { $("#page-soon").hidden = false; $("#page-soon").innerHTML = `<h2>${esc(p.name)}</h2><p>This page could not be loaded. Reload to try again.</p>`; } }
 }
 
+/** Offers the guide to someone who has nothing saved yet, until they answer. */
+const NEW_HERE = !GUIDE && !guideSeen() && (() => { try { return !localStorage.getItem("gacha-planner:v1"); } catch { return false; } })();
+function renderOffer() {
+  const box = $("#offer"), show = NEW_HERE && !guideSeen() && !Object.keys(state.roster).length;
+  if (show && box.hidden) box.innerHTML = `<p><b>New here?</b> See how the planner works, with a sample player.</p>
+    <div><button class="btn" data-action="guide">Show me how</button><button class="btn ghost" data-action="guide-no">No thanks</button></div>`;
+  box.hidden = !show;
+}
+
 function render() {
   const p = page(), squad = p.id === "squad", ready = game().ready;
   document.body.dataset.game = state.gameId;
-  renderHeader();
+  renderHeader(); renderOffer();
   $("#page-squad").hidden = !squad || !ready; $("#page-soon").hidden = !squad || ready; $("#page-other").hidden = squad;
   if (!squad) { renderPage(p); return; }
   if (!ready) { $("#page-soon").innerHTML = `<h2>Squad planner for ${esc(game().name)}</h2><p>This one comes after Star Rail is finished. Pick Honkai: Star Rail above to plan a squad now.</p>`; return; }
@@ -400,7 +440,10 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-action]");
   if (!t || t.tagName !== "BUTTON") return;
   const a = t.dataset.action;
+  if (a === "guide") { startGuide(page().id === "gacha" ? "gacha" : "squad", state.gameId); return; }
+  if (a === "guide-no") { markGuideSeen(); renderOffer(); $("#topmenu [data-action=guide]").focus(); return; }
   if (a === "hoyolab") { hoyolab.open(); return; }
+  if (a === "hoyolab-status") { settings.open(["uids", "hoyolab"]); return; }
   if (a === "settings") { settings.open(); return; }
   if (a === "sources") { settings.open(["sources", "enemy"]); return; }
   if (a === "suggest") { suggest(); return; }
@@ -466,16 +509,12 @@ document.addEventListener("submit", async (e) => {
   if (e.target.id !== "import-form") return;
   e.preventDefault();
   const msg = $("#import-msg"), uid = $("#uid").value.trim();
-  setUid(state.gameId, uid);
+  setUid(state.gameId, uid); refreshProfile(state.gameId).then((did) => { if (did) renderHeader(); });
   msg.textContent = "Fetching showcase…";
   try {
     const r = await game().importRoster(uid);
-    addRoster(r.found);
-    const noStats = r.found.filter((c) => !c.stats).length;
-    save(); render();
-    $("#import-msg").textContent = `Imported ${r.found.length} character${r.found.length === 1 ? "" : "s"}${r.player ? " for " + r.player : ""}.` +
-      (r.unmapped.length ? ` ${r.unmapped.length} could not be matched. Add them by hand.` : "") +
-      (noStats ? ` Stats for ${noStats} could not be read, so check them.` : " Check hit mult, hits and set effects by hand.");
+    const text = addShowcase(r);
+    if ($("#import-msg")) $("#import-msg").textContent = text;
   } catch (err) {
     msg.textContent = `${err.message || "Import failed."} You can also add characters by hand.`;
   }
@@ -483,3 +522,5 @@ document.addEventListener("submit", async (e) => {
 
 endgame.refreshModes();
 render();
+if (!GUIDE) refreshProfiles(renderHeader);
+if (GUIDE) { document.body.classList.add("guided"); import("./guide.js").then((m) => m.runGuide(GUIDE)); }

@@ -3,6 +3,8 @@
 // `main` is [stat, value] and each sub is [stat, value, rolls]. Values are text,
 // written as the game shows them. `sheet` holds final stats, from HoYoLAB only.
 // `ex` is true when the upgrade beyond eidolons is unlocked, also from HoYoLAB only.
+// `traces` maps the last three digits of each trace's number to its level, 0 when
+// locked. Skill levels leave out what eidolons add. Old saves don't have it.
 import { CONES, SETS } from "./gear-names.js";
 
 export const SLOTS = [null, "Head", "Hands", "Body", "Feet", "Sphere", "Rope"];
@@ -30,7 +32,26 @@ function split(id) {
   return m && m[2] >= 1 && m[2] <= 6 ? { set: Number(m[1]), slot: Number(m[2]) } : null;
 }
 
-export function gearFromHoyolab(a) {
+const key = (point) => String(point).slice(-3);
+const ONE_LEVEL = ["001", "301", "302"]; // Basic ATK and memosprite skills go to 6, the others to 10
+const top = (k) => (ONE_LEVEL.includes(k) ? 6 : 10);
+/** A saved answer keeps memosprite skills apart. The bookmark puts them in one list. */
+const skillsOf = (a) => [...(a.skills || []), ...(a.servant_detail?.servant_skills || [])].filter((s) => s?.point_id);
+/**
+ * Whether HoYoLAB's skill levels include the ones eidolons add. It marks raised
+ * skills but doesn't say, so a level above the highest one anywhere settles it.
+ */
+export const levelsIncludeEidolons = (avatars = []) => avatars.some((a) => skillsOf(a).some((s) => s.is_rank_work && Number(s.level) > top(key(s.point_id))));
+function tracesFromHoyolab(a, included) {
+  const list = skillsOf(a).map((s) => {
+    const k = key(s.point_id), added = !s.is_rank_work || !included ? 0 : ONE_LEVEL.includes(k) || (k === "420" && Number(a.rank) < 5) ? 1 : 2;
+    return [k, s.is_activated === false ? 0 : Math.max(1, (Number(s.level) || 1) - added)];
+  });
+  return list.length ? Object.fromEntries(list) : undefined;
+}
+
+/** `included`: levelsIncludeEidolons() of the whole import. */
+export function gearFromHoyolab(a, included = levelsIncludeEidolons([a])) {
   const stat = (p) => BY_NUMBER[p?.property_type];
   const relics = [...(a.relics || []), ...(a.ornaments || [])].map((r) => {
     const at = split(r.id);
@@ -46,7 +67,8 @@ export function gearFromHoyolab(a) {
   const sheet = Object.fromEntries((a.properties || []).filter((p) => stat(p) && p.final && !/^0(\.0+)?%?$/.test(p.final)).map((p) => [stat(p), String(p.final)]));
   // Some characters have one upgrade beyond their eidolons.
   const ex = (a.ex_ranks || []).some((r) => r?.is_unlocked) || undefined;
-  return relics.length || cone || Object.keys(sheet).length ? { cone, relics, sheet, ex } : null;
+  const traces = tracesFromHoyolab(a, included);
+  return relics.length || cone || Object.keys(sheet).length ? { cone, relics, sheet, ex, ...(traces ? { traces } : {}) } : null;
 }
 
 export function gearFromEnka(a) {
@@ -67,7 +89,8 @@ export function gearFromEnka(a) {
   }).filter(Boolean);
   const e = a.equipment;
   const cone = e?.tid ? { id: e.tid, name: CONES[e.tid] || "Light cone", level: e.level || 0, rank: e.rank || 1 } : null;
-  return relics.length || cone ? { cone, relics } : null;
+  const list = (a.skillTreeList || []).filter((s) => s.pointId).map((s) => [key(s.pointId), Number(s.level) || 0]);
+  return relics.length || cone ? { cone, relics, ...(list.length ? { traces: Object.fromEntries(list) } : {}) } : null;
 }
 
 /** Complete set effects, such as ["4-piece Musketeer of Wild Wheat"]. */

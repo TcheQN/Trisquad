@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import { GENSHIN } from "../src/gacha/genshin.js";
+import { command, fetchOfficial, readLinks } from "../src/gacha/game-link.js";
+import { join, pack, readFile, readStarDb, summarize, unpack } from "../src/gacha/history.js";
+import { HSR } from "../src/gacha/hsr.js";
+import { ZZZ } from "../src/gacha/zzz.js";
+import { inTimeOrder, income, moment, rate, resets, rolls, simulate } from "../src/gacha/math.js";
+
+const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not within ${by} of ${b}`);
+
+// The odds curves average out to the published rates
+for (const [game, pool, published] of [[HSR, "character", 0.016], [HSR, "lightCone", 0.0187], [GENSHIN, "character", 0.016], [GENSHIN, "weapon", 0.0185], [ZZZ, "character", 0.016], [ZZZ, "wEngine", 0.02]]) {
+  const rule = game.pools[pool];
+  let alive = 1, mean = 0;
+  for (let p = 0; p < rule.hard; p++) { mean += alive; alive *= 1 - rate(rule, p); }
+  assert.equal(alive, 0);
+  near(1 / mean, published, 0.0004, `${pool} average rate`);
+}
+
+/** Exact chance of `copies` featured 5-stars within n pulls, to check the simulation. */
+function exact(rule, share, copies, n, pity = 0, sure = false) {
+  let states = new Map([[`${pity},${sure ? 1 : 0},0`, 1]]), done = 0;
+  for (let i = 0; i < n; i++) {
+    const out = new Map(), put = (k, v) => v && out.set(k, (out.get(k) || 0) + v);
+    for (const [key, v] of states) {
+      const [p, g, got] = key.split(",").map(Number), hit = rate(rule, p), win = g ? 1 : share;
+      put(`${p + 1},${g},${got}`, v * (1 - hit));
+      put(`0,1,${got}`, v * hit * (1 - win));
+      if (got + 1 === copies) done += v * hit * win; else put(`0,0,${got + 1}`, v * hit * win);
+    }
+    states = out;
+  }
+  return done;
+}
+const poolsOf = (extra = {}) => Object.fromEntries(Object.entries(HSR.pools).map(([id, rule]) => [id, { rule, share: rule.share, pity: 0, guaranteed: false, ...extra[id] }]));
+for (const [pool, copies, cap, pity, guaranteed] of [["character", 1, 90, 0, false], ["character", 1, 60, 40, true], ["character", 2, 200, 10, false], ["lightCone", 1, 70, 0, false]]) {
+  const got = simulate([{ pool, copies, cap }], poolsOf({ [pool]: { pity, guaranteed } })).targets[0].chance;
+  near(got, exact(HSR.pools[pool], HSR.pools[pool].share, copies, cap, pity, guaranteed), 0.012, `${pool} x${copies} in ${cap}`);
+}
+
+// Hard limits: 180 rolls always get a character, 90 when guaranteed, and nothing comes from none
+assert.equal(simulate([{ pool: "character", copies: 1, cap: 180 }], poolsOf()).all, 1);
+assert.equal(simulate([{ pool: "character", copies: 1, cap: 90 }], poolsOf({ character: { guaranteed: true } })).all, 1);
+assert.equal(simulate([{ pool: "character", copies: 1, cap: 0 }], poolsOf()).all, 0);
+assert.equal(simulate([], poolsOf()).all, 0);
+
+assert.equal(simulate([{ pool: "character", copies: 2, cap: 1 }], poolsOf({ character: { pity: 20, guaranteed: true } })).targets[0].worst, 250);
+
+// Rolls spent on the first target are gone for the second, and pity carries within a pool only
+const two = simulate([{ pool: "character", copies: 1, cap: 180 }, { pool: "character", copies: 1, cap: 180 }], poolsOf());
+assert.equal(two.targets[0].chance, 1);
+assert.ok(two.targets[1].chance < 0.8 && two.targets[1].p90 > two.targets[0].p90);
+const missed = (second) => simulate([{ pool: "character", copies: 1, cap: 70 }, { pool: second, copies: 1, cap: 90 }], poolsOf({ character: { guaranteed: true } })).targets[1].chance;
+assert.ok(missed("character") > missed("fateCharacter"));
+
+// Times and resets
+assert.equal(new Date(moment("2027-01-13T11:59", "america")).toISOString(), "2027-01-13T16:59:00.000Z");
+assert.equal(new Date(moment("2027-01-13T11:59", "asia")).toISOString(), "2027-01-13T03:59:00.000Z");
+const now = Date.parse("2026-12-27T04:07:00Z"), end = moment("2027-01-31T19:59Z");
+assert.equal(resets("day", Date.parse("2026-12-28T08:59:00Z"), Date.parse("2026-12-28T09:00:00Z"), "america"), 1);
+assert.equal(resets("week", now, end, "america"), 5); // Dec 28, Jan 4, 11, 18, 25
+assert.equal(resets("month", now, end, "america"), 1); // Jan 1; the February reset comes after the banner closes
+assert.equal(resets("day", end, now, "america"), 0);
+
+// Income and rolls
+const none = { recurring: Object.fromEntries(HSR.income.recurring.map((r) => [r.id, false])), oneOff: Object.fromEntries(HSR.income.oneOff.map((o) => [o.id, false])), steady: 0, laterJade: 0, laterPasses: 0 };
+assert.deepEqual(income(HSR, none, now, end, "america"), { jade: 0, passes: 0 });
+assert.equal(income(HSR, { ...none, recurring: { ...none.recurring, daily: true } }, now, end, "america").jade, 60 * resets("day", now, end, "america"));
+const codes = { ...none, oneOff: { ...none.oneOff, "48-codes": true } };
+assert.equal(income(HSR, codes, now, moment("2027-01-13T11:59", "america"), "america").jade, 0);
+assert.equal(income(HSR, codes, now, end, "america").jade, 300);
+near(income(HSR, { ...none, laterJade: 4000 }, now, end + 20 * 86400000, "america").jade, 2000, 1, "half a later version");
+assert.equal(rolls(HSR, { jade: 100, shards: 60, passes: 3, starlight: 39 }), 5);
+
+// A plan can't put a banner after one that opens once it has closed
+const order = (list) => inTimeOrder(list).map((x) => x.id).join();
+const a = { id: "a", start: 0, end: 10 }, b = { id: "b", start: 0, end: 20 }, c = { id: "c", start: 10, end: 20 };
+assert.equal(order([c, a]), "a,c");
+assert.equal(order([b, a]), "b,a");
+assert.equal(order([b, c, a]), "b,a,c");
+assert.equal(order([{ id: "x", start: 0, end: null }, c, a]), "x,a,c");
+
+// A Fate Point doesn't follow the plan to another banner, but a normal guarantee does
+const hop = (resets) => simulate([{ pool: "weapon", copies: 1, cap: 60, banner: "a" }, { pool: "weapon", copies: 1, cap: 90, banner: "b" }],
+  { weapon: { rule: { ...GENSHIN.pools.weapon, resets }, share: 0.375, pity: 0, guaranteed: true } }).targets[1].chance;
+assert.ok(hop(true) < hop(false) - 0.05);
+
+// Banner data is complete
+for (const game of [HSR, GENSHIN, ZZZ]) {
+  const ids = game.banners.flatMap((x) => x.items.map((i) => i.id));
+  assert.equal(new Set(ids).size, ids.length);
+  for (const x of game.banners) {
+    assert.ok(Number.isFinite(moment(x.start, "asia")) && (x.end === null || moment(x.end, "asia") > moment(x.start, "asia")), x.id);
+    for (const i of x.items) assert.ok(game.pools[i.pool], i.id);
+  }
+}
+for (const x of GENSHIN.history.standard) assert.ok(GENSHIN.history.paimon.names[x.slug], x.slug);
+
+// Histories. Everything below is made up.
+const star = (item_id, name, rarity, timestamp) => ({ type: "character", id: "1", item_id, name, rarity, timestamp });
+const filler = (n) => Array.from({ length: n }, () => star(1001, "March 7th", 4, "2026-11-20T10:00:00Z"));
+const db = readStarDb({ departure: [], standard: [], light_cone: [], collab: [], collab_lc: [], character: [
+  ...filler(9), star(1102, "Seele", 5, "2023-05-01T00:00:00Z"), // on Seele's own banner
+  ...filler(4), star(1102, "Seele", 5, "2026-11-20T10:00:00Z"), // after joining the standard list
+  ...filler(2), star(1308, "Acheron", 5, "2026-12-03T10:00:00Z"),
+  ...filler(1), star(1003, "Himeko", 5, "2026-12-04T10:00:00Z"), ...filler(7)] }, HSR.history);
+const sum = summarize(db.profiles[0], HSR.history);
+assert.deepEqual(Object.keys(sum), ["character"]);
+assert.deepEqual(sum.character.fives.map((f) => [f.name, f.pity, f.result]), [["Seele", 10, "won"], ["Seele", 5, "lost"], ["Acheron", 3, "guaranteed"], ["Himeko", 2, "lost"]]);
+assert.deepEqual([sum.character.total, sum.character.pity, sum.character.sure], [27, 7, true]);
+assert.throws(() => readStarDb({ error: 1 }, HSR.history));
+
+const uigf = { info: { version: "v4.1" }, hkrpg: [{ uid: 100000001, timezone: 8, list: [
+  { id: "1000000000000000003", gacha_type: "12", item_id: "20000", time: "2026-12-24 12:00:00" },
+  { id: "1000000000000000001", gacha_type: "12", item_id: "23000", time: "2026-12-24 11:00:00" },
+  { id: "999999999999999999", gacha_type: "12", item_id: "21000", time: "2026-12-24 10:00:00" },
+  { id: "1000000000000000004", gacha_type: "2", item_id: "1001", time: "2026-12-24 12:00:00" }] }] };
+const file = summarize(readFile(JSON.stringify(uigf), HSR.history).profiles[0], HSR.history).lightCone;
+assert.deepEqual([file.total, file.pity, file.sure, file.fives[0].pity, new Date(file.last).toISOString()], [3, 1, true, 2, "2026-12-24T04:00:00.000Z"]);
+assert.throws(() => readFile(JSON.stringify(uigf), GENSHIN.history), /no pulls for this game/);
+const srgf = { info: { uid: "100000001", srgf_version: "v1.0", region_time_zone: -5 }, list: uigf.hkrpg[0].list };
+assert.equal(readFile(JSON.stringify(srgf), HSR.history).profiles[0].pools.lightCone.length, 3);
+assert.throws(() => readFile(JSON.stringify(srgf), GENSHIN.history), /different game/);
+
+const wish = (type, id, time, pity = 1) => ({ type, id, time, pity });
+const paimon = { "wish-uid": "600000001", "wish-counter-character-event": { total: 5, pulls: [
+  wish("character", "danica", "2026-12-16 10:00:00", 60), wish("weapon", "rust", "2026-12-17 10:00:00"),
+  wish("character", "qiqi", "2026-12-18 10:00:00", 2), wish("character", "someone_new", "2026-12-19 10:00:00", 40), wish("weapon", "mystery", "2026-12-20 10:00:00")] },
+  "alt-wish-counter-weapon-event": { pulls: [wish("weapon", "wolfs_gravestone", "2026-12-18 10:00:00", 9)] }, "empty-wish-counter-standard": { pulls: [] } };
+const pm = readFile(JSON.stringify(paimon), GENSHIN.history);
+assert.deepEqual(pm.profiles.map((p) => [p.name, p.unknown]), [["Main", 1], ["alt", 0]]);
+const ch = summarize(pm.profiles[0], GENSHIN.history).character;
+assert.deepEqual(ch.fives.map((f) => [f.name, f.pity, f.result]), [["Danica", 60, "won"], ["Qiqi", 2, "lost"], ["someone new", 40, "guaranteed"]]);
+assert.deepEqual([ch.pity, ch.sure, new Date(ch.last).toISOString()], [1, false, "2026-12-20T15:00:00.000Z"]);
+assert.equal(summarize(pm.profiles[1], GENSHIN.history).weapon.sure, true);
+assert.throws(() => readFile(JSON.stringify(paimon), HSR.history), /Genshin/);
+const zzz = readStarDb({ character: [star(1181, "Grace", 4, "2026-12-20T10:00:00Z"), star(1011, "Anby", 3, "2026-12-20T10:00:00Z")], w_engine: [], standard: [] }, ZZZ.history);
+const agent = summarize(zzz.profiles[0], ZZZ.history).character;
+assert.deepEqual([agent.fives.length, agent.pity, agent.sure], [1, 1, true]); // S-Rank is 4 in this game's data
+const nap = { info: { version: "v4.0" }, nap: [{ uid: "1000000001", timezone: 8, list: [{ id: "1", gacha_type: "3001", item_id: "14102", time: "2026-12-24 12:00:00" }, { id: "2", gacha_type: "3", item_id: "12001", time: "2026-12-24 12:00:00" }] }] };
+const engine = summarize(readFile(JSON.stringify(nap), ZZZ.history).profiles[0], ZZZ.history).wEngine;
+assert.deepEqual([engine.total, engine.pity, engine.sure], [2, 1, true]);
+// A pity the game can't produce means the source has a hole
+const hole = readStarDb({ character: [...filler(95), star(1308, "Acheron", 5, "2026-12-03T10:00:00Z"), ...filler(3), star(1308, "Acheron", 5, "2026-12-03T10:00:00Z")] }, HSR.history);
+assert.deepEqual(summarize(hole.profiles[0], HSR.history, HSR.pools).character.fives.map((f) => [f.pity, f.result, !!f.off]), [[96, null, true], [4, "won", false]]);
+for (const bad of ["nope", "null", "{}", "[]"]) assert.throws(() => readFile(bad, HSR.history), Error);
+console.log("gacha tests passed");
+
+// Joining histories: the earlier one is kept, later pulls are added once.
+{
+  const at = (day, hour = 0) => Date.UTC(2026, 10, day, hour);
+  const run = (n, time) => Array.from({ length: n }, () => ({ id: "1", name: "x", five: false, time }));
+  const top = (time) => ({ id: "1308", name: "Acheron", five: true, time });
+  const old = { character: [...run(30, at(1)), top(at(2)), ...run(10, at(3))] };
+  const late = { character: [top(at(2)), ...run(10, at(3)), ...run(5, at(4)), top(at(5)), ...run(2, at(5))], standard: run(3, at(1)) };
+  for (const [a, b] of [[old, late], [late, old]]) {
+    const all = join(a, b);
+    assert.deepEqual([all.pools.character.length, all.gaps, all.other], [49, [], false]);
+    assert.equal(all.pools.character.filter((p) => p.five).length, 2);
+  }
+  assert.equal(join(old, late).added, 11);
+  assert.equal(join(old, old).added, 0);
+  assert.deepEqual(join(old, { character: run(4, at(9)) }).gaps, ["character"]);
+  assert.equal(join(old, { character: [...run(5, at(1, 5)), top(at(2, 7)), ...run(1, at(3))] }).other, true);
+  const kept = unpack(JSON.parse(JSON.stringify(pack(late))));
+  assert.deepEqual(summarize({ pools: kept }, HSR.history), summarize({ pools: late }, HSR.history));
+}
+
+// The game's own history page, played by a made-up server.
+{
+  const link = (host, path, key, biz) => `https://${host}/${path}/getGachaLog?authkey_ver=1&sign_type=2&game_biz=${biz}&authkey=${key}&page=1`;
+  const hsr = (key) => link("public-operation-hkrpg-sg.hoyoverse.com", "common/gacha_record/api", key, "hkrpg_global");
+  const { official } = HSR.history;
+  assert.deepEqual(readLinks(`${hsr("OLD")}\r\n${hsr("a%2Fb%2Bc%3D")}\n${hsr("a/b+c=")}`, official).map((k) => k.authkey), ["a/b+c=", "OLD"]);
+  assert.throws(() => readLinks("hello", official), /no history link/);
+  assert.throws(() => readLinks(link("evil.example", "x", "K", "hkrpg_global"), official), /no history link/);
+  assert.throws(() => readLinks(link("evilhoyoverse.com", "x", "K", "hkrpg_global"), official), /no history link/);
+  assert.throws(() => readLinks(hsr("K"), GENSHIN.history.official), /Honkai: Star Rail/);
+
+  const item = (id, extra) => ({ id: String(id), uid: "600000001", time: `2026-12-01 10:00:${String(id % 60).padStart(2, "0")}`, name: "March 7th", item_id: "1001", rank_type: "4", ...extra });
+  const serve = (games, seen = []) => async (address, options) => {
+    const url = new URL(address), q = url.searchParams;
+    seen.push(url);
+    assert.equal(options.credentials, "omit");
+    if (q.get("authkey") !== "GOOD") return { json: async () => ({ retcode: -101, data: null }) };
+    const list = games[q.get("gacha_type") || q.get("real_gacha_type")] || [], from = q.get("end_id") === "0" ? 0 : list.findIndex((p) => p.id === q.get("end_id")) + 1;
+    return { json: async () => ({ retcode: 0, data: { list: list.slice(from, from + 20), region_time_zone: -5, region: "os_usa" } }) };
+  };
+  const pause = async () => {};
+  const list = Array.from({ length: 45 }, (_, i) => item(145 - i, 145 - i === 110 ? { item_id: "1003", name: "Himeko", rank_type: "5" } : {}));
+  const seen = [];
+  const got = await fetchOfficial(`${hsr("GOOD")} ${hsr("EXPIRED")}`, HSR.history, () => {}, { get: serve({ 11: list, 21: [item(1)] }, seen), pause });
+  assert.deepEqual([got.profiles[0].uid, got.profiles[0].pools.character.length, got.profiles[0].pools.fateCharacter.length], ["600000001", 45, 1]);
+  const s = summarize(got.profiles[0], HSR.history).character;
+  assert.deepEqual([s.pity, s.sure, s.fives[0].pity, new Date(s.last).toISOString()], [35, true, 10, "2026-12-01T15:00:25.000Z"]);
+  assert.ok(seen.every((u) => u.hostname === "public-operation-hkrpg-sg.hoyoverse.com" && u.pathname.includes(u.searchParams.get("gacha_type") > 20 ? "getLdGachaLog" : "/getGachaLog")));
+  await assert.rejects(fetchOfficial(hsr("SECRET"), HSR.history, () => {}, { get: serve({}), pause }), (e) => /expired/.test(e.message) && !/SECRET/.test(e.message));
+  await assert.rejects(fetchOfficial(hsr("SECRET"), HSR.history, () => {}, { get: async (u) => { throw new Error(u); }, pause }), (e) => /Could not reach/.test(e.message) && !/SECRET/.test(e.message));
+  // Slowing down is waited out.
+  let calls = 0;
+  const slow = serve({ 11: [item(1)] });
+  await fetchOfficial(hsr("GOOD"), HSR.history, () => {}, { pause, get: (...a) => (calls++ === 0 ? { json: async () => ({ retcode: -110 }) } : slow(...a)) });
+
+  // Genshin sends names only, and its server instead of the time zone.
+  const gi = await fetchOfficial(link("public-operation-hk4e-sg.hoyoverse.com", "gacha_info/api", "GOOD", "hk4e_global"), GENSHIN.history, () => {},
+    { pause, get: serve({ 301: [item(2, { item_id: "", name: "Diluc", rank_type: "5" }), item(1, { item_id: "", name: "Xiangling" })] }) });
+  const g = summarize(gi.profiles[0], GENSHIN.history).character;
+  assert.deepEqual([g.fives[0].result, g.fives[0].pity, new Date(g.last).toISOString()], ["lost", 2, "2026-12-01T15:00:02.000Z"]);
+  const nap = await fetchOfficial(link("public-operation-nap-sg.hoyoverse.com", "common/gacha_record/api", "GOOD", "nap_global"), ZZZ.history, () => {},
+    { pause, get: serve({ 2: [item(1, { item_id: "1181", name: "Grace", rank_type: "4" })] }) });
+  assert.equal(summarize(nap.profiles[0], ZZZ.history).character.fives.length, 1);
+}

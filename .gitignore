@@ -1,0 +1,44 @@
+# Personal exports and imports
+hoyolab*.json
+*relics*.json
+*roster*.json
+*backup*.json
+*export*.json
+paimon-moe*
+uigf*
+srgf*
+*.xlsx
+*.csv
+uploads/
+transfer/
+personal/
+
+# Screenshots and pictures (the app has none of its own)
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.bmp
+
+# Keys and local settings
+.env*
+*.pem
+*.key
+.dev.vars
+.wrangler/
+node_modules/
+
+# Archives, logs and system files
+*.zip
+releases/
+hosting/upload/
+*.log
+*.bak
+*.tmp
+.claude/
+.vscode/
+.idea/
+__pycache__/
+Thumbs.db
+desktop.ini
+.DS_Store

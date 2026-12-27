@@ -1,0 +1,136 @@
+// Endgame state on the page: the part under each mode card, alerts and data updates.
+import { getUid } from "./uids.js";
+import { cycleStatus, doneKey, gameDay, guessServer, serverClock, serverOfUid, timeLeft } from "./endgame.js";
+
+/** `ctx`: { state, game, esc, save, render, addRoster, idOf, notesFirst, loadSquads } from app.js. */
+export function createEndgame(ctx) {
+  const { state, game, esc, save, render } = ctx;
+  const feed = () => (state.feed[state.gameId] ||= { cycles: [], names: {}, checked: null, pending: null });
+  const server = () => state.server || serverOfUid(getUid("hsr")) || guessServer(-new Date().getTimezoneOffset() / 60);
+  const today = () => gameDay(server(), Date.now());
+  let message = "", busy = false;
+
+  /** Puts the cycles that are live now into the game's mode list. */
+  function refreshModes() {
+    if (game().cyclesFor) game().modes = game().cyclesFor(today(), ctx.useFiles() ? feed().cycles : [], ctx.notesFirst());
+  }
+  const status = (m) => cycleStatus(m, state.done[doneKey(state.gameId, m)], server(), Date.now());
+  const when = (ms) => new Date(ms).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+  /** The strip below a mode card: done mark, stars and time left. */
+  function modeFoot(m) {
+    const s = status(m), r = state.done[doneKey(state.gameId, m)], id = `done-${m.id}`;
+    const left = s.phase === "soon" ? `starts in ${timeLeft(s.start - Date.now())}` : s.phase === "ended" ? "ended, check for new data"
+      : s.left === null ? "end date not known" : `${timeLeft(s.left)} left`;
+    const tone = s.phase !== "live" ? s.phase : s.alert === "urgent" ? "urgent" : "live";
+    const dates = `${s.start ? `${when(s.start)} to ` : "Ends "}${s.end ? when(s.end) : "an unknown date"}`;
+    return `<div class="mode-foot ${s.done ? "done" : ""}"><label for="${id}"><input type="checkbox" id="${id}" data-eg="done" data-id="${esc(m.id)}" ${s.done ? "checked" : ""}>${s.done ? "Done" : "Not done"}</label>
+      ${r?.max ? `<span class="stars" title="From HoYoLAB">★ ${r.stars}/${r.max}${r.extra ? ` +${r.extra}` : ""}</span>` : ""}
+      <em class="${tone}" title="${esc(dates)}">${esc(left)}</em></div>`;
+  }
+
+  function alerts() {
+    const now = game().modes.map((m) => ({ m, s: status(m) })).filter((x) => x.s.alert);
+    const urgent = now.filter((x) => x.s.alert === "urgent").sort((a, b) => a.s.left - b.s.left);
+    const rest = now.filter((x) => x.s.alert === "open");
+    return urgent.map(({ m, s }) => `<p class="alert urgent" role="status"><b>${esc(m.name)}</b> ends in ${timeLeft(s.left)} and isn't marked done.</p>`).join("") +
+      (rest.length ? `<p class="alert">Not done yet: ${rest.map((x) => esc(x.m.name)).join(", ")}.</p>` : "") +
+      (now.length ? "" : '<p class="alert ok">Every live mode is done.</p>');
+  }
+
+  function renderEndgame() {
+    const root = document.querySelector("#endgame");
+    root.hidden = !game().fetchCycles;
+    if (root.hidden) return;
+    const f = feed();
+    root.innerHTML = `<div class="eg-alerts">${alerts()}
+      ${f.pending ? `<p class="alert">Anomaly Arbitration may have a new cycle. The game files give no dates for it, so check in game first. <button class="link" data-eg="pending">It's live, load it</button></p>` : ""}</div>
+      <div class="eg-actions"><button class="btn" data-action="hoyolab">${state.hoyolab ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>
+        <button class="btn ghost" data-eg="update" ${busy ? "disabled" : ""}>Check for new data</button></div>
+      <p class="hint" id="eg-msg" role="status">${esc(message || [state.hoyolab && `Your results were last updated ${when(state.hoyolab)}.`, f.checked ? `Enemy data checked ${when(f.checked)}.` : "Enemy data came with the planner and hasn't been checked yet."].filter(Boolean).join(" "))}</p>`;
+  }
+
+  const say = (text) => { message = text; const el = document.querySelector("#eg-msg"); if (el) el.textContent = text; };
+
+  async function update() {
+    const g = game(), f = feed();
+    busy = true; renderEndgame();
+    try {
+      const before = g.modes.map((m) => m.cycle).join();
+      const r = await g.fetchCycles(serverClock(server(), Date.now()), { names: f.names, onProgress: say });
+      const shown = g.modes.find((m) => m.id === r.pending?.id);
+      const known = r.pending && r.pending.cycle === shown?.cycle;
+      const kept = f.cycles.filter((c) => c.id === r.pending?.id && c.cycle === shown?.cycle);
+      Object.assign(f, { names: r.names, checked: Date.now(), pending: known ? null : r.pending,
+        cycles: [...r.cycles, ...(known ? [{ ...r.pending, window: { ...(kept[0]?.window || shown.window) } }] : kept)] });
+      refreshModes();
+      message = g.modes.map((m) => m.cycle).join() === before
+        ? "Up to date. Enemies and weaknesses now match the game files." : "New cycle loaded.";
+    } catch (err) { message = `${err.message || "The update failed."} Your current data is unchanged.`; }
+    busy = false; save(); render();
+    ctx.loadSquads(true);
+  }
+
+  /** Reads copied HoYoLAB data without changing anything yet. */
+  const readRecords = (text) => game().importRecords(text, (own) => serverClock(own || server(), Date.now()));
+
+  /** Applies what readRecords returned, and says what was imported. */
+  function applyRecords(r) {
+    if (r.server) state.server = r.server;
+    refreshModes();
+    let matched = 0;
+    for (const res of r.modes) {
+      const m = game().modes.find((x) => x.id === res.id);
+      // A different start date means the planner still shows an older cycle.
+      if (!m || (res.id !== "anomaly-arbitration" && m.window.start !== res.window.start)) continue;
+      if (res.id === "anomaly-arbitration") {
+        // HoYoLAB is the only source with this mode's dates.
+        const cycles = feed().cycles, i = cycles.findIndex((c) => c.id === m.id && c.cycle === m.cycle);
+        const dated = { ...(i < 0 ? m : cycles[i]), window: res.window };
+        if (i < 0) cycles.push(dated); else cycles[i] = dated;
+      }
+      const key = doneKey(state.gameId, m);
+      state.done[key] = { done: res.done || !!state.done[key]?.done, stars: res.stars, max: res.max, extra: res.extra };
+      const teams = Object.entries(res.teams || {}).map(([k, ids]) => [k, ids.map(ctx.idOf)]);
+      if (teams.length) state.last[key] = Object.fromEntries(teams);
+      matched++;
+    }
+    refreshModes();
+    ctx.addRoster(r.found);
+    state.hoyolab = Date.now();
+    const skipped = r.modes.length - matched;
+    message = `Imported ${r.found.length} character${r.found.length === 1 ? "" : "s"} and ${matched} endgame result${matched === 1 ? "" : "s"}.` +
+      (skipped ? ` ${skipped} belong to a newer cycle. Check for new data, then import again.` : "") +
+      (r.unmapped.length ? ` ${r.unmapped.length} characters could not be matched.` : "");
+    save(); render();
+    return message;
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-eg]");
+    if (t?.dataset.eg === "update" && !busy) update();
+    else if (t?.dataset.eg === "pending") {
+      const f = feed();
+      f.cycles = [...f.cycles.filter((c) => c.id !== f.pending.id), { ...f.pending, window: { start: today(), end: null } }];
+      f.pending = null; message = "Loaded. Its end date isn't known.";
+      refreshModes(); save(); render();
+    }
+  });
+  document.addEventListener("change", (e) => {
+    const t = e.target, a = t.dataset?.eg;
+    if (a === "done") {
+      const m = game().modes.find((x) => x.id === t.dataset.id), key = doneKey(state.gameId, m);
+      state.done[key] = { ...state.done[key], done: t.checked };
+      save(); render(); document.querySelector(`#${t.id}`)?.focus();
+    }
+  });
+  // A planner left open should notice a reset.
+  setInterval(() => {
+    const before = game().modes;
+    if (!before) return;
+    refreshModes();
+    if (before.some((m, i) => m.cycle !== game().modes[i]?.cycle)) render();
+  }, 60000);
+
+  return { renderEndgame, refreshModes, modeFoot, today, server, done: (m) => status(m).done, readRecords, applyRecords };
+}

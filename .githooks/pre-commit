@@ -1,0 +1,32 @@
+#!/bin/sh
+# Stops a commit that seems to hold personal data.
+# Private words (name, email, UIDs), one per line, go in .git/personal-words.txt,
+# which Git never uploads. Turn the check on with: git config core.hooksPath .githooks
+export LC_ALL=C
+words="$(git rev-parse --git-dir)/personal-words.txt"
+bad=0
+report() { [ -n "$2" ] && { echo "STOPPED: $1"; echo "$2"; bad=1; }; }
+
+case "$(git config user.email)" in
+  *@users.noreply.github.com) ;;
+  *) echo "STOPPED: set user.email to your GitHub noreply address"; bad=1 ;;
+esac
+
+if [ -s "$words" ]; then
+  tmp="$words.clean"
+  tr -d '\r' < "$words" | grep -v '^[[:space:]]*$' > "$tmp"
+  report "a private word is in" "$(git grep --cached -laiF -f "$tmp" -- .)"
+  report "a private word is in the name of" "$(git ls-files | grep -iF -f "$tmp")"
+  rm -f "$tmp"
+else
+  echo "STOPPED: $words is missing or empty"; bad=1
+fi
+
+report "a Windows user or project path is in" "$(git grep --cached -lIE '(^|[^A-Za-z])[A-Za-z]:[\\/]+(Users|Claude)[\\/]' -- .)"
+report "a key or token is in" "$(git grep --cached -lIE 'gh[pousr]_[A-Za-z0-9]{30}|github_pat_[A-Za-z0-9_]{30}|PRIVATE KEY[-]----|authkey=[A-Za-z0-9%/+]{40}|(ltoken|cookie_token)(_v2)?=[A-Za-z0-9]{10}' -- .)"
+# Random letters inside the compiled vendor files can look like this one, so they are skipped.
+report "an Amazon key is in" "$(git grep --cached -lIE 'AKIA[A-Z0-9]{16}' -- . ':!vendor')"
+# Made-up UIDs in tests have five zeros in a row. 2147483647 and 4294967296 are computer limits.
+report "a number that looks like a UID is in" "$(git grep --cached -nIowE '[1-9][0-9]{8,9}' -- . ':!vendor' | grep -vE ':[0-9]*00000[0-9]*$|:2147483647$|:4294967296$')"
+
+exit $bad

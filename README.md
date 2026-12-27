@@ -1,0 +1,169 @@
+# Trisquad
+
+An endgame squad planner and gacha planner for Honkai: Star Rail, Genshin Impact and Zenless Zone Zero.
+
+Trisquad is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by HoYoverse. Game names and art belong to HoYoverse.
+
+## Features
+
+| | Honkai: Star Rail | Genshin Impact | Zenless Zone Zero |
+| --- | --- | --- | --- |
+| Squad planner | Yes | Not yet | Not yet |
+| Gacha planner | Yes | Yes | Yes |
+
+**Squad planner (Star Rail)**
+
+- Current endgame modes with dates, enemies, weaknesses and time left
+- Roster by hand, by UID, or from HoYoLAB with your stars and squads
+- Squads that players used on each stage, and suggestions from the characters you own
+- Damage estimates from real skills, gear and squad buffs, with bonus flags
+- A search for the best relics you own for a character
+- Spare relics read from your screenshots, on your own computer
+
+**Gacha planner (all three games)**
+
+- Open and upcoming banners, with the rolls you'll have when each one closes
+- Odds for the banners you plan, counting pity and guarantees
+- Pull history from a UID, a file or the game, with statistics
+
+What you enter is saved only in your browser. Importing by UID sends the UID to Enka.Network or StarDB.
+
+## Run
+
+```
+python server.py
+```
+
+Use `python3` on Mac and Linux. On Windows you can double-click `start.bat` instead. It runs `server.ps1` with the PowerShell that comes with Windows, so there is nothing to install.
+
+Open http://localhost:8000. Opening `index.html` directly from disk will not work, and other web servers cannot import by UID, because Enka blocks direct browser requests and `server.py` and `server.ps1` forward them.
+
+## What it does
+
+- Lists the current endgame modes (Memory of Chaos, Pure Fiction, Apocalyptic Shadow, Anomaly Arbitration) with their cycle dates and special conditions.
+- Shows each enemy's weaknesses. Tap an element to correct one. Corrections are saved in the browser.
+- Builds a 4-slot squad per stage from your roster, shows which weaknesses the squad covers, and can suggest a squad.
+- Estimates the damage each squad member does in one rotation, from their real skills, eidolons, traces, light cone, relics and set effects, and the buffs of the squad. You can add extra buffs, Weakness Break and the number of enemies.
+- Roster entry by hand, or by UID through Enka.Network.
+- One saved UID per game, under Settings > My UIDs. Every import uses it, and it stays in the browser. Code: `src/uids.js`.
+
+- Adds bonus flags to the estimate. Under **Bonuses**, pick a bonus for the current mode and set its conditions. The panel says which characters it counts for and how much damage the bonuses add. Many bonuses target one kind of damage, and only that part of a rotation gets them.
+
+## Damage formulas
+
+`vendor/fribbels/engine.js` is the damage engine of [Fribbels' HSR Optimizer](https://github.com/fribbels/hsr-optimizer) (MIT). It is about 1.1 MB and loads the first time a squad needs it. `src/games/hsr/formulas.js` turns the planner's saved gear into its input, and `vendor/fribbels/README.md` says how to update it for a new game version.
+
+- The rotation is the optimizer's usual one for that character, against one main target. Most supports have none, so they show one Basic ATK, and their buffs count in the others' damage.
+- Situational effects, such as stacks, are on as the optimizer sets them by default.
+- Characters, traces and light cones count as fully levelled. When a character's final stats are known from HoYoLAB, the difference to them is corrected, so lower levels count. A UID import doesn't bring final stats, so those characters count as levelled. Skill levels are always counted as maxed.
+- A character without saved relics gets a rough guess from the numbers on their card (`damage.js`), and the table says so.
+- **Suggest a squad** compares the estimated damage of the 12 likeliest squads. To compare characters it uses damage per turn, scaled by speed.
+
+## Best relics
+
+A character's card can search the relics you have for the mix with the most damage against the selected enemy, with their squad and bonuses. It covers damage dealers only, because a support's worth isn't its own damage. By default it keeps the current SPD and Energy Regen, which the damage of one rotation doesn't show, and leaves the relics of characters in this mode's squads alone.
+
+Code: `src/best-relics-ui.js` (the card) and `src/games/hsr/best-relics.js` (the search). The search doesn't try every mix, so a slightly better one can exist. `test/best-relics.test.mjs` compares it with trying everything on small collections.
+
+## Bonus flags
+
+The definitions are in `src/games/<game>/bonuses.js`, with their sources, and `src/bonuses.js` documents the shape. A bonus is offered only in its modes and until its end date, so add new ones when a cycle changes.
+
+Stellar-Conduct is a Genshin reaction. Its conditions and formula are in `src/games/genshin/`, and it appears in the app once Genshin is marked ready.
+
+## Pages and menus
+
+The top menu and the side menu both list the pages in `src/pages.js`. Add a page there and it shows in both. The comment in that file explains the shape. The logo is `logo.svg`.
+
+## Characters, squads and settings
+
+- **Your characters** shows every character with the game's icons, and filters by name, rarity, element, path and role. Open a character to see final stats, light cone and relics. The lists are in `src/games/hsr/people.js` and `gear-names.js`.
+- **Squads from Prydwen** lists the squads players used on the selected stage. The data is [MocDataProcessed](https://huggingface.co/datasets/LvlUrArti/MocDataProcessed) by LvlUrArti, the source of Prydwen's endgame pages. Please keep the credit. It can lag behind a new cycle, and the planner says so when it does. The planner saves a copy in the browser and looks for a newer one once a day.
+- **Suggest a squad** rates each listed squad you can build by how many players use it, its results, the enemy's weaknesses, how ready your characters are and the damage they would do. It can replace one character with another of the same role. Characters in your other squads for the mode are left out. The code is in `src/suggest.js`.
+- **Settings** holds your server, how many squads to list, and the order of the enemy data sources.
+
+## Spare relics from screenshots
+
+HoYoLAB lists only the relics characters wear. **Add relics from screenshots** reads the others from pictures the player takes. The pictures stay in the browser. The player checks each reading before it is saved, and can download the list in the format Fribbels' optimizer imports.
+
+It must stay that way: no automatic clicking, no capturing the game's screen, and no reading of the game's memory, files or traffic. The case for this tool being acceptable under HoYoverse's rules rests on that.
+
+Code: `src/relics-ui.js` (saved list), `src/relic-scan-ui.js` (window), `src/relic-ocr.js` (reading a picture), `src/games/hsr/relic-scan.js` (checking the text). `vendor/tesseract/` is the text recognition library, about 8 MB, and it loads only when used.
+
+## Dates, alerts and new data
+
+The strip under each mode card shows your result and the time left on your server. Point at the time to see the dates. The panel below warns you about live modes that aren't marked done. The warning turns stronger in the last three days. Alerts show only while the planner is open.
+
+- **Check for new data** downloads the live cycles from the game's data files, which the community repository [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) republishes after each game update. It brings dates, enemies and weaknesses. A new cycle's names can need one extra download of about 24 MB. Stage buff choices and bonus flags are not included, so add those by hand in `data.js` and `bonuses.js`.
+- The files give no dates for Anomaly Arbitration. They come from HoYoLAB when you import.
+- **Import from HoYoLAB** reads your stars, the squads you used, and your characters with light cones and relics. You sign in on HoYoLAB itself, and a bookmark reads only those from the page and sends them to the planner when you press the button. You can also paste a saved response. The planner shows what it found, and nothing changes until you confirm. The planner never sees your login. A mode counts as done at full regular stars (36 in Memory of Chaos, 12 in the others). You can also tick a mode yourself.
+
+Code: `src/endgame.js` (dates and alerts), `src/endgame-ui.js` (cards and alerts), `src/import-ui.js` (import window), `src/hoyolab-capture.js` (the bookmark), `src/games/hsr/feed.js` (updates), `src/games/hsr/records.js` (HoYoLAB import).
+
+## Gacha planner
+
+Shows open and upcoming banners, projects how many rolls you'll have when each one closes, and gives the odds for the banners you plan. Your savings and plan stay in the browser under their own key. It covers Star Rail, Genshin Impact and Zenless Zone Zero.
+
+- **Import** fills in pity and guarantees and shows statistics. It reads a public history from [StarDB](https://stardb.gg) by UID, or a file: Paimon.moe's data export (Genshin), UIGF or SRGF. The UID goes to stardb.gg and nowhere else, and files stay in the browser. Pull times and top items are kept in this browser so a later import can be added without duplicates. Code: `src/gacha/history.js`. The items that count as a lost 50/50 are listed in each game's file and need a new line when the permanent pool grows.
+- **Import from the game** (Windows) reads what the in-game history still shows. A PowerShell command shown on the page finds the history link in the game's own browser cache, and the planner calls HoYoverse's history address with it straight from the browser, so no server route is involved. The link holds a temporary key: never store, log or display it. HoYoverse hasn't approved this, and its terms restrict copying data from its services. Code: `src/gacha/game-link.js`; addresses and log paths are under `official` in each game's file.
+- `src/gacha/genshin-items.js` holds item names from Paimon.moe (MIT).
+- Banners, pull rules and income are in `src/gacha/hsr.js`, `genshin.js` and `zzz.js`, with sources. Update those files each version: the game files list banners without dates, so **Check for new data** can't fill them in. You can also add a banner on the page.
+- Banners marked "Dates not official" use community dates.
+- Odds come from 20,000 simulated runs in `src/gacha/math.js`. HoYoverse publishes the base rate, average rate and hard pity. Where the rate starts climbing is a community measurement.
+- To add a game, write a file shaped like `hsr.js` and list it in `DATA` in `src/gacha/page.js`.
+
+## Sources and credits
+
+Included in this repository:
+
+| What | Used for | Licence |
+| --- | --- | --- |
+| [Fribbels' HSR Optimizer](https://github.com/fribbels/hsr-optimizer) | Damage engine, and character, light cone and relic names | MIT, `vendor/fribbels/LICENSE` |
+| React, i18next and Zustand | Small parts inside the damage engine | MIT |
+| [tesseract.js](https://github.com/naptha/tesseract.js) and [tesseract.js-core](https://github.com/naptha/tesseract.js-core), with the English model | Reading relic screenshots | Apache-2.0, in `vendor/tesseract/` |
+| [MocStats](https://github.com/LvlUrArti/MocStats) by LvlUrArti | Character roles and names | MIT, `hosting/lic/mocstats.txt` |
+| [Paimon.moe](https://github.com/MadeBaruna/paimon-moe) by Made Baruna | Genshin item names | MIT, `hosting/lic/paimon.txt` |
+| [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) | English enemy and stage names from the game's text files | Game text belongs to HoYoverse |
+
+Loaded or contacted while you use the planner:
+
+| What | Used for |
+| --- | --- |
+| [MocDataProcessed](https://huggingface.co/datasets/LvlUrArti/MocDataProcessed) by LvlUrArti (MIT), the data behind [Prydwen](https://www.prydwen.gg/star-rail/memory-of-chaos)'s endgame pages | Squads players used |
+| [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) | New cycles, enemies and weaknesses |
+| [Enka.Network](https://enka.network) | Star Rail characters by UID |
+| [StarDB](https://stardb.gg) | Pull history by UID |
+| HoYoLAB and HoYoverse's pull history address | Imports you start yourself |
+| HSR Optimizer and [StarRailRes](https://github.com/Mar-7th/StarRailRes) (AGPL-3.0) | Star Rail icons and art, and StarRailRes data for UID imports |
+| Apple's App Store | Game icons |
+| Google Fonts | Bricolage Grotesque, IBM Plex Sans and IBM Plex Mono |
+
+Cycle notes, bonus values, banner dates and income come from community guides. Each data file lists its own at the top: `src/games/hsr/data.js`, `src/games/hsr/bonuses.js`, `src/games/genshin/bonuses.js`, and `hsr.js`, `genshin.js` and `zzz.js` in `src/gacha/`.
+
+## Known limits
+
+- Bonus values come from community guides. Check them against the game.
+
+- Cycle data in `src/games/hsr/data.js` comes from community write-ups. Entries marked "verify in game" are unconfirmed. If an enemy has no weaknesses set, enter them from the game.
+- UID import brings in the characters in the public showcase, with light cones, relics and eidolons.
+- The game images load from Apple's App Store servers. Characters, elements, relics and mode icons load from two community repositories, listed in `src/games/hsr/icons.js`. Anomaly Arbitration uses a stand-in icon.
+
+## Adding another game
+
+Create `src/games/<game>/` with data and a damage module, then register it in `src/games/index.js` with the same shape as `hsr`: `elements`, `characters`, `modes`, `roleOf`, `typeOf`, `estimateSquad`, `importRoster`, `bonuses`, `dmgTypes`, `defaults`, `squadSize`.
+
+## Tests
+
+```
+node test/damage.test.mjs
+node test/formulas.test.mjs
+node test/best-relics.test.mjs
+node test/bonuses.test.mjs
+node test/cycles.test.mjs
+node test/enka.test.mjs
+node test/endgame.test.mjs
+node test/planner.test.mjs
+node test/relic-scan.test.mjs
+node test/gacha.test.mjs
+node test/uids.test.mjs
+```

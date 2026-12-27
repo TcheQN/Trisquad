@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trisquad, endgame squad planner</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="src/gacha/gacha.css">
+</head>
+<body>
+<header class="top">
+  <img src="logo.svg" alt="" width="92" height="92">
+  <div>
+    <h1>Trisquad</h1>
+    <p>Three games, one squad planner. Beat this cycle's endgame with the characters you own.</p>
+  </div>
+  <nav id="topmenu" class="topmenu" aria-label="Planner"></nav>
+</header>
+<nav id="games" aria-label="Game"></nav>
+<div class="shell">
+<aside id="sidemenu" aria-label="Planner menu"></aside>
+<div class="content">
+<div id="page-squad">
+<nav id="modes" class="modes" aria-label="Endgame mode"></nav>
+<section class="panel" id="endgame" aria-label="Endgame status"></section>
+<main>
+  <div class="stack">
+    <section class="panel" aria-labelledby="h-enc"><h2 id="h-enc">Enemies</h2><div id="encounter"></div></section>
+    <section class="panel" aria-labelledby="h-teams"><h2 id="h-teams">Squads from Prydwen</h2><div id="teams"></div></section>
+  </div>
+  <div class="stack">
+    <section class="panel" aria-labelledby="h-squad"><h2 id="h-squad">Your squad</h2><div id="squad"></div></section>
+    <section class="panel" aria-labelledby="h-sim"><h2 id="h-sim">Damage estimate</h2><div id="sim"></div></section>
+  </div>
+  <section class="panel wide" aria-labelledby="h-roster"><h2 id="h-roster">Your characters</h2><div id="roster"></div></section>
+  <section class="panel wide" aria-label="Spare relics"><div id="relics"></div></section>
+</main>
+</div>
+<section class="panel" id="page-soon" hidden></section>
+<div id="page-other" hidden></div>
+</div>
+</div>
+<dialog id="hoyolab" aria-labelledby="h-hoyo"></dialog>
+<dialog id="character" aria-labelledby="h-char"></dialog>
+<dialog id="picker" aria-labelledby="h-pick"></dialog>
+<dialog id="settings" aria-labelledby="h-set"></dialog>
+<footer>A fan project, not affiliated with HoYoverse. Game art belongs to HoYoverse and loads from public community repositories. Squad data by LvlUrArti for Prydwen. Everything you enter stays in this browser.</footer>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

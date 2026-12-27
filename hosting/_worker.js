@@ -1,0 +1,40 @@
+// Cloudflare Pages: everything is a static file except one lookup,
+// /api/hsr/uid/<uid>, which Enka.Network does not let browsers call directly.
+// It does what server.py does on a PC, and nothing else is forwarded.
+const PATH = /^\/api\/hsr\/uid\/(\d{9,10})$/;
+const CACHE_SECONDS = 60;
+
+const json = (status, body, extra = {}) => new Response(body, {
+  status,
+  headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...extra },
+});
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (request.method !== "GET") return json(405, '{"error":"method"}', { Allow: "GET" });
+    const uid = PATH.exec(url.pathname)?.[1];
+    if (!uid) return json(400, '{"error":"bad request"}');
+    // Other websites can't use this lookup from a visitor's browser.
+    const site = request.headers.get("Sec-Fetch-Site");
+    if (site && site !== "same-origin" && site !== "none") return json(403, '{"error":"forbidden"}');
+
+    // The query string is dropped, so it can't be used to get around the cache.
+    const key = new Request(`${url.origin}/api/hsr/uid/${uid}`);
+    const hit = await caches.default.match(key);
+    if (hit) return json(200, hit.body);
+
+    let res;
+    try {
+      res = await fetch(`https://enka.network/api/hsr/uid/${uid}`, {
+        headers: { "User-Agent": "SquadPlanner/1.0", Accept: "application/json" }, signal: AbortSignal.timeout(20000),
+      });
+    } catch { return json(502, '{"error":"could not reach enka.network"}'); }
+    if (!res.ok) return json(res.status >= 400 ? res.status : 502, '{"error":"enka"}');
+    if (!(res.headers.get("Content-Type") || "").includes("json")) return json(502, '{"error":"enka"}');
+    const body = await res.text();
+    ctx.waitUntil(caches.default.put(key, json(200, body, { "Cache-Control": `public, max-age=${CACHE_SECONDS}` })));
+    return json(200, body);
+  },
+};

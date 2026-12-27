@@ -1,5 +1,6 @@
 // Genshin Impact for the registry in ../index.js, which describes each part.
 import { BONUSES } from "./bonuses.js";
+import { BATTLE_PASS } from "./battle-pass.js";
 import { copyGains } from "./copy-gains.js";
 import { currentModes } from "./cycles.js";
 import { importRoster } from "./enka.js";
@@ -28,7 +29,7 @@ export const GENSHIN = {
   canonicalId: (id) => id,
   estimateSquad: formulas.estimateSquad, formulas,
   weapons: { label: "weapon", plural: "weapons", rankName: (n) => `R${n}`, maxLevel: 90, icon: (w) => icons.cone(w), page: () => null, compare },
-  copyGains, importRoster, fetchSquads,
+  copyGains, battlePass: BATTLE_PASS, importRoster, fetchSquads,
   // HoYoLAB is read by ./records.js, through ../../endgame-ui.js.
   importRecords: true,
   defaults: { level: 90, eidolon: 0 },

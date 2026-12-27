@@ -1,5 +1,6 @@
 // The gacha planner page: banners, savings, income and the odds of a plan.
 // Each game's banners and rules live in their own file and are listed here.
+import { createBattlePass } from "../battle-pass-ui.js";
 import { SERVERS, guessServer, serverOfUid, timeLeft } from "../endgame.js";
 import { img } from "../icons.js";
 import { getUid, setUid } from "../uids.js";
@@ -11,7 +12,7 @@ import { fetchStarDb, readFile, summarize } from "./history.js";
 import { earnings, inTimeOrder, income, leftovers, moment, mustPrecede, rate, remaining, rolls, simulate } from "./math.js";
 import { inHistory, inRoster, owned } from "./owned.js";
 import { picture } from "./pictures.js";
-import { DATA, history, joined, keep, names, poolLabel, save, saved, sourcesOf, store } from "./saved.js";
+import { DATA, guarantee, history, joined, keep, names, poolLabel, save, saved, sourcesOf, store } from "./saved.js";
 
 // The script for reading pulls from the game needs Windows. Elsewhere its steps start folded.
 const WINDOWS = /Windows/.test(navigator.userAgent);
@@ -24,6 +25,7 @@ function squadData() {
 const squadServer = () => squadData().server || serverOfUid(getUid("hsr"));
 
 export function createPage({ root, game, esc }) {
+  const battlePass = createBattlePass({ root: () => root.querySelector("#gp-pass"), game, esc, saved: squadData });
   const data = () => DATA[game().id];
   const top = () => data().top || "5-star";
   const mine = () => saved(game().id);
@@ -37,6 +39,8 @@ export function createPage({ root, game, esc }) {
   let upTo = null, pool = null;
   const when = (ms) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const date = (ms) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  /** With the year when it isn't this one. */
+  const dated = (ms) => (new Date(ms).getFullYear() === new Date().getFullYear() ? date(ms) : `${date(ms)}, ${new Date(ms).getFullYear()}`);
   const percent = (p, certain) => (p >= 0.995 && !certain ? "over 99%" : p > 0 && p < 0.005 ? "under 1%" : `${Math.round(p * 100)}%`);
 
   /** Banners that haven't closed, with real times, in date order. */
@@ -80,6 +84,16 @@ export function createPage({ root, game, esc }) {
   }
   let sources = null;
   const levelOf = (item, n) => { const p = data().pools[item.pool]; return `${p.level}${n - 1 + p.from}`; };
+
+  /** Whether the next top item of a type is guaranteed and why, or a checkbox when the history can't tell. */
+  function sureHtml(id, box, label) {
+    const { on, last, own } = guarantee(game().id, id), rule = data().pools[id], five = esc(top());
+    if (!last) return check(box, label, on, `data-gp="sure" data-id="${id}" aria-label="${esc(`${rule.label}: ${label}`)}"`);
+    const got = `${dated(last.time)} (${esc(last.name)})`;
+    const why = own ? ", set by you." : on ? `, because you lost the last ${esc(rule.contest)} on ${got}.` : `, because your last ${five} was a featured one, on ${got}.`;
+    return `<p class="gp-guar ${on ? "gp-ok" : ""}"><b>${on ? "Guaranteed" : "Not guaranteed"}</b>${why}
+      <button class="gp-link" id="${box}" data-gp="flip" data-id="${id}" aria-label="${esc(`${rule.label}: ${own ? "use what my history says" : `correct this to ${on ? "not guaranteed" : "guaranteed"}`}`)}">${own ? "Use my history" : "Correct this"}</button></p>`;
+  }
 
   /* ---------- estimated gains ---------- */
 
@@ -206,10 +220,10 @@ export function createPage({ root, game, esc }) {
     $("#gp-inputs").innerHTML = `<h2>What you have</h2>
       <div class="gp-fields">${d.wallet.map((w) => number(`gp-w-${w.id}`, w.label, s.wallet[w.id] || 0, `data-gp="wallet" data-id="${w.id}"`)).join("")}</div>
       <h3>Pity</h3>
-      <p class="hint">Rolls since your last ${esc(top())}, from ${esc(d.where)}. Tick guaranteed if that ${esc(top())} wasn't the featured one.</p>
+      <p class="hint">Rolls since your last ${esc(top())}, from ${esc(d.where)}.${history(game().id) ? "" : ` Tick guaranteed if that ${esc(top())} wasn't the featured one.`}</p>
       ${Object.entries(d.pools).map(([id, p]) => `<div class="gp-pity">
         ${number(`gp-p-${id}`, `${p.label} pity`, s.pity[id] || 0, `data-gp="pity" data-id="${id}"`, p.hard - 1)}
-        ${check(`gp-g-${id}`, p.sureLabel || "Next is guaranteed", s.sure[id], `data-gp="sure" data-id="${id}" aria-label="${esc(`${p.label}: ${p.sureLabel || "Next is guaranteed"}`)}"`)}</div>`).join("")}
+        <div data-guar="${id}">${sureHtml(id, `gp-g-${id}`, p.sureLabel || "Next is guaranteed")}</div></div>`).join("")}
       <h2>What you'll earn</h2>
       ${inc.recurring.map((r) => check(`gp-r-${r.id}`, `${r.label}: ${amount(r)} a ${r.every}`, s.recurring[r.id] ?? r.on, `data-gp="recurring" data-id="${r.id}"`)).join("")}
       <h3>Endgame modes</h3>
@@ -274,7 +288,7 @@ export function createPage({ root, game, esc }) {
   function pityRow(t, before) {
     const d = data(), s = mine(), rule = d.pools[t.pool], five = top(), label = rule.label.startsWith("W-") ? rule.label : rule.label.toLowerCase(), an = five.startsWith("S") ? "an" : "a";
     if (before) return `<p>Starts from 0 pity, because you'll just have got ${esc(before.name)}.</p>`;
-    const pity = Math.min(s.pity[t.pool] || 0, rule.hard - 1), h = history(game().id), x = h?.pools[t.pool], sure = s.sure[t.pool];
+    const pity = Math.min(s.pity[t.pool] || 0, rule.hard - 1), h = history(game().id), x = h?.pools[t.pool], { on: sure, last: read } = guarantee(game().id, t.pool);
     const latest = h ? Math.max(...Object.values(h.pools).map((p) => p.last || 0)) : 0;
     const matches = x && Math.min(x.pity, rule.hard - 1) === pity;
     const from = matches ? `From ${names(h.sources)}, where your last ${label} ${d.roll} is from ${date(x.last)}. If you've rolled on this type since, correct it here.`
@@ -284,7 +298,8 @@ export function createPage({ root, game, esc }) {
     const last = rule.resets && !sure && x ? x.fives[x.fives.length - 1] : null, missed = last && last.time >= t.start && last.id !== t.pic && last.name !== t.name ? last : null;
     const soft = rule.soft - pity, percentOf = (rate(rule, pity) * 100).toFixed(1);
     return `<div class="gp-start"><div class="gp-row"><label for="gp-pp-${esc(t.id)}">Your ${esc(label)} pity</label><input id="gp-pp-${esc(t.id)}" type="number" inputmode="numeric" min="0" max="${rule.hard - 1}" step="1" value="${pity}" data-gp="pity" data-id="${t.pool}">
-        <label class="gp-sure" for="gp-ps-${esc(t.id)}"><input id="gp-ps-${esc(t.id)}" type="checkbox" ${sure ? "checked" : ""} data-gp="sure" data-id="${t.pool}"> ${esc(rule.sureLabel ? `${rule.sureLabel} for ${t.name}` : `My next ${five} is guaranteed to be featured`)}</label></div>
+        ${read ? "" : `<label class="gp-sure" for="gp-ps-${esc(t.id)}"><input id="gp-ps-${esc(t.id)}" type="checkbox" ${sure ? "checked" : ""} data-gp="sure" data-id="${t.pool}"> ${esc(rule.sureLabel ? `${rule.sureLabel} for ${t.name}` : `My next ${five} is guaranteed to be featured`)}</label>`}</div>
+      ${read ? sureHtml(t.pool, `gp-ps-${esc(t.id)}`) : ""}
       ${sure ? `<p class="gp-ok"><b>Your next ${esc(five)} here is guaranteed to be ${esc(t.name)}.</b></p>` : ""}
       <p class="${old ? "gp-short" : "gp-sub"}">${esc(from)}${old ? ` That history ends on ${date(latest)}, so it may be out of date.` : ""}</p>
       ${missed ? `<p class="gp-short">You got ${esc(missed.name)} from this banner on ${date(missed.time)}. If your Epitomized Path was set to ${esc(t.name)} then, you have a Fate Point and the next ${esc(five)} is ${esc(t.name)}. Tick the box if so.</p>` : ""}
@@ -296,7 +311,7 @@ export function createPage({ root, game, esc }) {
     const saving = rolls(d, s.wallet);
     const capOf = (t) => rollsBy(t.end ?? last);
     const pools = Object.fromEntries(Object.entries(d.pools).map(([id, rule]) => [id,
-      { rule, share: s.measured && rule.measured ? rule.measured : rule.share, pity: s.pity[id] || 0, guaranteed: s.sure[id] }]));
+      { rule, share: s.measured && rule.measured ? rule.measured : rule.share, pity: s.pity[id] || 0, guaranteed: guarantee(game().id, id).on }]));
     // A goal is a total, so only the copies still missing cost rolls.
     for (const t of rows) { t.has = have(t).n; t.need = Math.max(0, t.copies - t.has); }
     const todo = rows.filter((t) => t.need), caps = todo.map(capOf);
@@ -429,10 +444,10 @@ export function createPage({ root, game, esc }) {
       <section class="panel" id="gp-import" hidden></section>
       <div class="gp-grid">
         <div class="gp-col"><section class="panel" id="gp-banners"></section><section class="panel" id="gp-inputs"></section></div>
-        <div class="gp-col"><section class="panel" id="gp-plan" aria-live="off"></section><section class="panel" id="gp-rolls"></section><section class="panel" id="gp-history" hidden></section></div>
+        <div class="gp-col"><section class="panel" id="gp-plan" aria-live="off"></section><section class="panel" id="gp-rolls"></section><section class="panel" id="gp-pass"></section><section class="panel" id="gp-history" hidden></section></div>
       </div></div>`;
     if (shown !== game().id) { shown = game().id; found = null; importOpen = false; importNote = ""; busy = 0; linkOpen = WINDOWS; upTo = pool = null; }
-    renderImport(); renderBanners(); renderInputs(); renderResults(); renderHistory();
+    renderImport(); renderBanners(); renderInputs(); renderResults(); renderHistory(); battlePass.render();
   }
   let shown = null;
 
@@ -457,6 +472,11 @@ export function createPage({ root, game, esc }) {
     render(); $("#gp-import-open").focus();
   }
 
+  /** Redraws one guarantee under What you have. */
+  function showSure(id) {
+    $(`[data-guar="${id}"]`).innerHTML = sureHtml(id, `gp-g-${id}`, data().pools[id].sureLabel || "Next is guaranteed");
+  }
+
   /* ---------- events ---------- */
 
   watch(root);
@@ -474,7 +494,17 @@ export function createPage({ root, game, esc }) {
       navigator.clipboard.writeText($("#gp-command").textContent).then(() => { t.textContent = "Copied"; }, () => { getSelection().selectAllChildren($("#gp-command")); t.textContent = "Press Ctrl+C to copy"; });
       return;
     }
-    if (a === "forget") { delete mine().history; save(); renderBanners(); renderResults(); renderHistory(); $("#gp-import-open").focus(); return; }
+    if (a === "flip") {
+      const x = guarantee(game().id, id);
+      if (x.own) delete mine().sure[id]; else mine().sure[id] = !x.on;
+      save(); renderResults(); showSure(id);
+      document.getElementById(t.id)?.focus();
+      return;
+    }
+    if (a === "forget") {
+      // The checkboxes that come back start from what the history said.
+      for (const k in data().pools) mine().sure[k] = guarantee(game().id, k).on;
+      delete mine().history; save(); renderBanners(); renderInputs(); renderResults(); renderHistory(); $("#gp-import-open").focus(); return; }
     if (!["toggle", "up", "down", "uncustom"].includes(a)) return;
     const rows = plan(banners()), i = rows.findIndex((r) => r.id === id);
     if (a === "toggle") setPlan(i < 0 ? [...rows, { id, copies: have(banners().flatMap((b) => b.items).find((x) => x.id === id)).n + 1 }] : rows.filter((r) => r.id !== id));

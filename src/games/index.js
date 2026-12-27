@@ -7,6 +7,7 @@ import { ELEMENTS, PATHS, CHARACTERS, CYCLES, MODES, PATH_ROLE, currentModes } f
 import { estimateSquad } from "./hsr/damage.js";
 import * as formulas from "./hsr/formulas.js";
 import { copyGains as zenlessCopyGains } from "./zzz/w-engines.js";
+import { BATTLE_PASS } from "./hsr/battle-pass.js";
 import { copyGains } from "./hsr/copy-gains.js";
 import { compare as compareCones } from "./hsr/weapons.js";
 import { findBest } from "./hsr/best-relics.js";
@@ -50,6 +51,8 @@ export const GAMES = {
     weapons: { label: "light cone", plural: "light cones", rankName: (n) => `S${n}`, icon: (w) => icons.cone(w), page: (c) => (c?.slug ? `https://www.prydwen.gg/star-rail/characters/${c.slug}` : null), compare: compareCones },
     // Optional: what another copy adds, for the gacha planner's banners.
     copyGains,
+    // Optional: the paid battle pass's weapons, see ../battle-pass.js.
+    battlePass: BATTLE_PASS,
     importRoster: (uid) => importRoster(uid, CHARACTERS),
     // Optional: live cycle updates and results from HoYoLAB (see ../endgame-ui.js).
     cyclesFor: (day, extra, notesFirst) => currentModes(day, mergeCycles(CYCLES, extra, notesFirst)),
@@ -75,6 +78,7 @@ export const GAMES = {
     },
   },
   zzz: { id: "zzz", name: "Zenless Zone Zero", short: "ZZZ", ready: false, copyGains: zenlessCopyGains,
+    battlePass: { name: "New Eridu City Fund", reason: "This isn't available for Zenless Zone Zero yet, because the planner can't import your agents." },
     icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ee/ae/db/eeaedbac-7857-3798-b6ff-de536ff16c77/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg" },
   genshin: GENSHIN,
 };

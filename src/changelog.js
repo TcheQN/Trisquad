@@ -6,6 +6,14 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Battle pass picks and your guarantee",
+    items: [
+      "**See which battle pass weapon to pick.** The gacha planner ranks the ones on the paid pass by what each adds for your characters, and tells you when a free weapon does as much. For Star Rail and Genshin.",
+      "**Your guarantee is worked out for you.** The gacha planner reads from your history whether your next 5-star is guaranteed, and tells you why.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Faster import from the game",
     items: [
       "**Importing from the game is faster.** After the first import, the next ones only read what's new.",

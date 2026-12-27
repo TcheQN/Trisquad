@@ -95,6 +95,12 @@ Code: `src/upgrades-ui.js` (the card), `src/games/hsr/upgrades.js` (the list), `
 - `src/games/hsr/copy-gains.js` gives the gacha planner the gain from another copy of a character or light cone. A first light cone is compared with the one the banner's character wears.
 - `src/games/zzz/w-engines.js` answers for Zenless W-Engines. It has no numbers yet, only links to Prydwen's guides, because Prydwen's terms don't allow reusing its numbers.
 
+## Battle pass pick
+
+The gacha planner ranks the weapons on the paid battle pass by what each adds for the player's characters. A pick counts by its gain over the better of what the character wears and the best weapon they could get without paying, so the pass isn't recommended when something free does as much. Characters outside the player's squads and endgame records count half.
+
+Code: `src/battle-pass-ui.js` (the panel), `src/battle-pass.js` (the ranking, and what a game provides), and `battle-pass.js` in each game's folder (the weapon list and the measuring).
+
 ## Bonus flags
 
 The definitions are in `src/games/<game>/bonuses.js`, with their sources, and `src/bonuses.js` documents the shape. A bonus is offered only in its modes and until its end date, so add new ones when a cycle changes.
@@ -160,7 +166,8 @@ Shows open and upcoming banners, projects how many rolls you'll have when each o
 - **Endgame modes** are counted per mode on their reset dates, see `modes` in each game's file and `src/gacha/endgame.js`. For Star Rail, the page reads the squad planner's saved battle records (`done`) without changing them. The current cycle pays the full reward minus what the imported stars earned. A "Done" mark without a record, or below full stars, leaves nothing. Later cycles use the player's best result. Two readings to confirm: HoYoLAB's extra star is taken as the Prismatic Star, and resets are assumed to stay 42 days apart.
 - **What you already have** is counted in `src/gacha/owned.js`, from the imported characters and the pull history, whichever shows more. The player can correct it. A goal in the plan is a total, so only missing copies cost rolls.
 - **Gains from another copy** come through `src/gacha/gains.js`: the game's `copyGains()` where there is one, or the sourced list in `src/games/genshin/constellations.js`. A weapon's first copy is compared with what the banner's character has equipped. Without an estimate, the card says so.
-- **Starting pity** and the guarantee can be corrected in each planned target. Both are the same values as under What you have.
+- **Starting pity** can be corrected in each planned target. It is the same value as under What you have.
+- **The guarantee** is read from the newest top item in the history (`guarantee()` in `src/gacha/saved.js`), and the page says why. `sure` in the saved data holds only what the player set: a correction, which lasts until the history has a newer top item, or the checkbox that shows when there is no history. A Fate Point is always a checkbox, because the history doesn't show which weapon the player picked.
 - **What's left** after each planned target comes from `leftovers()` in `src/gacha/math.js`: the rolls had by the closing date minus what half the runs, nine in ten and all of them need.
 - **Graphs** are in `src/gacha/charts.js`. Saved data and `importStarDb(gameId)`, which Settings can call, are in `src/gacha/saved.js`.
 - Odds come from 20,000 simulated runs in `src/gacha/math.js`. HoYoverse publishes the base rate, average rate and hard pity. Where the rate starts climbing is a community measurement.

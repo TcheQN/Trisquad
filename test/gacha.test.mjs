@@ -9,6 +9,7 @@ import { cycle, endgame, readRecords, splitSteady, starPay } from "../src/gacha/
 import { byMonth, byPity } from "../src/gacha/charts.js";
 import { gainFor, gainText, noGain } from "../src/gacha/gains.js";
 import { inHistory, inRoster, owned } from "../src/gacha/owned.js";
+import { DATA, guarantee, keep, saved } from "../src/gacha/saved.js";
 import { picture } from "../src/gacha/pictures.js";
 import { earnings, inTimeOrder, income, leftovers, moment, remaining, rate, resets, rolls, simulate } from "../src/gacha/math.js";
 
@@ -90,6 +91,24 @@ assert.equal(order([{ id: "x", start: 0, end: null }, c, a]), "x,a,c");
 const hop = (resets) => simulate([{ pool: "weapon", copies: 1, cap: 60, banner: "a" }, { pool: "weapon", copies: 1, cap: 90, banner: "b" }],
   { weapon: { rule: { ...GENSHIN.pools.weapon, resets }, share: 0.375, pity: 0, guaranteed: true } }).targets[1].chance;
 assert.ok(hop(true) < hop(false) - 0.05);
+
+// The guarantee comes from the newest top item. A correction lasts until there's a newer one
+const at = (day) => Date.parse(`2026-12-${day}T10:00:00Z`), got = (id, name, day) => ({ id, name, five: true, time: at(day) });
+const bring = (gameId, pools) => keep(gameId, "test", { uid: "", pools });
+assert.deepEqual(guarantee("hsr", "character"), { on: false, last: null, own: false });
+saved("hsr").sure.character = false; // the checkbox, before importing
+bring("hsr", { character: [got("1003", "Himeko", "04")] });
+assert.deepEqual([guarantee("hsr", "character").on, guarantee("hsr", "character").last.name, guarantee("hsr", "character").own], [true, "Himeko", false]);
+saved("hsr").sure.character = false;
+bring("hsr", { character: [got("1003", "Himeko", "04"), { id: "", name: "", five: false, time: at("05") }] });
+assert.deepEqual([guarantee("hsr", "character").on, guarantee("hsr", "character").own], [false, true]);
+bring("hsr", { character: [got("1003", "Himeko", "04"), got("1308", "Acheron", "06")] });
+assert.deepEqual([guarantee("hsr", "character").on, guarantee("hsr", "character").own, DATA.hsr.pools.character.contest], [false, false, "50/50"]);
+// A Fate Point is only ever set by hand
+saved("genshin").sure.weapon = true;
+bring("genshin", { weapon: [got("12517", "Torrents of Spring", "20")] });
+assert.deepEqual(guarantee("genshin", "weapon"), { on: true, last: null, own: false });
+for (const g of ["hsr", "genshin"]) { delete saved(g).history; saved(g).sure = {}; saved(g).pity = {}; }
 
 // Banner data is complete
 for (const game of [HSR, GENSHIN, ZZZ]) {
@@ -252,7 +271,7 @@ assert.deepEqual(picture("zzz", { id: "1", name: "x" }), []);
   assert.equal((await importStarDb("hsr")).status, "no-uid");
   setUid("hsr", "600000001");
   assert.deepEqual(await importStarDb("hsr"), { status: "done", total: 8, added: 8, message: "Imported 8 warps from StarDB." });
-  assert.deepEqual([saved("hsr").pity.character, saved("hsr").sure.character], [2, true]);
+  assert.deepEqual([saved("hsr").pity.character, guarantee("hsr", "character").on], [2, true]);
   list = [...list, star(1001, "March 7th", 4, "2026-12-01T10:00:00Z")];
   assert.equal((await importStarDb("hsr")).message, "Added 1 warp from StarDB.");
   assert.match((await importStarDb("hsr")).message, /^Nothing new/);

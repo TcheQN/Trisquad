@@ -43,7 +43,7 @@ async function build(c, entry, score, pause) {
 }
 
 /** The character's fight: alone, or for a support through the player's strongest damage dealer. `team` when others' damage counts. */
-async function benchOf(c, roster, pause) {
+export async function benchOf(c, roster, pause) {
   const target = against(c), entry = roster[c.id], alone = (m) => formulas.upgradeBench(m, [], target);
   const { member: made, standard } = await build(c, entry, (m) => { const b = alone(m); return b?.own ? b.score() : 0; }, pause);
   const member = { ...made, standard }, bench = alone(member);

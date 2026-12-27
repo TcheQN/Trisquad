@@ -35,13 +35,31 @@ export function joined(gameId, p) {
     warn: all.gaps.length ? `Some ${rolled} may be missing between the two histories in ${names(all.gaps.map((id) => poolLabel(gameId, id)))}, so check the pity and the guarantee there.` : "" };
 }
 
-/** Saves a found profile, with pity and guarantees. `next` is what joined() gave. */
+/**
+ * Whether the next top item of a banner type is guaranteed: { on, last, own }.
+ * It's read from `last`, the newest top item in the history. `last` is null when the
+ * history has none, and for a Fate Point, because the history doesn't show which weapon
+ * was picked. `own` is true when the player corrected what the history says.
+ */
+export function guarantee(gameId, id, h = history(gameId)) {
+  const x = h?.pools[id], set = saved(gameId).sure[id];
+  const last = DATA[gameId].pools[id].resets ? null : x?.fives?.[x.fives.length - 1] || null;
+  if (!last) return { on: !!set, last, own: false };
+  return { on: set ?? x.sure, last, own: set !== undefined && set !== x.sure };
+}
+
+/**
+ * Saves a found profile, with its pity. `next` is what joined() gave. A guarantee set
+ * by hand stays until the history has a newer top item or belongs to another account.
+ */
 export function keep(gameId, source, p, next = joined(gameId, p)) {
   const s = saved(gameId), d = DATA[gameId], pools = summarize(next, d.history, d.pools);
+  const before = history(gameId);
   for (const [id, rule] of Object.entries(d.pools)) {
     if (!pools[id]) continue;
     s.pity[id] = Math.min(pools[id].pity, rule.hard - 1);
-    if (!rule.resets) s.sure[id] = pools[id].sure;
+    const old = guarantee(gameId, id, before).last?.time, now = pools[id].fives[pools[id].fives.length - 1]?.time;
+    if (!rule.resets && ((s.history && !next.kept) || (now && now !== old))) delete s.sure[id];
   }
   s.history = { sources: [...new Set([...(next.kept ? sourcesOf(s.history) : []), source])], at: Date.now(),
     uid: p.uid || (next.kept && s.history.uid) || "", pulls: pack(next.pools) };

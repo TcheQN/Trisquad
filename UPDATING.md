@@ -25,6 +25,11 @@ For each game that updated, edit its file in `src/gacha/`: `hsr.js`, `genshin.js
 3. Characters added to the permanent pool, so they count as a lost 50/50.
 4. Refresh `pictures-data.js` if there are new 5-star items or S-ranks.
 
+5. Battle pass weapons, in `src/games/hsr/battle-pass.js` and `src/games/genshin/battle-pass.js`. Check `weapons` against the sources listed there, then update `checked`. The number of each weapon is in `gear-names.js`, or in `cones()` of the damage engine.
+   - Star Rail, checked 2026-12-27: 17 light cones, two for each path and Today's Good Luck for Elation. The full lists are from versions 4.3 and 4.7, and nothing found says 4.8 added one.
+   - Genshin Impact, checked 2026-12-27: 15 weapons, three for each type. Version 7.0 added the last five.
+   - Zenless Zone Zero: not available until agents can be imported. Its New Eridu City Fund offered 7 W-Engines in version 3.3, without a full list found yet.
+
 ## 4. Tell people
 
 Add an entry at the top of `src/changelog.js`: the date, a short title, and one plain sentence for each change. Don't use names or data of real players.

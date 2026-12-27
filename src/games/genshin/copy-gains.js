@@ -13,7 +13,7 @@ const ENEMY = { level: 100, res: {}, weaknesses: [] };
 const TEAMS = { anastasya: ["odette", "danica", "mitya"], danica: ["anastasya", "odette", "mitya"], varka: ["durin", "nicole", "prune"], nicole: ["varka", "durin", "prune"],
   lauma: ["nefer", "columbina", "nahida"], nefer: ["lauma", "columbina", "nahida"], zibai: ["linnea", "columbina", "illuga"], linnea: ["zibai", "columbina", "illuga"], columbina: ["flins", "ineffa", "sucrose"] };
 /** Someone's usual teammates: from above, or else from the first listed squad with them. */
-const matesOf = (id) => TEAMS[id] || listed(id)?.filter((x) => x !== id) || [];
+export const matesOf = (id) => TEAMS[id] || listed(id)?.filter((x) => x !== id) || [];
 
 /**
  * Published estimates, by the banner weapon's number. `over` maps the weapon it is
@@ -47,7 +47,7 @@ function savedRoster() {
 
 const ENGINE = { name: "Genshin Optimizer (formulas)", url: "https://github.com/frzyc/genshin-optimizer" };
 /** The character with these teammates against a plain enemy, and what to say about it. */
-function fight(c, ids, roster) {
+export function fight(c, ids, roster) {
   const member = (x, slot) => ({ level: 90, eidolon: 0, ...roster[x.id], ...x, slot }), mates = ids.map((m) => CHARACTERS.find((x) => x.id === m)).filter(Boolean);
   const bench = formulas.bench(member(c, 0), mates.map((m, i) => member(m, i + 1)), ENEMY);
   return { bench, mates, basis: `Change in ${c.name}'s damage in one rotation${mates.length ? `, with ${list(mates.map((m) => m.name))}` : ", without teammates"}.`, built: [
@@ -57,7 +57,7 @@ function fight(c, ids, roster) {
 }
 
 /** The player's damage dealer with artifacts and the highest level, to show what a support adds. */
-const dealer = (roster, not) => CHARACTERS.filter((x) => x.id !== not && x.role === "dps" && roster[x.id]?.gear?.relics?.length).sort((a, b) => (roster[b.id].level || 0) - (roster[a.id].level || 0))[0]?.id;
+export const dealer = (roster, not) => CHARACTERS.filter((x) => x.id !== not && x.role === "dps" && roster[x.id]?.gear?.relics?.length).sort((a, b) => (roster[b.id].level || 0) - (roster[a.id].level || 0))[0]?.id;
 
 /** One row for each Constellation above the one owned. */
 async function constellations({ id, owned, roster, pause }) {

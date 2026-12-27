@@ -9,23 +9,14 @@ const NOTHING = 0.0005;
 const mainShare = (level) => 0.16 + (0.84 * Math.min(15, level)) / 15;
 
 /**
- * Where a light cone comes from, by its number. Herta's Store sells all of
- * 24xxx, and 22xxx were event rewards. Other 4-star ones come from warps, the
- * battle pass or a store, so whether the player has one can't be known here.
+ * relics: the character's saved ones. Each result is { kind, name, detail, gain }
+ * with gain as a share of today's damage. have: levelling. pulls: the next eidolon.
+ * nothing: names of upgrades that add no damage. all: gain of everything in `have` together.
  */
-export const sourceOf = ({ id, rarity }) => (/^24/.test(id) ? "store" : rarity === 3 ? "common" : /^22/.test(id) ? "event" : rarity === 4 ? "four" : "warp");
-
-/**
- * worn: [{ id, name, rank, level, owner }], light cones of characters outside the squad.
- * cones: every light cone. relics: the character's saved ones. pause(): awaited now and then.
- * Each result is { kind, id?, name, detail, gain } with gain as a share of today's damage.
- * have: levelling. swap: worn by others. free: no pulls. check: 4-star ones the player
- * may own. pulls: needs warps. all: gain of everything in `have` together.
- */
-export async function findUpgrades({ bench, eidolon = 0, cone = null, relics = [], worn = [], cones = [], skip = [], pause = async () => {} }) {
+export function findUpgrades({ bench, eidolon = 0, relics = [] }) {
   const me = bench.input, now = bench.score(), traces = bench.traces;
-  const gainOf = (change, from = now) => bench.score(change) / from - 1;
-  const result = { now, have: [], swap: [], free: [], check: [], pulls: [], nothing: [], locked: 0, unknownSkills: !traces, all: 0 };
+  const gainOf = (change) => bench.score(change) / now - 1;
+  const result = { now, have: [], pulls: [], nothing: [], locked: 0, unknownSkills: !traces, all: 0 };
   if (!(now > 0)) return result;
   const together = {};
   const have = (name, detail, change, raised) => {
@@ -52,29 +43,9 @@ export async function findUpgrades({ bench, eidolon = 0, cone = null, relics = [
   }
   result.locked = traces ? BONUS_ABILITIES.filter((k) => !traces[k]).length : 0;
   if (result.have.length > 1) result.all = gainOf(together);
-  await pause();
 
-  // 2. Other light cones, all at level 80 so that only the light cone differs.
-  const full = { coneLevel: 80 }, base = me.cone && me.coneLevel < 80 ? bench.score(full) : now;
-  const mine = new Set([me.cone, ...worn.map((c) => String(c.id)), ...skip.map(String)]), best = new Map();
-  for (const c of worn) if (String(c.id) !== me.cone && c.rank > (best.get(String(c.id))?.rank || 0)) best.set(String(c.id), c);
-  const info = new Map(cones.map((c) => [c.id, c]));
-  const add = (into, c, rank, more) => { const gain = gainOf({ ...full, cone: c.id, rank }, base); if (gain > NOTHING) into.push({ kind: "cone", id: c.id, name: c.name, rarity: c.rarity, rank, gain, ...more }); };
-  for (const [id, c] of best) { const known = info.get(id); if (known?.path === bench.path) add(result.swap, known, c.rank, { owner: c.owner, level: c.level }); }
-  let runs = 0;
-  for (const c of cones) {
-    if (c.path !== bench.path || mine.has(c.id)) continue;
-    const source = sourceOf(c);
-    add(source === "warp" ? result.pulls : source === "store" || source === "common" ? result.free : result.check, c, 1, { source });
-    if (++runs % 8 === 0) await pause();
-  }
-
-  // 3. What only pulls give.
+  // 2. What only pulls give. Light cones are in weapons.js.
   if (eidolon < 6) { const gain = gainOf({ eidolon: eidolon + 1 }); if (gain > NOTHING) result.pulls.push({ kind: "eidolon", name: `Eidolon ${eidolon + 1}`, gain }); }
-  if (me.cone && me.rank < 5) {
-    const c = info.get(me.cone), gain = gainOf({ rank: me.rank + 1 }), source = c && sourceOf(c);
-    if (gain > NOTHING) (source === "warp" ? result.pulls : source === "store" || source === "common" ? result.free : result.check).push({ kind: "rank", id: me.cone, name: cone?.name || c?.name || "Light cone", rank: me.rank + 1, source, gain });
-  }
-  for (const list of [result.have, result.swap, result.free, result.check, result.pulls]) list.sort((a, b) => b.gain - a.gain);
+  result.have.sort((a, b) => b.gain - a.gain);
   return result;
 }

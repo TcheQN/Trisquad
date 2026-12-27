@@ -5,6 +5,8 @@
 import { ELEMENTS, PATHS, CHARACTERS, CYCLES, MODES, PATH_ROLE, currentModes } from "./hsr/data.js";
 import { estimateSquad } from "./hsr/damage.js";
 import * as formulas from "./hsr/formulas.js";
+import { copyGains } from "./hsr/copy-gains.js";
+import { compare as compareCones } from "./hsr/weapons.js";
 import { findBest } from "./hsr/best-relics.js";
 import { importRoster } from "./hsr/enka.js";
 import { fetchCycles, mergeCycles } from "./hsr/feed.js";
@@ -42,6 +44,10 @@ export const GAMES = {
     // Optional: real skills and gear, loaded when first needed. Same call as estimateSquad.
     formulas,
     findBest,
+    // Optional: the weapon comparison on a character's card, see ../weapons-ui.js.
+    weapons: { label: "light cone", plural: "light cones", rankName: (n) => `S${n}`, icon: (w) => icons.cone(w), page: (c) => (c?.slug ? `https://www.prydwen.gg/star-rail/characters/${c.slug}` : null), compare: compareCones },
+    // Optional: what another copy adds, for the gacha planner's banners.
+    copyGains,
     importRoster: (uid) => importRoster(uid, CHARACTERS),
     // Optional: live cycle updates and results from HoYoLAB (see ../endgame-ui.js).
     cyclesFor: (day, extra, notesFirst) => currentModes(day, mergeCycles(CYCLES, extra, notesFirst)),

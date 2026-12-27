@@ -33,7 +33,7 @@ swap("src/games/hsr/enka.js", "Import needs the planner's own server. Start it w
 swap("index.html", "A fan project, not affiliated with HoYoverse.",
      "An unofficial, non-commercial fan project, not affiliated with or endorsed by HoYoverse.")
 swap("index.html", "Everything you enter stays in this browser.</footer>",
-     "What you enter is saved only in this browser. When you import by UID, the UID is sent to Enka.Network (through this site) or StarDB to look it up. "
+     "What you enter is saved only in this browser. A saved UID is sent to Enka.Network, through this site, to show your name and picture and to import your showcase, and to StarDB when you import a pull history. "
      '<a href="notices.txt">Licences and credits</a></footer>')
 swap("index.html", '<link rel="icon"',
      '<meta name="robots" content="noindex">\n<meta name="description" content="Unofficial fan-made endgame squad planner for Honkai: Star Rail, Zenless Zone Zero and Genshin Impact.">\n<link rel="icon"')
@@ -43,7 +43,7 @@ rule = "\n\n" + "-" * 70 + "\n\n"
 parts = [
     "Trisquad is an unofficial, non-commercial fan project. It is not affiliated with or\nendorsed by HoYoverse. Game names and art belong to HoYoverse.\n\n"
     "Squad data: MocDataProcessed by LvlUrArti, used by Prydwen.\nGame data and icons load from public community repositories when you use the planner:\n"
-    "Fribbels' HSR Optimizer, StarRailRes by Mar-7th, and TurnBasedGameData by DimbreathBot.\nRoster lookups: Enka.Network. Pull histories: StarDB.",
+    "Fribbels' HSR Optimizer, StarRailRes by Mar-7th, and TurnBasedGameData by DimbreathBot.\nPlayer names, showcases, and Genshin and Zenless Zone Zero profile and banner pictures:\nEnka.Network and its API-docs repository. Pull histories: StarDB.",
     "Character, light cone and relic names, and the damage engine where included:\nFribbels' HSR Optimizer, https://github.com/fribbels/hsr-optimizer\n\n" + lic("fribbels.txt"),
     "Character roles and names:\nMocStats, https://github.com/LvlUrArti/MocStats\n\n" + lic("mocstats.txt"),
     "Genshin item names:\nPaimon.moe, https://github.com/MadeBaruna/paimon-moe\n\n" + lic("paimon.txt"),

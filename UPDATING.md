@@ -5,9 +5,10 @@ Do this when a game updates. Star Rail and Genshin Impact update about every six
 ## 1. Star Rail endgame
 
 1. Run `node tools/update-cycles.mjs`. It writes the live and upcoming cycles to `src/games/hsr/cycles-shipped.js` and lists what it found. If it fails, the old file stays.
-2. In `src/games/hsr/data.js`, add each new cycle's stage buffs, special conditions. The game files don't include them.
-3. Add Anomaly Arbitration by hand in `data.js` when it changes. The files give no dates for it.
+2. In `src/games/hsr/data.js`, add each new cycle's stage buffs and special conditions. The community data doesn't include them.
+3. Add Anomaly Arbitration by hand in `data.js` when it changes. The community data gives no dates for it.
 4. In `src/games/hsr/bonuses.js`, add the new cycle's bonuses and check the old ones still apply.
+5. If a new boss has no picture, look at `icons.enemy` in `src/games/hsr/icons.js`, and add its number under `PIC` in `data.js` if you wrote it in by hand.
 
 ## 2. Star Rail characters and formulas
 

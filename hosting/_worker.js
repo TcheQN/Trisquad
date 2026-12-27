@@ -1,7 +1,13 @@
 // Cloudflare Pages: everything is a static file except one lookup,
-// /api/hsr/uid/<uid>, which Enka.Network does not let browsers call directly.
+// /api/<game>/uid/<uid>, which Enka.Network does not let browsers call directly.
 // It does what server.py does on a PC, and nothing else is forwarded.
-const PATH = /^\/api\/hsr\/uid\/(\d{9,10})$/;
+// ?info asks for the player's name and picture only, not their characters.
+const ENKA = {
+  hsr: (uid) => `https://enka.network/api/hsr/uid/${uid}`,
+  zzz: (uid) => `https://enka.network/api/zzz/uid/${uid}?info`,
+  genshin: (uid) => `https://enka.network/api/uid/${uid}?info`,
+};
+const PATH = /^\/api\/(hsr|zzz|genshin)\/uid\/(\d{9,10})$/;
 const CACHE_SECONDS = 60;
 
 const json = (status, body, extra = {}) => new Response(body, {
@@ -14,20 +20,20 @@ export default {
     const url = new URL(request.url);
     if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     if (request.method !== "GET") return json(405, '{"error":"method"}', { Allow: "GET" });
-    const uid = PATH.exec(url.pathname)?.[1];
+    const [, game, uid] = PATH.exec(url.pathname) || [];
     if (!uid) return json(400, '{"error":"bad request"}');
     // Other websites can't use this lookup from a visitor's browser.
     const site = request.headers.get("Sec-Fetch-Site");
     if (site && site !== "same-origin" && site !== "none") return json(403, '{"error":"forbidden"}');
 
     // The query string is dropped, so it can't be used to get around the cache.
-    const key = new Request(`${url.origin}/api/hsr/uid/${uid}`);
+    const key = new Request(`${url.origin}/api/${game}/uid/${uid}`);
     const hit = await caches.default.match(key);
     if (hit) return json(200, hit.body);
 
     let res;
     try {
-      res = await fetch(`https://enka.network/api/hsr/uid/${uid}`, {
+      res = await fetch(ENKA[game](uid), {
         headers: { "User-Agent": "SquadPlanner/1.0", Accept: "application/json" }, signal: AbortSignal.timeout(20000),
       });
     } catch { return json(502, '{"error":"could not reach enka.network"}'); }

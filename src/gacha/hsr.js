@@ -15,9 +15,11 @@
 
 import { CHARACTERS } from "../games/hsr/people.js";
 
-const character = { hard: 90, base: 0.006, soft: 74, step: 0.06, share: 0.5, measured: 0.5625, max: 7, level: "E", from: 0, contest: "50/50" };
+const character = { hard: 90, base: 0.006, soft: 74, step: 0.06, share: 0.5, measured: 0.5625, max: 7, level: "E", copy: "Eidolon", from: 0, contest: "50/50" };
 const byAvatar = Object.fromEntries(CHARACTERS.map((c) => [String(c.avatar), c]));
 const lightCone = { hard: 80, base: 0.008, soft: 66, step: 0.07, share: 0.75, measured: 0.78125, max: 5, level: "S", from: 1, contest: "75/25" };
+
+const perStar = Array.from({ length: 12 }, (_, i) => [i + 1, i < 8 ? 60 : 80]);
 
 export const HSR = {
   asOf: "2026-12-27",
@@ -79,6 +81,9 @@ export const HSR = {
   sources: {
     pulls: ["HSR Pulls", "https://hsrpulls.com/jade-count"],
     build: ["HSR Build", "https://hsr-build.com/pull-count"],
+    moc: ["Icy Veins", "https://www.icy-veins.com/honkai-star-rail/memory-of-chaos"],
+    fiction: ["Icy Veins", "https://www.icy-veins.com/honkai-star-rail/pure-fiction"],
+    shadow: ["Icy Veins", "https://www.icy-veins.com/honkai-star-rail/apocalyptic-shadow"],
     output: ["OutputLag, quoting the 4.8 notices", "https://outputlag.com/guides/honkai-star-rail-4-8/"],
   },
   income: {
@@ -91,8 +96,17 @@ export const HSR = {
       { id: "shop", label: "Embers Exchange passes", src: "build", passes: 5, every: "month", on: true },
       { id: "supply", label: "Express Supply Pass (paid)", src: "build", jade: 90, every: "day", on: false },
     ],
-    // Amounts per version, spread evenly over its days.
-    steady: { name: "Endgame modes", src: "build", label: "Endgame modes, jade per version", jade: 2400, hint: "2,400 is full stars in the three scoring modes." },
+    // `reset` is one reset date, `every` the days between them. `pays` is the jade
+    // for reaching each number of stars, and `starward` the Prismatic Star's jade.
+    // Anomaly Arbitration pays no jade or passes (Icy Veins, September 2026).
+    modesWere: 2400,
+    modes: [
+      { id: "memory-of-chaos", name: "Memory of Chaos", src: "moc", reset: "2026-12-14", every: 42, stars: 36, starward: 100,
+        pays: Array.from({ length: 12 }, (_, i) => [(i + 1) * 3, i < 8 ? 60 : 80]) },
+      { id: "pure-fiction", name: "Pure Fiction", src: "fiction", reset: "2026-11-30", every: 42, stars: 12, starward: 100, pays: perStar },
+      { id: "apocalyptic-shadow", name: "Apocalyptic Shadow", src: "shadow", reset: "2026-12-28", every: 42, stars: 12, starward: 100, pays: perStar },
+    ],
+    noModes: "Anomaly Arbitration isn't counted because it pays no jade or passes.",
     // Rewards of the version that is live now. `from` is when they arrive.
     version: "4.8",
     oneOff: [

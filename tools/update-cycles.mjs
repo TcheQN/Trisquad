@@ -1,4 +1,4 @@
-// Writes the game files' endgame cycles into src/games/hsr/cycles-shipped.js, so
+// Writes the community data's endgame cycles into src/games/hsr/cycles-shipped.js, so
 // a published copy has them without a "Check for new data" button.
 //   node tools/update-cycles.mjs            (Node 22 or newer; behind a proxy, add NODE_USE_ENV_PROXY=1)
 // It includes cycles that start in the next six weeks. The planner shows each one
@@ -12,7 +12,7 @@ const now = Date.now(), all = new Map();
 const { cycles, pending, names } = await fetchCycles(serverClock("america", now), { onProgress: console.log, ahead: DAYS });
 for (const c of cycles) all.set(`${c.id}:${c.cycle}:${c.window.start}`, c);
 const old = readFileSync(target, "utf8");
-writeFileSync(target, `// Written by tools/update-cycles.mjs from the game's data files. Don't edit by hand:
+writeFileSync(target, `// Written by tools/update-cycles.mjs from public community data. Don't edit by hand:
 // stage buffs and special conditions go in data.js, which is merged with this.
 export const CHECKED = ${now};
 export const SHIPPED = ${JSON.stringify([...all.values()], null, 1)};

@@ -8,6 +8,7 @@ import { createRelics } from "./relics-ui.js";
 import { createBestRelics } from "./best-relics-ui.js";
 import { lookUp, profileOf, refreshProfile, refreshProfiles } from "./profiles.js";
 import { createUpgrades } from "./upgrades-ui.js";
+import { createWeapons } from "./weapons-ui.js";
 import { createCardArt } from "./card-art-ui.js";
 import { createSettings } from "./settings-ui.js";
 import { SQUAD_COUNTS, ENEMY_SOURCES, outranks, withDefaults } from "./settings.js";
@@ -30,7 +31,7 @@ const state = loadState();
 for (const [gameId, list] of Object.entries(state.imported)) list.forEach((c) => addCharacter(gameId, c));
 
 function loadState() {
-  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, hoyolab: null, hoyo: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
+  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, bag: {}, hoyolab: null, hoyo: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
   try {
     const raw = localStorage.getItem(STORE_KEY);
     const saved = raw && JSON.parse(raw);
@@ -140,9 +141,11 @@ const best = createBestRelics({
   state, game, esc, charById, fightOf,
   busy: () => new Set([...squadIds().filter(Boolean), ...mode().stages.flatMap((s) => state.squads[squadKeyOf(s)] || []).filter(Boolean)]),
 });
-const upgrades = createUpgrades({ state, game, esc, charById, fightOf });
+const upgrades = createUpgrades({ game, esc, fightOf });
+const weapons = createWeapons({ state, game, esc, save, charById, fightOf });
 const roster = createRoster({
   upgrades: upgrades.html,
+  weapons: weapons.html,
   bestRelics: best.html, art: createCardArt({ esc, temporary: !!GUIDE }),
   state, game, esc, save, render: () => render(), charById, usedElsewhere, squadIds,
   setSlot(i, id) {
@@ -206,7 +209,7 @@ function renderEncounter() {
       const edited = edit && !!state.weak[enemyKey(e)];
       const covered = weak.filter((w) => squadEls.has(w)).length;
       return `<article class="enemy">
-        <header><h4>${esc(e.name)}</h4><button class="tag" data-action="sources" title="Change source order">${esc(edited ? ENEMY_SOURCES.own.name : ENEMY_SOURCES[e.source || "notes"].name)}</button></header>
+        <header>${img(game().icons?.enemy?.(e), { cls: "foe", size: 64, name: e.name })}<h4>${esc(e.name)}</h4><button class="tag" data-action="sources" title="Change source order">${esc(edited ? ENEMY_SOURCES.own.name : ENEMY_SOURCES[e.source || "notes"].name)}</button></header>
         <div class="weak" role="group" aria-label="Weaknesses of ${esc(e.name)}">
           ${game().elements.map((el) => {
             const on = weak.includes(el), cov = on && squadEls.has(el);

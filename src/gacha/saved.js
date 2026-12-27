@@ -1,6 +1,7 @@
 // What the gacha planner keeps in this browser, and joining imported histories
 // to it. The page and the Settings window share this one copy.
 import { getUid } from "../uids.js";
+import { splitSteady } from "./endgame.js";
 import { GENSHIN } from "./genshin.js";
 import { fetchStarDb, join, pack, summarize, unpack } from "./history.js";
 import { HSR } from "./hsr.js";
@@ -13,8 +14,9 @@ export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store
 
 export function saved(gameId) {
   const s = (store[gameId] ||= {});
-  for (const k of ["wallet", "pity", "sure", "recurring", "oneOff", "left"]) s[k] ||= {};
+  for (const k of ["wallet", "pity", "sure", "recurring", "oneOff", "left", "modes", "owned"]) s[k] ||= {};
   for (const k of ["plan", "custom"]) s[k] ||= [];
+  splitSteady(s, DATA[gameId].income.modes, DATA[gameId].income.modesWere);
   return s;
 }
 

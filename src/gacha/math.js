@@ -32,11 +32,12 @@ export function remaining(o, left = {}) {
  * Where income between `now` and `until` comes from. `s` holds the user's choices.
  * Returns [{ group, label, how, jade, passes, src, own }]. `src` names one of the
  * game's `sources`, and `own` is true when the amount is the user's own number.
+ * `modes` is what endgame() in endgame.js gives.
  */
-export function earnings(data, s, now, until, server) {
+export function earnings(data, s, now, until, server, modes = []) {
   const out = [];
   if (until <= now) return out;
-  const inc = data.income, versionEnd = moment(inc.versionEnd, server), days = (until - now) / DAY;
+  const inc = data.income, versionEnd = moment(inc.versionEnd, server);
   const amount = (x) => [x.jade && `${x.jade.toLocaleString("en-US")} ${data.money}`, x.passes && `${x.passes} ${data.pass[x.passes === 1 ? 0 : 1]}`].filter(Boolean).join(" and ");
   const add = (group, x, times, how, more = {}) => {
     const row = { group, label: x.label, jade: (x.jade || 0) * times, passes: (x.passes || 0) * times, how, src: x.src, note: x.note, ...more };
@@ -46,9 +47,12 @@ export function earnings(data, s, now, until, server) {
     const n = resets(r.every, now, until, server);
     if (s.recurring[r.id] ?? r.on) add("Repeats", r, n, `${n} ${r.every}${n === 1 ? "" : "s"} × ${amount(r)}`);
   }
-  const own = s.steady !== undefined && s.steady !== inc.steady.jade, steady = { ...inc.steady, label: inc.steady.name, jade: s.steady ?? inc.steady.jade };
   const share = (n, x) => `${Math.round(n)} day${Math.round(n) === 1 ? "" : "s"}, at ${amount(x)} per ${inc.versionDays}-day version`;
-  add("Repeats", steady, days / inc.versionDays, share(days, steady), { own });
+  for (const m of modes) {
+    const n = m.later(until), jade = m.left + n * m.per;
+    const how = [m.left && `${m.left.toLocaleString("en-US")} left in this cycle`, n && `${n} reset${n === 1 ? "" : "s"} × ${m.per.toLocaleString("en-US")} ${data.money}`].filter(Boolean).join(" + ");
+    add("Endgame modes", { label: m.mode.name, src: m.mode.src, jade }, 1, how);
+  }
   if (now < versionEnd) {
     for (const o of inc.oneOff) if ((s.oneOff[o.id] ?? o.on) && (!o.from || moment(o.from, server) <= until) && (!o.until || moment(o.until, server) > now)) {
       const x = remaining(o, s.left), all = x.jade === (o.jade || 0) && x.passes === (o.passes || 0);
@@ -64,9 +68,9 @@ export function earnings(data, s, now, until, server) {
 }
 
 /** Jade and passes earned between `now` and `until`. */
-export function income(data, s, now, until, server) {
+export function income(data, s, now, until, server, modes) {
   const got = { jade: 0, passes: 0 };
-  for (const x of earnings(data, s, now, until, server)) { got.jade += x.jade; got.passes += x.passes; }
+  for (const x of earnings(data, s, now, until, server, modes)) { got.jade += x.jade; got.passes += x.passes; }
   return got;
 }
 
@@ -163,6 +167,19 @@ export function simulate(targets, pools, { runs = 20000, seed = 7 } = {}) {
     }),
     all: targets.length ? all / runs : 0,
   };
+}
+
+/**
+ * Rolls left after getting a target, in three cases: half the runs do at least
+ * this well, nine in ten do, and all do. `result` is that target from simulate(),
+ * `cap` the rolls had by its closing date, and `later` the rolls had by each later
+ * date if nothing is spent. Negative at the close means that many short. Then the
+ * target is missed and everything was spent, so later dates start again from 0.
+ * Returns { close: [3 numbers], later: [[3 numbers], ...] }.
+ */
+export function leftovers(result, cap, later = []) {
+  const close = [result.p50, result.p90, result.worst].map((spent) => cap - spent);
+  return { close, later: later.map((n) => close.map((left) => Math.max(0, left) + n - cap)) };
 }
 
 const endOf = (x) => x.end ?? Infinity;

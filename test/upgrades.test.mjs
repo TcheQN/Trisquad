@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import * as engine from "../vendor/fribbels/engine.js";
 import { CHARACTERS } from "../src/games/hsr/people.js";
-import { cones, estimateSquad, load, upgradeBench } from "../src/games/hsr/formulas.js";
+import { estimateSquad, load, upgradeBench } from "../src/games/hsr/formulas.js";
 import { gearFromEnka, gearFromHoyolab, levelsIncludeEidolons } from "../src/games/hsr/gear.js";
-import { findUpgrades, sourceOf } from "../src/games/hsr/upgrades.js";
+import { findUpgrades } from "../src/games/hsr/upgrades.js";
 import { capture } from "../src/hoyolab-capture.js";
 
 const near = (a, b, what, by = 1e-6) => assert.ok(Math.abs(a - b) <= Math.abs(b) * by, `${what}: ${a}, expected ${b}`);
@@ -56,26 +56,23 @@ const saved = [["HP", "705"], ["ATK", "352"], ["CRIT DMG", "64.8%"], ["ATK", "43
 const maxed = { "001": 6, "002": 10, "003": 10, "004": 10, 101: 1, 102: 1, 103: 1, ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [String(201 + i), 1])) };
 const person = (name, gear, more) => ({ ...CHARACTERS.find((c) => c.name === name), level: 80, eidolon: 0, gear: { cone: { id: 23024, name: "Along the Passing Shore", rank: 1, level: 80 }, relics: saved, traces: maxed, ...gear }, ...more });
 const target = { level: 95, weaknesses: ["Lightning"], count: 1 };
-const run = (m, others = [], more = {}) => { const bench = upgradeBench(m, others, target); return findUpgrades({ bench, eidolon: m.eidolon, cone: m.gear.cone, relics: m.gear.relics, cones: cones(), ...more }); };
+const run = (m, others = []) => { const bench = upgradeBench(m, others, target); return findUpgrades({ bench, eidolon: m.eidolon, relics: m.gear.relics }); };
 {
   const r = await run(person("Acheron"));
   assert.deepEqual([r.have, r.nothing, r.locked, r.unknownSkills], [[], [], 0, false], "nothing left to level");
-  assert.ok(r.pulls.some((u) => u.name === "Eidolon 1") && r.pulls.some((u) => u.kind === "rank"));
+  assert.ok(r.pulls.some((u) => u.name === "Eidolon 1"));
   near(upgradeBench(person("Acheron"), [], target).score(), estimateSquad([person("Acheron")], target).total, "the same damage as the squad table");
 }
 {
   const cone = { id: 21001, name: "Good Night and Sleep Well", rank: 5, level: 60 };
   const m = person("Acheron", { cone, traces: { ...maxed, "001": 1, "002": 6, "003": 8, 103: 0, 210: 0 }, relics: saved.with(2, { ...saved[2], level: 0, main: ["CRIT DMG", "10.3%"] }) }, { level: 70 });
-  const r = await run(m, [], { worn: [{ id: "23024", rank: 1, level: 80, owner: "kafka" }, { id: "23024", rank: 2, level: 50, owner: "welt" }, { id: "24001", rank: 5, level: 80, owner: "seele" }] });
+  const r = await run(m);
   assert.deepEqual(r.have.map((u) => u.name).sort(), ["Character level", "Light cone level", "Relic levels", "Skill", "Stat traces", "Ultimate"]);
   assert.deepEqual(r.nothing, ["Basic ATK"], "Acheron's rotation has no Basic ATK");
   assert.equal(r.locked, 1);
   assert.ok(r.all > r.have[0].gain && r.have.every((u, i) => !i || u.gain <= r.have[i - 1].gain));
-  assert.deepEqual(r.swap.map((u) => [u.id, u.rank, u.owner]), [["23024", 2, "welt"]], "the best copy, and only the right path");
   const done = { ...m, level: 80, gear: { ...m.gear, cone: { ...cone, level: 80 }, traces: { ...maxed, 103: 0 }, relics: m.gear.relics.with(2, { ...saved[2], main: ["CRIT DMG", "64.375%"] }) } };
   near(1 + r.all, estimateSquad([done], target).total / estimateSquad([m], target).total, "together is what you get after doing it all", 2e-3);
-  for (const u of [...r.free, ...r.check, ...r.pulls]) assert.notEqual(u.id, "23024", "owned ones aren't suggested again");
-  assert.ok(r.free.every((u) => ["store", "common"].includes(u.source)) && r.check.every((u) => u.rarity === 4 || u.kind === "rank"));
 }
 { const r = await run(person("Acheron", { traces: undefined })); assert.equal(r.unknownSkills, true); assert.deepEqual(r.have, []); }
 // The game's sheet already shows missing levels, so they must not count twice
@@ -101,5 +98,4 @@ for (const c of CHARACTERS) {
   const full = b.score(), low = b.score({ skills: Object.fromEntries(["basic", "skill", "ult", "talent", "memoSkill", "memoTalent", "elationSkill"].map((k) => [k, 1])) });
   assert.ok(low < full && low > full * 0.1, `${c.name}: ${low / full}`);
 }
-assert.deepEqual(["24001", "22008", "21001", "23024"].map((id) => sourceOf({ id, rarity: id[1] === "3" || id[1] === "4" ? 5 : 4 })), ["store", "event", "four", "warp"]);
 console.log("all upgrade checks passed");

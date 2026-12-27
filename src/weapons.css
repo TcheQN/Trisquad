@@ -1,0 +1,20 @@
+/* Light cones, weapons and W-Engines on a character card. */
+#weapons h4 { margin: 18px 0 2px; font-size: 1rem; }
+#weapons i { font-style: normal; font-weight: 500; font-size: .85rem; padding: 1px 6px; border-radius: 6px; background: var(--soft); }
+#weapons .pic { object-fit: contain; border-radius: 8px; background: var(--soft); }
+#weapons .noimg { display: grid; place-items: center; font-size: .8rem; }
+#weapons li .pic { width: 44px; height: 44px; } .wnow .pic { width: 56px; height: 56px; }
+.wnow { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 12px; }
+.wnow small, .wnow b, .wnow span { display: block; } .wnow small, .wnow span { color: var(--muted); font-size: .85rem; }
+#weapons .wnow i { display: inline; }
+.wlist { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.wlist li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.wn b, .wn small, .wv b, .wv small { display: block; overflow-wrap: anywhere; }
+.wn small, .wv small, .wn label { color: var(--muted); font-size: .82rem; }
+.wn label { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+.wn select { width: auto; min-height: 0; font-size: .82rem; padding: 2px 4px; }
+.wv { text-align: right; max-width: 130px; font-variant-numeric: tabular-nums; }
+.wv .up { color: var(--good); } .wv .down { color: var(--warn); } .wv .same { color: var(--muted); }
+.wassume { margin: 6px 0; padding-left: 20px; }
+#weapons details { margin-top: 16px; }
+@media (max-width: 520px) { .wlist li { gap: 8px; padding: 8px; } .wv { max-width: 104px; } }

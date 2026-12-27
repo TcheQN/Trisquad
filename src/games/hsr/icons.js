@@ -2,6 +2,9 @@
 // game's own icons. The first is updated sooner, the second is the fallback.
 const A = "https://raw.githubusercontent.com/fribbels/hsr-optimizer/main/public/assets/";
 const B = "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/";
+// Enemy pictures. The first is updated only now and then, so the second covers new bosses.
+const C = "https://raw.githubusercontent.com/umaichanuwu/StarRailTextures/main/assets/asbres/spriteoutput/monsterroundicon/";
+const D = "https://static.nanoka.cc/assets/hsr/monstermiddleicon/";
 
 const MODE = {
   "memory-of-chaos": "AbyssIcon01", "pure-fiction": "ChallengeStory",
@@ -25,6 +28,11 @@ export const icons = {
   element: (el) => [`${A}icon/element/${el}.webp`, `${B}icon/element/${old(el)}.png`],
   type: (path) => [`${A}icon/path/${path}.webp`, `${B}icon/path/${path}.png`],
   mode: (id) => (MODE[id] ? [`${B}icon/sign/${MODE[id]}.png`] : []),
+  enemy: (e) => {
+    // Variants of an enemy share the picture of the number that ends in 0.
+    const n = /^\d+$/.test(e.pic || "") ? e.pic : /^m(\d+)\d$/.exec(e.id || "")?.[1]?.concat("0");
+    return n ? [`${C}Monster_${n}.png`, `${D}Monster_${n}.webp`] : [];
+  },
   // `entry` is the roster entry. It knows which Trailblazer the player has.
   character: (c, entry) => {
     const n = entry?.avatar || c.avatar || /^av(\d+)$/.exec(c.id)?.[1];

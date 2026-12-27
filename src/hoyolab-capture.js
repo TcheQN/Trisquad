@@ -10,7 +10,9 @@
 import { BOOKMARK, PAGES, RECORDS } from "./hoyolab-pages.js";
 
 export function capture(planner, pages, records, version) {
-  if (window.__squadPlanner) { window.__squadPlanner.show(); return; }
+  if (window.__trisquadImport) { window.__trisquadImport.show(); return; }
+  // A box left by the first bookmark, from before it had a number.
+  for (const el of [...document.body.children]) if (Number(el.style?.zIndex) > 2e9 && el.firstChild?.textContent === "Squad Planner") el.remove();
   const right = location.origin === new URL(records).origin && location.pathname === new URL(records).pathname;
   const out = { kind: "squad-planner-hoyolab", bookmark: version, server: null, records: {}, avatars: [] };
   const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
@@ -67,37 +69,43 @@ export function capture(planner, pages, records, version) {
 
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483647;box-sizing:border-box;width:290px;max-width:calc(100vw - 24px);text-align:left;padding:14px;border-radius:12px;background:#171b30;color:#e8eaf7;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px #0009";
-  const next = document.createElement("button"), head = document.createElement("b"), help = document.createElement("div"), list = document.createElement("div"), copy = document.createElement("button"), close = document.createElement("button"), send = document.createElement("button");
+  const status = document.createElement("div"), host = new URL(planner).host, next = document.createElement("button"), head = document.createElement("b"), help = document.createElement("div"), list = document.createElement("div"), copy = document.createElement("button"), close = document.createElement("button"), send = document.createElement("button");
   head.textContent = "Trisquad: import from HoYoLAB";
   help.style.margin = "4px 0 8px";
   for (const b of [next, send, copy, close]) b.style.cssText = "margin:10px 8px 0 0;padding:6px 12px;border:0;border-radius:8px;cursor:pointer;font:inherit;background:#8f95ff;color:#0e1121";
   for (const b of [copy, close]) { b.style.background = "#2a3054"; b.style.color = "#e8eaf7"; }
-  close.textContent = "Hide";
+  close.textContent = "Hide"; status.style.marginTop = "8px"; status.setAttribute("role", "status");
   close.onclick = () => { box.style.display = "none"; };
   let tab = null, timer = 0;
+  /** Puts the data on the clipboard. False when the browser refused. */
+  async function toClipboard() {
+    const text = JSON.stringify(out);
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch {
+      const area = document.createElement("textarea");
+      area.value = text; box.append(area); area.select();
+      const ok = document.execCommand("copy"); area.remove(); return ok;
+    }
+  }
   send.onclick = () => {
-    tab = window.open(`${planner}#hoyolab-import`, "squad-planner-import");
-    send.textContent = tab ? "Opening the planner…" : "The browser blocked the window. Use Copy instead";
+    // Copied as well, so Paste in the planner works when a browser keeps the two tabs apart.
+    const copied = toClipboard(), late = (why) => copied.then((ok) => { status.textContent = `${why} ${ok ? `Your data is copied too: open ${host} and press Paste in its HoYoLAB window.` : "Press Copy instead, then Paste in the planner."}`; });
+    // A new address each time, so a planner tab from an earlier press loads again.
+    tab = window.open(`${planner}?from=hoyolab-${Date.now()}#hoyolab-import`, "squad-planner-import");
     clearTimeout(timer);
-    if (tab) timer = setTimeout(() => { send.textContent = "It didn't arrive. Use Copy instead"; }, 12000);
+    if (!tab) { late("The browser blocked the new tab."); return; }
+    status.textContent = "Opening the planner…";
+    timer = setTimeout(() => late("It didn't arrive by itself."), 10000);
   };
   // The planner says when it is ready. Only that window, on that address, gets the data.
   addEventListener("message", (e) => {
     if (!tab || e.source !== tab || e.origin !== new URL(planner).origin || e.data !== "squad-planner-ready") return;
     clearTimeout(timer);
     tab.postMessage({ kind: "squad-planner-data", text: JSON.stringify(out) }, e.origin);
-    send.textContent = "Sent. Confirm it in the planner";
+    status.textContent = "Sent. Confirm it in the planner's tab.";
   });
-  copy.onclick = async () => {
-    const text = JSON.stringify(out);
-    try { await navigator.clipboard.writeText(text); }
-    catch {
-      const area = document.createElement("textarea");
-      area.value = text; box.append(area); area.select(); document.execCommand("copy"); area.remove();
-    }
-    copy.textContent = "Copied. Paste it in the planner";
-  };
-  box.append(head, help, list, next, send, copy, close);
+  copy.onclick = async () => { status.textContent = await toClipboard() ? `Copied. Open ${host} and press Paste in its HoYoLAB window.` : "The browser refused to copy."; };
+  box.append(head, help, list, next, send, copy, close, status);
 
   const has = (p) => (p.key === "avatars" ? out.avatars.length : out.records[p.key]);
   const here = () => right && pages.find((p) => location.hash.split("?")[0] === p.hash);
@@ -112,7 +120,7 @@ export function capture(planner, pages, records, version) {
   function draw() {
     const at = here(), left = pages.filter((p) => !has(p)), to = left.includes(at) && !stuck ? at : left.find((p) => p !== at) || left[0];
     help.textContent = !right ? "Your records are on another page. Open it, sign in there if it asks, then press this bookmark again on that page."
-      : !left.length ? "Everything is ready. Send it to the planner."
+      : !left.length ? `Everything is ready. Send it to ${host}.`
       : stuck ? "That page didn't load. Sign in if it asks. If it says too many requests, wait a few minutes before you try again."
       : `Open each page below. They tick off as they load. ${pages.length - left.length} of ${pages.length} done.`;
     list.replaceChildren(...pages.map((p) => {
@@ -129,12 +137,13 @@ export function capture(planner, pages, records, version) {
     next.onclick = () => { if (right) go(to); else window.open(`${records}#/hsr`, "_blank", "noopener"); };
     for (const b of [send, copy]) b.style.display = right && left.length < pages.length ? "" : "none";
     send.style.background = left.length ? "#2a3054" : "#8f95ff"; send.style.color = left.length ? "#e8eaf7" : "#0e1121";
-    send.textContent = left.length ? "Send what's ready" : "Send to planner"; copy.textContent = "Copy instead";
+    send.textContent = left.length ? "Send what's ready" : "Send to planner"; copy.textContent = "Copy instead"; status.textContent = "";
+    send.title = `Opens ${host} with your data`;
   }
   draw();
   if (right) addEventListener("hashchange", draw);
   document.body.append(box);
-  window.__squadPlanner = { show() { box.style.display = ""; } };
+  window.__trisquadImport = { show() { box.style.display = ""; } };
 }
 
 /** The script for one planner address, which is where "Send to planner" goes. */

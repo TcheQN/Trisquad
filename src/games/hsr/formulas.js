@@ -156,6 +156,11 @@ export function upgradeBench(m, others, target, team = {}, bonuses = []) {
   const dealers = own ? [] : mates.filter((x) => x.input.relics.length && ranks(x.who, x.input, [me, ...mates.filter((y) => y !== x).map((y) => y.input)]));
   return {
     own, through: dealers.map((x) => x.who), input: me, path: engine.pathOf(me.id), traces: m.gear.traces || null,
+    /** The character's own SPD and Energy Regen with a change. */
+    stats(change = {}) {
+      const next = { ...me, ...change }, { speed, energy } = engine.run(engine.prepare(next), next.relics, next.extra, true);
+      return { speed, energy };
+    },
     score(change = {}) {
       const next = { ...me, ...change };
       if (own) return damage(m, next, mates.map((x) => x.input));

@@ -25,7 +25,7 @@ export const ZZZ = {
   ],
   pass: ["tape", "tapes"],
   pools: {
-    character: { label: "Agent", hard: 90, base: 0.006, soft: 74, step: 0.06, share: 0.5, max: 7, level: "M", from: 0, contest: "50/50" },
+    character: { label: "Agent", hard: 90, base: 0.006, soft: 74, step: 0.06, share: 0.5, max: 7, level: "M", copy: "Mindscape", from: 0, contest: "50/50" },
     wEngine: { label: "W-Engine", hard: 80, base: 0.01, soft: 65, step: 0.07, share: 0.75, max: 5, level: "W", from: 1, contest: "75/25" },
   },
   banners: [
@@ -49,6 +49,7 @@ export const ZZZ = {
   // Where each income number was read. `src` below names one of these.
   sources: {
     u7buy: ["U7BUY, a community estimate", "https://www.u7buy.com/blog/zenless-zone-zero-3-4-polychrome-count/"],
+    farming: ["TimeSaver", "https://timesaver.gg/blog/zzz-polychrome-farming"],
     timesaver: ["TimeSaver, quoting the 3.4 notices", "https://timesaver.gg/blog/zzz-3-5"],
   },
   income: {
@@ -56,11 +57,16 @@ export const ZZZ = {
     versionDays: 42,
     recurring: [
       { id: "daily", label: "Daily Errands", src: "u7buy", jade: 60, every: "day", on: true },
-      { id: "weekly", label: "Weekly challenges", src: "u7buy", note: "The source gives 1,000 for the version. That is about 166 a week.", jade: 166, every: "week", on: true },
+      { id: "weekly", label: "Hollow Zero bounties", src: "farming", jade: 160, every: "week", on: true },
+      { id: "ridu", label: "Ridu Weekly", src: "farming", jade: 60, every: "week", on: true },
       { id: "shop", label: "Signal Shop tapes", src: "u7buy", passes: 5, every: "month", on: true },
       { id: "membership", label: "Inter-Knot Membership (paid)", src: "u7buy", jade: 90, every: "day", on: false },
     ],
-    steady: { name: "Shiyu Defense and Deadly Assault", src: "u7buy", label: "Shiyu Defense and Deadly Assault, polychrome per version", jade: 3240, hint: "3,240 is a community estimate for full clears of both modes." },
+    modesWere: 3240,
+    modes: [
+      { id: "shiyu", name: "Shiyu Defense", src: "farming", reset: "2026-09-18", every: 14, jade: 780 },
+      { id: "assault", name: "Deadly Assault", src: "farming", reset: "2026-09-11", every: 14, jade: 300 },
+    ],
     version: "3.4",
     oneOff: [
       { id: "34-tapes", label: "Login tapes", src: "timesaver", passes: 10 },

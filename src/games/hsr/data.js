@@ -26,7 +26,14 @@ export { CHARACTERS } from "./people.js";
 //   https://bittopup.com/article/anomaly-arbitration-hsr-4-8-knight-teams-skull-king
 // Prydwen's endgame pages name the cycles but carry usage stats, not bosses.
 
-const foe = (id, name, weaknesses, note) => ({ id, name, weaknesses, verified: false, ...(note ? { note } : {}) });
+// The game's number for each enemy's picture (see icons.js). Enemies from the
+// community data bring their own.
+const PIC = {
+  conductor: "5014020", pollux: "4014030", "silver-knight": "3024010", "spectral-envoy": "2013020", gepard: "1004020", pegasus: "4023020",
+  cocolia: "1004010", gryphon: "4023010", illwish: "5024010", "swarm-nightmare": "3024030", "lance-of-fury": "4014020", "king-pom-pom": "5014020",
+  sam: "3024020", "furiae-praetor": "4013010", "divine-skull": "5035010",
+};
+const foe = (id, name, weaknesses, note) => ({ id, name, weaknesses, verified: false, ...(PIC[id] ? { pic: PIC[id] } : {}), ...(note ? { note } : {}) });
 
 const AS_COMMON = {
   id: "apocalyptic-shadow",

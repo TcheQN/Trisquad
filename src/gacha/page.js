@@ -4,9 +4,12 @@ import { SERVERS, guessServer, serverOfUid, timeLeft } from "../endgame.js";
 import { img } from "../icons.js";
 import { getUid, setUid } from "../uids.js";
 import { byMonth, byPity, columns, watch } from "./charts.js";
+import { endgame, readRecords } from "./endgame.js";
+import { gainFor, gainText } from "./gains.js";
 import { command, fetchOfficial } from "./game-link.js";
 import { fetchStarDb, readFile, summarize } from "./history.js";
-import { earnings, inTimeOrder, income, moment, mustPrecede, remaining, rolls, simulate } from "./math.js";
+import { earnings, inTimeOrder, income, leftovers, moment, mustPrecede, rate, remaining, rolls, simulate } from "./math.js";
+import { inHistory, inRoster, owned } from "./owned.js";
 import { picture } from "./pictures.js";
 import { DATA, history, joined, keep, names, poolLabel, save, saved, sourcesOf, store } from "./saved.js";
 
@@ -14,13 +17,12 @@ import { DATA, history, joined, keep, names, poolLabel, save, saved, sourcesOf, 
 // them through a server would hand it players' keys, so only the local app has this.
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 
-/** The squad planner's server choice, read only, as a first guess. */
-function squadServer() {
-  try {
-    const s = JSON.parse(localStorage.getItem("squad-planner:v1")) || {};
-    return s.server || serverOfUid(getUid("hsr"));
-  } catch { return null; }
+/** What the squad planner saved, read only. */
+function squadData() {
+  try { return JSON.parse(localStorage.getItem("squad-planner:v1")) || {}; } catch { return {}; }
 }
+/** The squad planner's server choice, as a first guess. */
+const squadServer = () => squadData().server || serverOfUid(getUid("hsr"));
 
 export function createPage({ root, game, esc }) {
   const data = () => DATA[game().id];
@@ -56,12 +58,63 @@ export function createPage({ root, game, esc }) {
   }
   const setPlan = (rows) => { mine().plan = rows.map(({ id, copies }) => ({ id, copies })); };
 
-  const incomeBy = (t) => income(data(), mine(), Date.now(), t, server());
+  /** Each endgame mode with what it pays. Star Rail's results come from the squad planner, read only. */
+  function modes() {
+    const done = squadData().done || {}, now = Date.now();
+    return endgame(data().income.modes, mine().modes, readRecords(game().id, game().modes, done, server(), now), now, server());
+  }
+  const incomeBy = (t) => income(data(), mine(), Date.now(), t, server(), modes());
   const rollsBy = (t) => rolls(data(), mine().wallet, incomeBy(t));
   /** The last date the planner knows. Banners with no end date are counted up to it. */
   const horizon = (list) => Math.max(Date.now(), ...list.map((b) => b.end || 0));
 
+  /** Copies the player has of a banner item: { n, from, history, roster, known }. */
+  function have(item) {
+    const id = game().id, p = data().pools[item.pool];
+    if (!sources) {
+      sources = { roster: squadData().roster || {}, history: history(id) };
+      // The page draws in one go, so this is read once each time.
+      queueMicrotask(() => { sources = null; });
+    }
+    const h = inHistory(sources.history, item), r = inRoster(sources.roster, id, game().characters, item, !!p.copy);
+    return { ...owned({ history: h, roster: r, own: mine().owned[item.id], max: p.max }), history: h, roster: r, known: h !== null || r !== null };
+  }
+  let sources = null;
+  const levelOf = (item, n) => { const p = data().pools[item.pool]; return `${p.level}${n - 1 + p.from}`; };
+
+  /* ---------- estimated gains ---------- */
+
+  let gains = Promise.resolve();
+  /** Fills the places left for gains, one at a time, since the damage engine takes a moment. */
+  function fillGains(box) {
+    const g = game(), items = new Map(banners().flatMap((b) => b.items).map((i) => [i.id, i]));
+    for (const el of $(box).querySelectorAll("[data-gain]")) {
+      const { gain: id, owned: n, goal, full, level } = el.dataset, item = items.get(id);
+      gains = gains.then(async () => {
+        if (!el.isConnected) return;
+        let x = null;
+        try { x = await gainFor({ game: g, item, isCharacter: !!data().pools[item.pool].copy, owned: Number(n), goal: Number(goal) }); } catch { /* no estimate, so none is shown */ }
+        if (!el.isConnected || !x) return;
+        if (x.reason) { if (full) el.textContent = x.reason; return; }
+        el.innerHTML = `<b>${esc(`${level}: ${gainText(x)}`)}</b>${full ? `<details><summary>What this assumes</summary>${x.notes.map((s) => `<p>${esc(s)}</p>`).join("")}${x.sources.length ? `<p>Source: ${x.sources.map(([name, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`).join(", ")}</p>` : ""}</details>` : ""}`;
+      });
+    }
+  }
+  /** A place for one item's gain. Empty until there's an estimate. */
+  const gainSlot = (i, n, goal, full) => (n && goal > n ? `<div class="gp-gain" data-gain="${esc(i.id)}" data-owned="${n}" data-goal="${goal}" data-level="${levelOf(i, goal)}" ${full ? 'data-full="1"' : ""}>${full ? "No estimate of the damage gain yet." : ""}</div>` : "");
+
   /* ---------- rendering ---------- */
+
+  /** What the player has of one banner item, which they can correct. */
+  function haveRow(i, only) {
+    const x = have(i), d = data(), p = d.pools[i.pool], id = `gp-h-${i.id}`;
+    const from = { roster: "From your imported characters", history: `From your ${d.roll} history`, you: "Set by you" }[x.from]
+      || (x.known ? `Not in your ${[x.roster !== null && "imported characters", x.history !== null && `${d.roll} history`].filter(Boolean).join(" or ")}` : "");
+    const none = x.from === "you" ? "None" : x.known ? "None found" : "Not set";
+    return `<div class="gp-have ${x.n ? "yes" : ""}"><label for="${esc(id)}">${only ? "You have" : p.copy ? "Character" : esc(i.name)}</label>
+      <select id="${esc(id)}" data-gp="have" data-id="${esc(i.id)}" aria-label="${esc(`What you have of ${i.name}`)}">${Array.from({ length: p.max + 1 }, (_, n) => `<option value="${n}" ${n === x.n ? "selected" : ""}>${n ? levelOf(i, n) : none}</option>`).join("")}</select>
+      ${from ? `<small>${esc(from)}</small>` : ""}${gainSlot(i, x.n, x.n + 1)}</div>`;
+  }
 
   function bannerCard(b) {
     const now = Date.now(), live = b.start <= now;
@@ -77,9 +130,13 @@ export function createPage({ root, game, esc }) {
       <p class="gp-sub">${esc([b.items[0].about, b.version].filter(Boolean).join(" · "))}</p>
       <p class="gp-time">${esc(time)}</p>
       ${b.note ? `<p class="gp-sub">${esc(b.note)}</p>` : ""}
+      <div class="gp-haves">${b.items.length > 1 ? '<p class="gp-sub">You have</p>' : ""}${b.items.map((i) => haveRow(i, b.items.length === 1)).join("")}</div>
       <div class="gp-adds">${b.items.map((i) => {
-        const on = planned.has(i.id), label = b.items.length > 1 && i === b.items[0] ? "Character" : i.name;
-        return `<button class="btn ${on ? "" : "ghost"}" id="gp-add-${esc(i.id)}" data-gp="toggle" data-id="${esc(i.id)}" aria-pressed="${on}" aria-label="${esc(`${on ? "Remove" : "Plan"} ${i.name}`)}">${on ? "✓" : "+"} ${esc(label)}</button>`;
+        const p = data().pools[i.pool], on = planned.has(i.id), n = have(i).n, next = n + 1;
+        if (n >= p.max && !on) return `<span class="gp-sub">${esc(p.copy ? "Character" : i.name)}: nothing left to get</span>`;
+        const goal = on ? Math.max(n, mine().plan.find((x) => x.id === i.id).copies) : next;
+        const label = p.copy && goal > 1 ? `${p.copy} ${goal - 1 + p.from}` : goal > 1 ? `${i.name} ${levelOf(i, goal)}` : b.items.length > 1 && i === b.items[0] ? "Character" : i.name;
+        return `<button class="btn ${on ? "" : "ghost"}" id="gp-add-${esc(i.id)}" data-gp="toggle" data-id="${esc(i.id)}" aria-pressed="${on}" aria-label="${esc(`${on ? "Remove" : "Plan"} ${i.name}${goal > 1 ? ` ${levelOf(i, goal)}` : ""}`)}">${on ? "✓" : "+"} ${esc(label)}</button>`;
       }).join("")}</div></article>`;
   }
 
@@ -94,6 +151,7 @@ export function createPage({ root, game, esc }) {
     const wasOpen = folded ? folded.open : false, formOpen = !!$("#gp-custom")?.open;
     $("#gp-banners").innerHTML = `<h2>Banners</h2>
       ${open.length || next.length ? "" : `<p class="alert">The banner list is from ${esc(data().asOf)} and has run out. Add banners below until it's updated.</p>`}
+      ${history(game().id) ? "" : `<p class="hint">Import your ${esc(data().rolls)} to see which ones you already have, or set it on each banner.</p>`}
       ${block("Open now", open)}${block("Next", next)}${block("After that", later)}
       ${groups.map((g) => `<details class="gp-group" ${wasOpen ? "open" : ""}><summary>${esc(g)}</summary><div class="gp-cards">${list.filter((b) => b.group === g).map(bannerCard).join("")}</div></details>`).join("")}
       <details id="gp-custom" ${formOpen ? "open" : ""}><summary>Add a banner yourself</summary>
@@ -104,13 +162,27 @@ export function createPage({ root, game, esc }) {
           <label class="f" for="gp-c-end"><span>Closes</span><input id="gp-c-end" type="date" required></label>
           <button class="btn" type="submit">Add banner</button>
         </form><p class="hint" id="gp-custom-msg" role="status"></p></details>
-      <p class="hint">Banner list from ${esc(data().asOf)}. Times are in your time zone.</p>`;
+      <p class="hint">Banner list from ${esc(data().asOf)}. Times are in your time zone.${history(game().id) ? ` A ${esc(data().roll)} history can miss older ${esc(data().rolls)} and free copies, so correct what you have if it's wrong.` : ""}</p>`;
+    fillGains("#gp-banners");
   }
 
   const number = (id, label, value, attrs, max) =>
     `<label class="f" for="${id}"><span>${esc(label)}</span><input id="${id}" type="number" inputmode="numeric" min="0" ${max ? `max="${max}"` : ""} step="1" value="${value}" ${attrs}></label>`;
   const check = (id, label, on, attrs) =>
     `<label class="f chk" for="${id}"><input id="${id}" type="checkbox" ${on ? "checked" : ""} ${attrs}><span>${esc(label)}</span></label>`;
+
+  /** One endgame mode: where the current cycle stands, and what to expect of the next ones. */
+  function modeRow(m) {
+    const d = data(), { id, name } = m.mode, r = m.record, box = (key, label, value, max, after) =>
+      `<label for="gp-m-${id}-${key}"><span>${esc(label)}</span> <input id="gp-m-${id}-${key}" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${value}" data-gp="mode" data-id="${id}" data-key="${key}" aria-label="${esc(`${name}: ${label}`)}"> ${esc(after)}</label>`;
+    const known = r && r.stars !== null, extra = known && r.extra > 0 ? ", plus an extra star that the planner takes for the Prismatic Star" : "";
+    const state = known ? `<b>${num(m.earned)} ${esc(d.money)} earned, ${num(m.left)} left.</b> ${r.stars} of ${m.mode.stars} stars${extra}${r.at ? `, imported ${date(r.at)}` : ""}.${r.done && r.stars < m.mode.stars && !m.ownLeft ? " You marked it done." : ""}`
+      : r?.done ? "<b>Done.</b> Marked in the squad planner." : m.mode.pays ? "No battle record imported for this cycle." : "";
+    return `<div class="gp-mode"><h4>${esc(name)}</h4><p class="gp-sub">Resets ${when(m.next)}, then ${m.mode.monthly ? "monthly" : `every ${m.mode.every} days`}.</p>${state ? `<p>${state}</p>` : ""}
+      <div class="gp-left">${box("left", "Left this cycle", m.left, m.full, `of ${num(m.full)} ${d.money}`)}
+        ${m.mode.pays ? box("stars", "Next cycles", m.stars, m.mode.stars, `of ${m.mode.stars} stars, ${num(m.per)} ${d.money}`) : box("per", "Next cycles", m.per, m.mode.jade, `of ${num(m.mode.jade)} ${d.money}`)}
+        ${m.mode.starward ? `<label for="gp-m-${id}-starward"><input id="gp-m-${id}-starward" type="checkbox" ${m.starward ? "checked" : ""} data-gp="mode" data-id="${id}" data-key="starward"> Prismatic Star too, +${m.mode.starward}</label>` : ""}</div></div>`;
+  }
 
   function renderInputs() {
     const d = data(), s = mine(), inc = d.income;
@@ -125,8 +197,10 @@ export function createPage({ root, game, esc }) {
         ${check(`gp-g-${id}`, p.sureLabel || "Next is guaranteed", s.sure[id], `data-gp="sure" data-id="${id}" aria-label="${esc(`${p.label}: ${p.sureLabel || "Next is guaranteed"}`)}"`)}</div>`).join("")}
       <h2>What you'll earn</h2>
       ${inc.recurring.map((r) => check(`gp-r-${r.id}`, `${r.label}: ${amount(r)} a ${r.every}`, s.recurring[r.id] ?? r.on, `data-gp="recurring" data-id="${r.id}"`)).join("")}
-      <div class="gp-fields">${number("gp-steady", inc.steady.label, s.steady ?? inc.steady.jade, 'data-gp="amount" data-id="steady"')}</div>
-      <p class="hint">${esc(inc.steady.hint)}</p>
+      <h3>Endgame modes</h3>
+      <p class="hint">${game().id === "hsr" ? "What's left comes from the battle records you import from HoYoLAB, so import again after you play. Next cycles start from your best result." : "The planner can't read your results for this game yet, so set what's left yourself."}</p>
+      ${modes().map(modeRow).join("")}
+      ${inc.noModes ? `<p class="hint">${esc(inc.noModes)}</p>` : ""}
       ${live ? `<h3>Still to collect in ${esc(inc.version)}</h3><p class="hint">Tick what you haven't collected yet. If you've collected part of it, set how much is left.</p>
         ${inc.oneOff.filter((o) => !o.until || moment(o.until, server()) > Date.now()).map((o) => {
           const on = s.oneOff[o.id] ?? o.on, left = remaining(o, s.left);
@@ -146,7 +220,7 @@ export function createPage({ root, game, esc }) {
     if (!ends.length) return "";
     const until = ends.includes(upTo) ? upTo : ends.includes(rows[0]?.end) ? rows[0].end : ends[ends.length - 1];
     const have = d.wallet.map((w) => ({ group: "Saved", label: w.label, own: true, have: s.wallet[w.id] || 0, jade: w.jade ? s.wallet[w.id] || 0 : 0, passes: w.jade ? 0 : Math.floor((s.wallet[w.id] || 0) / w.per), how: w.per > 1 ? `${num(s.wallet[w.id] || 0)}, at ${w.per} each` : "" })).filter((w) => w.have);
-    const all = [...have, ...earnings(d, s, now, until, server())], total = rollsBy(until);
+    const all = [...have, ...earnings(d, s, now, until, server(), modes())], total = rollsBy(until);
     const worth = (x) => x.passes + x.jade / d.jadePerRoll;
     const one = (n) => (n > 0 && n < 0.05 ? "<0.1" : n.toLocaleString("en-US", { maximumFractionDigits: 1 }));
     const from = (x) => {
@@ -166,49 +240,91 @@ export function createPage({ root, game, esc }) {
       <p class="hint">${d.jadePerRoll} ${esc(d.money)} make one ${esc(d.roll)}. Change what counts under What you'll earn. The sources are player guides, not HoYoverse, read on ${esc(d.asOf)}.</p></div>`;
   }
 
+  /** What's left after getting a plan row. The last row also shows the banners after it. */
+  function leftTable(t, r, cap, i, isLast, list) {
+    const d = data(), end = t.end ?? horizon(list);
+    const dates = isLast ? [...new Set(list.map((b) => b.end).filter((x) => x !== null && x > end))].sort((a, b) => a - b) : [];
+    const { close, later } = leftovers(r, cap, dates.map(rollsBy));
+    const cell = (n) => (n < 0 ? `<td class="gp-n gp-short">${num(-n)} short<small>${num(-n * d.jadePerRoll)}</small></td>` : `<td class="gp-n">${num(n)}<small>${num(n * d.jadePerRoll)}</small></td>`);
+    const row = (label, small, cells) => `<tr><th scope="row">${esc(label)}<small>${esc(small)}</small></th>${cells.map(cell).join("")}</tr>`;
+    const about = (x) => `${list.some((b) => b.end === x && b.estimated) ? "About " : ""}${date(x)}`;
+    return `<table class="gp-table gp-after"><caption>${esc(d.rolls[0].toUpperCase() + d.rolls.slice(1))} left after getting ${esc(t.name)}${t.copies > 1 ? ` ${levelOf(t, t.copies)}` : ""}${i ? " and everything above" : ""}, with their worth in ${esc(d.money)}</caption>
+      <thead><tr><th scope="col">By</th><th scope="col" class="gp-n">Typical</th><th scope="col" class="gp-n">Unlucky</th><th scope="col" class="gp-n">Worst case</th></tr></thead>
+      <tbody>${row(about(end), "this banner closes", close)}${dates.map((x, k) => row(about(x), `${list.filter((b) => b.end === x).map((b) => b.items[0].name).join(", ")} close${list.filter((b) => b.end === x).length === 1 ? "s" : ""}`, later[k])).join("")}</tbody></table>
+      ${isLast ? `<p class="hint">Half the time you do at least as well as Typical, and nine times in ten at least as well as Unlucky. "Short" means you'd run out before getting it${dates.length ? ", so later dates count only what you earn after" : ""}. It includes what you'll earn by each date.</p>` : ""}`;
+  }
+
+  /** Where the odds of a plan row start, with a way to correct it. `before` is an earlier row of the same type. */
+  function pityRow(t, before) {
+    const d = data(), s = mine(), rule = d.pools[t.pool], five = top(), label = rule.label.startsWith("W-") ? rule.label : rule.label.toLowerCase(), an = five.startsWith("S") ? "an" : "a";
+    if (before) return `<p>Starts from 0 pity, because you'll just have got ${esc(before.name)}.</p>`;
+    const pity = Math.min(s.pity[t.pool] || 0, rule.hard - 1), h = history(game().id), x = h?.pools[t.pool], sure = s.sure[t.pool];
+    const latest = h ? Math.max(...Object.values(h.pools).map((p) => p.last || 0)) : 0;
+    const matches = x && Math.min(x.pity, rule.hard - 1) === pity;
+    const from = matches ? `From ${names(h.sources)}, where your last ${label} ${d.roll} is from ${date(x.last)}. If you've rolled on this type since, correct it here.`
+      : pity ? "Set by you." : "Not imported or set yet. Enter what the game shows, or your odds will be too low.";
+    const old = matches && Date.now() - latest > 7 * 86400000;
+    // A different top item on this very banner may have given a Fate Point.
+    const last = rule.resets && !sure && x ? x.fives[x.fives.length - 1] : null, missed = last && last.time >= t.start && last.id !== t.pic && last.name !== t.name ? last : null;
+    const soft = rule.soft - pity, percentOf = (rate(rule, pity) * 100).toFixed(1);
+    return `<div class="gp-start"><div class="gp-row"><label for="gp-pp-${esc(t.id)}">Your ${esc(label)} pity</label><input id="gp-pp-${esc(t.id)}" type="number" inputmode="numeric" min="0" max="${rule.hard - 1}" step="1" value="${pity}" data-gp="pity" data-id="${t.pool}">
+        <label class="gp-sure" for="gp-ps-${esc(t.id)}"><input id="gp-ps-${esc(t.id)}" type="checkbox" ${sure ? "checked" : ""} data-gp="sure" data-id="${t.pool}"> ${esc(rule.sureLabel ? `${rule.sureLabel} for ${t.name}` : `My next ${five} is guaranteed to be featured`)}</label></div>
+      ${sure ? `<p class="gp-ok"><b>Your next ${esc(five)} here is guaranteed to be ${esc(t.name)}.</b></p>` : ""}
+      <p class="${old ? "gp-short" : "gp-sub"}">${esc(from)}${old ? ` That history ends on ${date(latest)}, so it may be out of date.` : ""}</p>
+      ${missed ? `<p class="gp-short">You got ${esc(missed.name)} from this banner on ${date(missed.time)}. If your Epitomized Path was set to ${esc(t.name)} then, you have a Fate Point and the next ${esc(five)} is ${esc(t.name)}. Tick the box if so.</p>` : ""}
+      <p>${soft > 1 ? `Soft pity starts at ${d.roll} ${rule.soft}, <b>${soft} from now</b>.` : "<b>You're in soft pity</b>, so each miss raises your odds."} Hard pity is ${d.roll} ${rule.hard}, <b>${rule.hard - pity} from now</b> at most. Your next ${d.roll} has a ${percentOf}% chance of ${an} ${esc(five)}.</p></div>`;
+  }
+
   function renderResults() {
     const d = data(), s = mine(), list = banners(), rows = plan(list), last = horizon(list);
-    const now = Date.now(), have = rolls(d, s.wallet);
+    const saving = rolls(d, s.wallet);
     const capOf = (t) => rollsBy(t.end ?? last);
     const pools = Object.fromEntries(Object.entries(d.pools).map(([id, rule]) => [id,
       { rule, share: s.measured && rule.measured ? rule.measured : rule.share, pity: s.pity[id] || 0, guaranteed: s.sure[id] }]));
-    const caps = rows.map(capOf);
-    const res = simulate(rows.map((t, i) => ({ pool: t.pool, copies: t.copies, cap: caps[i], banner: t.banner.id })), pools);
-    const level = (t, n) => { const p = d.pools[t.pool]; return `${p.level}${n - 1 + p.from}`; };
+    // A goal is a total, so only the copies still missing cost rolls.
+    for (const t of rows) { t.has = have(t).n; t.need = Math.max(0, t.copies - t.has); }
+    const todo = rows.filter((t) => t.need), caps = todo.map(capOf);
+    const res = simulate(todo.map((t, i) => ({ pool: t.pool, copies: t.need, cap: caps[i], banner: t.banner.id })), pools);
     const focus = document.activeElement?.id;
 
     $("#gp-plan").innerHTML = `<h2>Your plan</h2>
-      ${rows.length ? `<p class="gp-lead">${rows.length === 1 ? "Chance of getting it" : `Chance of getting all ${rows.length}`}: <b>${percent(res.all, res.targets.every((r, i) => caps[i] >= r.worst))}</b></p>
-      <ol class="gp-plan">${rows.map((t, i) => {
-        const r = res.targets[i], short = r.p90 - caps[i], p = d.pools[t.pool];
-        const up = i > 0 && !mustPrecede(rows[i - 1], t), down = i < rows.length - 1 && !mustPrecede(t, rows[i + 1]);
+      ${rows.length ? `<p class="gp-lead">${!todo.length ? "You already have everything in your plan." : `${todo.length === 1 ? "Chance of getting it" : `Chance of getting all ${todo.length}`}: <b>${percent(res.all, res.targets.every((r, i) => caps[i] >= r.worst))}</b>`}</p>
+      <ol class="gp-plan">${rows.map((t, at) => {
+        const i = todo.indexOf(t), r = res.targets[i], p = d.pools[t.pool], goal = Math.max(t.has, t.copies);
+        const up = at > 0 && !mustPrecede(rows[at - 1], t), down = at < rows.length - 1 && !mustPrecede(t, rows[at + 1]);
         const by = t.end === null ? `by ${date(last)}, the last date listed` : `by ${t.banner.estimated ? "about " : ""}${date(t.end)}`;
-        return `<li><header><h4>${img(picture(game().id, { id: t.pic, name: t.name }), { cls: "gp-face", size: 36, name: t.name.replace(" •", "") })}${esc(t.name)}</h4><b class="gp-chance ${r.chance >= 0.8 ? "good" : r.chance >= 0.5 ? "" : "low"}">${percent(r.chance, caps[i] >= r.worst)}</b></header>
+        const short = r ? r.p90 - caps[i] : 0, title = `${t.name}${goal > 1 ? ` ${levelOf(t, goal)}` : ""}`;
+        return `<li><header><h4>${img(picture(game().id, { id: t.pic, name: t.name }), { cls: "gp-face", size: 36, name: t.name.replace(" •", "") })}${esc(title)}</h4>${!r ? `<b class="gp-chance good">You have it</b></header>
+          <p>You have ${levelOf(t, t.has)}. Pick a higher goal to plan for more copies, or remove it.</p>` : `<b class="gp-chance ${r.chance >= 0.8 ? "good" : r.chance >= 0.5 ? "" : "low"}">${percent(r.chance, caps[i] >= r.worst)}</b></header>
           <div class="gp-bar" aria-hidden="true"><i style="width:${(r.chance * 100).toFixed(1)}%"></i></div>
+          ${pityRow(t, todo.slice(0, i).findLast((y) => y.pool === t.pool))}
           <p>You'll have <b>${rollCount(caps[i])}</b> in total ${by}. ${i ? "Everything down to here" : "This"} takes ${num(r.p50)} or fewer half the time, and ${num(r.p90)} or fewer nine times in ten.</p>
           <p class="${short > 0 ? "gp-short" : "gp-ok"}">${short > 0 ? `${rollCount(short, "more ")} (${num(short * d.jadePerRoll)} ${d.money}) would ${i ? "get you everything down to here" : "get you this"} nine times in ten.` : "Your rolls cover at least nine times in ten."}</p>
-          <div class="gp-row"><label for="gp-n-${esc(t.id)}">Copies</label><select id="gp-n-${esc(t.id)}" data-gp="copies" data-id="${esc(t.id)}">${Array.from({ length: p.max }, (_, n) =>
-            `<option value="${n + 1}" ${n + 1 === t.copies ? "selected" : ""}>${n + 1} (${level(t, n + 1)})</option>`).join("")}</select>
+          ${t.has ? `<p>You have ${levelOf(t, t.has)}, so this counts ${t.need} more ${t.need === 1 ? "copy" : "copies"}.</p>` : ""}${gainSlot(t, t.has, goal, true)}
+          ${leftTable(t, r, caps[i], i, i === todo.length - 1, list)}`}
+          <div class="gp-row"><label for="gp-n-${esc(t.id)}">Goal</label><select id="gp-n-${esc(t.id)}" data-gp="copies" data-id="${esc(t.id)}">${Array.from({ length: p.max }, (_, n) => n + 1).filter((n) => n >= t.has).map((n) =>
+            `<option value="${n}" ${n === goal ? "selected" : ""}>${levelOf(t, n)} (${n === t.has ? "you have it" : `${n - t.has} ${t.has ? "more " : ""}${n - t.has === 1 ? "copy" : "copies"}`})</option>`).join("")}</select>
             <button class="gp-link" id="gp-up-${esc(t.id)}" data-gp="up" data-id="${esc(t.id)}" ${up ? "" : "disabled"} aria-label="Roll for ${esc(t.name)} earlier">Earlier</button>
             <button class="gp-link" id="gp-down-${esc(t.id)}" data-gp="down" data-id="${esc(t.id)}" ${down ? "" : "disabled"} aria-label="Roll for ${esc(t.name)} later">Later</button>
             <button class="gp-link" data-gp="toggle" data-id="${esc(t.id)}" aria-label="Remove ${esc(t.name)} from the plan">Remove</button></div></li>`;
       }).join("")}</ol>
-      <p class="hint">The plan spends rolls from top to bottom and stops at each one once you have it. Copies start from none owned. ${esc(d.refund)} you get back while rolling isn't counted, so real results are slightly better.</p>`
+      <p class="hint">The plan spends rolls from top to bottom and stops at each one once you have it. Goals count from what you have, set on each banner. ${esc(d.refund)} you get back while rolling isn't counted, so real results are slightly better.</p>`
       : '<p class="hint">Press + on a banner to plan for it. You\'ll see your chance of getting it and how many rolls to save.</p>'}
       ${d.measured ? check("gp-measured", d.measured, s.measured, 'data-gp="measured"') : ""}`;
 
     const ends = [...new Map(list.filter((b) => b.end !== null).map((b) => [b.end, b])).keys()].sort((a, b) => a - b);
-    const most = Math.max(1, rollsBy(last), have);
+    const most = Math.max(1, rollsBy(last), saving);
     const line = (label, names, n, extra) => `<tr><th scope="row">${esc(label)}${names ? `<small>${esc(names)}</small>` : ""}</th>
       <td><div class="gp-bar" aria-hidden="true"><i style="width:${(n / most * 100).toFixed(1)}%"></i></div></td><td class="gp-n">${num(n)}<small>${extra}</small></td></tr>`;
     $("#gp-rolls").innerHTML = `<h2>Projected rolls</h2>
-      <table class="gp-table"><tbody>${line("Now", "", have, "saved")}
+      <table class="gp-table"><tbody>${line("Now", "", saving, "saved")}
       ${ends.map((t) => {
         const closing = list.filter((b) => b.end === t), n = rollsBy(t);
-        return line(`${closing.some((b) => b.estimated) ? "About " : ""}${date(t)}`, `${closing.map((b) => b.items[0].name).join(", ")} close${closing.length === 1 ? "s" : ""}`, n, `+${num(n - have)}`);
+        return line(`${closing.some((b) => b.estimated) ? "About " : ""}${date(t)}`, `${closing.map((b) => b.items[0].name).join(", ")} close${closing.length === 1 ? "s" : ""}`, n, `+${num(n - saving)}`);
       }).join("")}</tbody></table>
       <p class="hint">Totals if you spend nothing before that date.</p>
-      ${breakdown(rows, ends, list)}`;
+      ${breakdown(todo, ends, list)}`;
+    fillGains("#gp-plan");
     if (focus && document.activeElement?.id !== focus) {
       const el = document.getElementById(focus);
       if (el && root.contains(el)) el.focus();
@@ -341,10 +457,10 @@ export function createPage({ root, game, esc }) {
       navigator.clipboard.writeText($("#gp-command").textContent).then(() => { t.textContent = "Copied"; }, () => { getSelection().selectAllChildren($("#gp-command")); t.textContent = "Press Ctrl+C to copy"; });
       return;
     }
-    if (a === "forget") { delete mine().history; save(); renderHistory(); $("#gp-import-open").focus(); return; }
+    if (a === "forget") { delete mine().history; save(); renderBanners(); renderResults(); renderHistory(); $("#gp-import-open").focus(); return; }
     if (!["toggle", "up", "down", "uncustom"].includes(a)) return;
     const rows = plan(banners()), i = rows.findIndex((r) => r.id === id);
-    if (a === "toggle") setPlan(i < 0 ? [...rows, { id, copies: 1 }] : rows.filter((r) => r.id !== id));
+    if (a === "toggle") setPlan(i < 0 ? [...rows, { id, copies: have(banners().flatMap((b) => b.items).find((x) => x.id === id)).n + 1 }] : rows.filter((r) => r.id !== id));
     else if (a === "uncustom") { mine().custom = mine().custom.filter((c) => c.id !== id); setPlan(rows.filter((r) => r.id !== id)); }
     else { const j = a === "up" ? i - 1 : i + 1; [rows[i], rows[j]] = [rows[j], rows[i]]; setPlan(rows); }
     save();
@@ -364,19 +480,39 @@ export function createPage({ root, game, esc }) {
     if (a === "pool") { pool = t.value; renderHistory(); $("#gp-pool").focus(); return; }
     if (a === "profile") { found.pick = Number(t.value); renderImport(); $("#gp-profile").focus(); return; }
     if (a === "server") { store.server = t.value; save(); render(); $("#gp-server").focus(); return; }
-    if (a === "wallet" || a === "pity") s[a][id] = t.value = whole(t);
+    if (a === "wallet" || a === "pity") {
+      s[a][id] = t.value = whole(t);
+      // Pity shows both in the plan and under What you have.
+      if (a === "pity") for (const el of root.querySelectorAll(`[data-gp="pity"][data-id="${id}"]`)) el.value = t.value;
+    }
     else if (a === "amount") s[id] = t.value = whole(t);
-    else if (a === "sure" || a === "recurring" || a === "oneOff") { s[a][id] = t.checked; if (a === "oneOff") $(`#gp-l-${id}`).hidden = !t.checked; }
+    else if (a === "sure" || a === "recurring" || a === "oneOff") { s[a][id] = t.checked; if (a === "sure") for (const el of root.querySelectorAll(`[data-gp="sure"][data-id="${id}"]`)) el.checked = t.checked; if (a === "oneOff") $(`#gp-l-${id}`).hidden = !t.checked; }
     else if (a === "left") {
       // An emptied box goes back to the full amount.
       const n = t.value === "" ? Number(t.max) : whole(t);
       t.value = n;
       if (n < Number(t.max)) (s.left[id] ||= {})[t.dataset.unit] = n; else if (s.left[id]) delete s.left[id][t.dataset.unit];
     }
+    else if (a === "mode") {
+      const key = t.dataset.key, m = modes().find((x) => x.mode.id === id), own = (s.modes[id] ||= {});
+      if (key === "starward") own.starward = t.checked;
+      else if (t.value === "") delete own[key]; // back to the planner's number
+      else own[key] = key === "left" ? [m.start, whole(t)] : whole(t);
+      save(); renderInputs(); renderResults(); document.getElementById(t.id)?.focus();
+      return;
+    }
+    else if (a === "have") {
+      const item = banners().flatMap((b) => b.items).find((x) => x.id === id), n = Number(t.value);
+      delete s.owned[id];
+      const x = have(item);
+      if (n !== x.n) s.owned[id] = { n, history: x.history, roster: x.roster };
+      save(); renderBanners(); renderResults(); document.getElementById(t.id)?.focus();
+      return;
+    }
     else if (a === "measured") s.measured = t.checked;
     else if (a === "copies") setPlan(plan(banners()).map((r) => (r.id === id ? { ...r, copies: Number(t.value) } : r)));
     else return;
-    save(); renderResults();
+    save(); if (a === "copies") renderBanners(); renderResults();
   });
 
   root.addEventListener("toggle", (e) => { if (e.target.id === "gp-link") linkOpen = e.target.open; }, true);

@@ -13,7 +13,7 @@
 .gacha .gp-sub { color: var(--muted); font-size: .88rem; }
 .gacha .gp-time { font-size: .9rem; }
 .gacha .gp-tag { color: var(--warn); border: 1px solid currentColor; border-radius: 4px; padding: 0 6px; font-size: .75rem; }
-.gacha .gp-adds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 8px; }
+.gacha .gp-adds { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
 .gacha .gp-adds .btn { padding: 5px 10px; font-size: .88rem; text-align: left; }
 .gacha details { margin-top: 16px; }
 .gacha summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
@@ -71,6 +71,35 @@
 .gacha .gp-one { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; justify-content: space-between; }
 .gacha .gp-left { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 26px; font-size: .88rem; color: var(--muted); }
 .gacha .gp-left input { width: 74px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; }
+.gacha .gp-mode { border-top: 1px solid var(--line); padding: 10px 0; font-size: .92rem; }
+.gacha .gp-mode p { margin: 0 0 6px; }
+.gacha .gp-mode .gp-left { padding-left: 0; }
+.gacha .gp-mode .gp-left label { display: inline-flex; align-items: center; gap: 6px; }
+.gacha .gp-mode .gp-left input[type="checkbox"] { width: auto; }
+
+/* Where a target's odds start. */
+.gacha .gp-start { background: var(--soft); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; }
+.gacha .gp-start input[type="number"] { width: 64px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; }
+.gacha .gp-start .gp-row .gp-sure { color: var(--ink); }
+
+/* What the player already has. */
+.gacha .gp-haves { display: grid; gap: 6px; margin-top: auto; padding-top: 8px; }
+.gacha .gp-have { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; font-size: .88rem; }
+.gacha .gp-have select { width: auto; padding: 3px 6px; }
+.gacha .gp-have.yes select { font-weight: 600; border-color: var(--good); }
+.gacha .gp-have small, .gacha .gp-have .gp-gain { grid-column: 1 / -1; font-size: .8rem; }
+.gacha .gp-have small, .gacha .gp-gain { color: var(--muted); }
+.gacha .gp-gain b { color: var(--good); }
+.gacha .gp-gain a { color: var(--accent); }
+.gacha .gp-gain details { margin-top: 4px; }
+
+/* What's left after a target. */
+.gacha .gp-after { margin-top: 4px; }
+.gacha .gp-after caption { text-align: left; font-weight: 600; padding: 4px 0; }
+.gacha .gp-after td:nth-child(2) { width: auto; }
+.gacha .gp-after .gp-n { padding-left: 10px; }
+.gacha .gp-after td.gp-n.gp-short { color: var(--warn); }
+.gacha .gp-after th, .gacha .gp-after td { padding-top: 5px; padding-bottom: 5px; }
 
 /* Pictures. */
 .gacha .gp-pics { position: relative; display: flex; align-items: flex-end; gap: 8px; margin: -12px -12px 4px; padding: 10px 12px 0; min-height: 134px; border-radius: 9px 9px 0 0; background: linear-gradient(165deg, var(--soft), transparent); }

@@ -75,12 +75,19 @@ Code: `src/best-relics-ui.js` (the card) and `src/games/hsr/best-relics.js` (the
 
 ## Upgrades
 
-**Suggest upgrades** on a character's card ranks what would add the most damage against the selected enemy: levels, skills, stat traces, relic levels and light cones. Upgrades that need pulls are folded away at the end. For a support, it measures the damage of the squad's damage dealers. It names skills that add nothing.
+**Suggest upgrades** on a character's card ranks what would add the most damage against the selected enemy: levels, skills, stat traces and relic levels. The next Eidolon is folded away at the end. For a support, it measures the damage of the squad's damage dealers. It names skills that add nothing.
 
-- Imports list only the light cones someone wears. 4-star ones are shown as something to look for in the bag. `sourceOf` in `upgrades.js` decides where a light cone comes from.
 - HoYoLAB doesn't say whether its skill levels include the ones from eidolons. `levelsIncludeEidolons` in `gear.js` works it out from the whole import.
 
 Code: `src/upgrades-ui.js` (the card), `src/games/hsr/upgrades.js` (the list), `upgradeBench` in `formulas.js`, and `vendor/fribbels/build/levels.ts` (skill levels in the engine).
+
+## Light cone comparison
+
+**Compare light cones** on a character's card shows the equipped light cone and how much more or less damage each other one would do, at the superimposition the player has. The numbers come from the damage engine. Prydwen's terms don't allow copying its data in bulk, so the card only links to its guide.
+
+- Imports list only the light cones someone wears. Players tick the others under **I have it**, saved as `bag`.
+- `src/weapons-ui.js` is the card for every game and documents what a game provides. `src/games/hsr/weapons.js` is Star Rail's part, and its `sourceOf` decides where a light cone comes from.
+- `src/games/hsr/copy-gains.js` gives the gacha planner the gain from another copy of a character or light cone.
 
 ## Bonus flags
 
@@ -120,12 +127,14 @@ Code: `src/relics-ui.js` (saved list), `src/relic-scan-ui.js` (window), `src/rel
 The strip under each mode card shows your result and the time left on your server. Point at the time to see the dates. The panel below warns you about live modes that aren't marked done. The warning turns stronger in the last three days. Alerts show only while the planner is open.
 
 - Each version ships with the live and upcoming cycles, in `src/games/hsr/cycles-shipped.js`. `tools/update-cycles.mjs` writes it. See [UPDATING.md](UPDATING.md).
-- **Check for new data** shows only when the planner runs on your own computer. It downloads the live cycles from the game's data files, which the community repository [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData) republishes after each game update. It brings dates, enemies and weaknesses. A new cycle's names can need one extra download of about 24 MB. Stage buff choices and bonus flags are not included, so add those by hand in `data.js` and `bonuses.js`.
-- The files give no dates for Anomaly Arbitration. They come from HoYoLAB when you import.
+- **Check for new data** shows only when the planner runs on your own computer. It downloads the live cycles from [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData), a public copy of the game's data that the community keeps online and republishes after each game update. It brings dates, enemies and weaknesses. A new cycle's names can need one extra download of about 24 MB. Stage buff choices and bonus flags are not included, so add those by hand in `data.js` and `bonuses.js`.
+- It gives no dates for Anomaly Arbitration. They come from HoYoLAB when you import.
 - **Import from HoYoLAB** reads your stars, the squads you used, and your characters with light cones and relics. You sign in on HoYoLAB itself, and a bookmark reads only those from the pages you open and sends them to the planner when you press the button. You can also paste a saved response. The planner shows what it found, and nothing changes until you confirm. The planner never sees your login. A mode counts as done at full regular stars (36 in Memory of Chaos, 12 in the others). You can also tick a mode yourself.
 
 - The bookmark's box links to each HoYoLAB page it needs and says which are left. On another site it offers to open the right page. The addresses are in `src/hoyolab-pages.js` and hold nothing about an account. Raise `BOOKMARK` there when people need to make the bookmark again.
 - **Settings > My UIDs and imports > HoYoLAB** shows what came in, when, and what is missing. Code: `src/hoyolab-status.js`.
+
+None of this is read from the game installed on your computer.
 
 Code: `src/endgame.js` (dates and alerts), `src/endgame-ui.js` (cards and alerts), `src/import-ui.js` (import window), `src/hoyolab-capture.js` (the bookmark), `src/games/hsr/feed.js` (updates), `src/games/hsr/records.js` (HoYoLAB import).
 
@@ -136,10 +145,15 @@ Shows open and upcoming banners, projects how many rolls you'll have when each o
 - **Import** fills in pity and guarantees and shows statistics. It reads a public history from [StarDB](https://stardb.gg) by UID, or a file: Paimon.moe's data export (Genshin), UIGF or SRGF. The UID goes to stardb.gg and nowhere else, and files stay in the browser. Pull times and top items are kept in this browser so a later import can be added without duplicates. Code: `src/gacha/history.js`. The items that count as a lost 50/50 are listed in each game's file and need a new line when the permanent pool grows.
 - **Import from the game** (Windows) reads what the in-game history still shows. A PowerShell command shown on the page finds the history link in the game's own browser cache, and the planner calls HoYoverse's history address with it straight from the browser, so no server route is involved. HoYoverse refuses those requests from a public site, so this shows only on localhost. Don't add a proxy for it: that would send players' keys through your server. The link holds a temporary key: never store, log or display it. HoYoverse hasn't approved this, and its terms restrict copying data from its services. Code: `src/gacha/game-link.js`; addresses and log paths are under `official` in each game's file.
 - `src/gacha/genshin-items.js` holds item names from Paimon.moe (MIT).
-- Banners, pull rules and income are in `src/gacha/hsr.js`, `genshin.js` and `zzz.js`, with sources. Update those files each version: the game files list banners without dates, so **Check for new data** can't fill them in. You can also add a banner on the page.
+- Banners, pull rules and income are in `src/gacha/hsr.js`, `genshin.js` and `zzz.js`, with sources. Update those files each version: that copy lists banners without dates, so **Check for new data** can't fill them in. You can also add a banner on the page.
 - Banners marked "Dates not official" use community dates.
 - **Pictures:** each banner item's `pic` is its number in the game. `src/gacha/pictures.js` turns it into an address: the Star Rail repositories in `src/games/hsr/icons.js`, or Enka.Network for the other two. `pictures-data.js` is generated from Enka's API-docs and needs a refresh when new 5-star items come out. Items without a picture show their initials.
 - **Projected rolls** list where each roll comes from. Every income entry has a `src` that names a link in the same file's `sources`. Amounts for later versions are guesses and say so.
+- **Endgame modes** are counted per mode on their reset dates, see `modes` in each game's file and `src/gacha/endgame.js`. For Star Rail, the page reads the squad planner's saved battle records (`done`) without changing them. The current cycle pays the full reward minus what the imported stars earned. A "Done" mark without a record, or below full stars, leaves nothing. Later cycles use the player's best result. Two readings to confirm: HoYoLAB's extra star is taken as the Prismatic Star, and resets are assumed to stay 42 days apart.
+- **What you already have** is counted in `src/gacha/owned.js`, from the imported characters and the pull history, whichever shows more. The player can correct it. A goal in the plan is a total, so only missing copies cost rolls.
+- **Gains from another copy** come through `src/gacha/gains.js`: the game's `copyGains()` where there is one, or the sourced list in `src/games/genshin/constellations.js`. Without either, no number shows.
+- **Starting pity** and the guarantee can be corrected in each planned target. Both are the same values as under What you have.
+- **What's left** after each planned target comes from `leftovers()` in `src/gacha/math.js`: the rolls had by the closing date minus what half the runs, nine in ten and all of them need.
 - **Graphs** are in `src/gacha/charts.js`. Saved data and `importStarDb(gameId)`, which Settings can call, are in `src/gacha/saved.js`.
 - Odds come from 20,000 simulated runs in `src/gacha/math.js`. HoYoverse publishes the base rate, average rate and hard pity. Where the rate starts climbing is a community measurement.
 - To add a game, write a file shaped like `hsr.js` and list it in `DATA` in `src/gacha/page.js`.
@@ -167,6 +181,7 @@ Loaded or contacted while you use the planner:
 | [StarDB](https://stardb.gg) | Pull history by UID |
 | HoYoLAB and HoYoverse's pull history address | Imports you start yourself |
 | HSR Optimizer and [StarRailRes](https://github.com/Mar-7th/StarRailRes) (AGPL-3.0) | Star Rail icons and art, and StarRailRes data for UID imports |
+| [StarRailTextures](https://github.com/umaichanuwu/StarRailTextures) and [Nanoka](https://nanoka.cc) | Enemy pictures |
 | Apple's App Store | Game icons |
 | Google Fonts | Bricolage Grotesque, IBM Plex Sans and IBM Plex Mono |
 
@@ -195,6 +210,8 @@ node test/damage.test.mjs
 node test/formulas.test.mjs
 node test/best-relics.test.mjs
 node test/upgrades.test.mjs
+node test/weapons.test.mjs
+node test/copy-gains.test.mjs
 node test/bonuses.test.mjs
 node test/cycles.test.mjs
 node test/enka.test.mjs

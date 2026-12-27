@@ -76,11 +76,11 @@ export function buildCycles(t, names, serverNow) {
     const all = ids.map((id) => monsters.get(id)).filter(Boolean);
     const big = all.filter((m) => !/^Minion/.test(templates.get(m.MonsterTemplateID)?.Rank || ""));
     return (big.length ? big : all).map((m) => {
-      const own = elements(m.StanceWeakList);
+      const own = elements(m.StanceWeakList), pic = /Monster_(\d+)\.png$/.exec(templates.get(m.MonsterTemplateID)?.RoundIconPath || "")?.[1];
       return {
         id: `m${m.MonsterTemplateID}`, name: text(m.MonsterName) || `Enemy ${m.MonsterID}`,
-        weaknesses: own.length ? own : elements(recommended), verified: own.length > 0,
-        ...(own.length ? {} : { note: "The game files list no weakness for this enemy. These are the stage's recommended elements." }),
+        weaknesses: own.length ? own : elements(recommended), verified: own.length > 0, ...(pic ? { pic } : {}),
+        ...(own.length ? {} : { note: "The community data lists no weakness for this enemy. These are the stage's recommended elements." }),
       };
     });
   };
@@ -157,7 +157,7 @@ export function mergeCycles(base, extra = [], notesFirst = false) {
           const known = own.enemies.find((x) => bare(x.name) === bare(e.name));
           if (!known) return { ...e, source: "files" };
           const note = e.note || (/recommended elements/.test(known.note || "") ? "" : known.note);
-          return { id: known.id, name: known.name, weaknesses: e.weaknesses, verified: e.verified, source: "files", ...(note ? { note } : {}) };
+          return { id: known.id, name: known.name, weaknesses: e.weaknesses, verified: e.verified, source: "files", ...(e.pic || known.pic ? { pic: e.pic || known.pic } : {}), ...(note ? { note } : {}) };
         }) };
       }),
     };
@@ -197,7 +197,7 @@ function upTo(tables, names, serverNow, ahead) {
 
 /** Downloads the tables and returns { cycles, pending, names }. */
 export async function fetchCycles(serverNow, { names = {}, onProgress = () => {}, ahead = 0 } = {}) {
-  onProgress("Checking the game files…");
+  onProgress("Checking the community data…");
   const texts = await Promise.all(TABLES.map((n) => get(`ExcelOutput/${n}.json`)));
   let tables;
   try { tables = Object.fromEntries(TABLES.map((n, i) => [n, parseTable(texts[i])])); }
@@ -211,7 +211,7 @@ export async function fetchCycles(serverNow, { names = {}, onProgress = () => {}
       result = upTo(tables, { ...known, ...names }, serverNow, ahead);
     }
   } catch (err) {
-    if (err instanceof TypeError) throw new Error("The game files changed shape, so this update can't be read.");
+    if (err instanceof TypeError) throw new Error("The community data changed shape, so this update can't be read.");
     throw err;
   }
   if (!result.cycles.length) throw new Error("The data source has no live cycle yet. Try again in a day or two.");

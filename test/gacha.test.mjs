@@ -4,9 +4,12 @@ import { command, fetchOfficial, readLinks } from "../src/gacha/game-link.js";
 import { join, pack, readFile, readStarDb, summarize, unpack } from "../src/gacha/history.js";
 import { HSR } from "../src/gacha/hsr.js";
 import { ZZZ } from "../src/gacha/zzz.js";
+import { cycle, endgame, readRecords, splitSteady, starPay } from "../src/gacha/endgame.js";
 import { byMonth, byPity } from "../src/gacha/charts.js";
+import { gainFor, gainText } from "../src/gacha/gains.js";
+import { inHistory, inRoster, owned } from "../src/gacha/owned.js";
 import { picture } from "../src/gacha/pictures.js";
-import { earnings, inTimeOrder, income, moment, remaining, rate, resets, rolls, simulate } from "../src/gacha/math.js";
+import { earnings, inTimeOrder, income, leftovers, moment, remaining, rate, resets, rolls, simulate } from "../src/gacha/math.js";
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not within ${by} of ${b}`);
 
@@ -65,7 +68,7 @@ assert.equal(resets("month", now, end, "america"), 1); // Jan 1; the February re
 assert.equal(resets("day", end, now, "america"), 0);
 
 // Income and rolls
-const none = { recurring: Object.fromEntries(HSR.income.recurring.map((r) => [r.id, false])), oneOff: Object.fromEntries(HSR.income.oneOff.map((o) => [o.id, false])), steady: 0, laterJade: 0, laterPasses: 0 };
+const none = { recurring: Object.fromEntries(HSR.income.recurring.map((r) => [r.id, false])), oneOff: Object.fromEntries(HSR.income.oneOff.map((o) => [o.id, false])), laterJade: 0, laterPasses: 0 };
 assert.deepEqual(income(HSR, none, now, end, "america"), { jade: 0, passes: 0 });
 assert.equal(income(HSR, { ...none, recurring: { ...none.recurring, daily: true } }, now, end, "america").jade, 60 * resets("day", now, end, "america"));
 const codes = { ...none, oneOff: { ...none.oneOff, "48-codes": true } };
@@ -219,7 +222,7 @@ for (const d of [HSR, GENSHIN, ZZZ]) {
   const from = Date.parse("2026-12-27T12:00Z"), to = Date.parse("2027-02-20T12:00Z");
   const rows = earnings(d, s, from, to, "america"), sum = income(d, s, from, to, "america");
   for (const k of ["jade", "passes"]) assert.ok(Math.abs(rows.reduce((n, x) => n + x[k], 0) - sum[k]) < 1e-6);
-  for (const x of [...d.income.recurring, ...d.income.oneOff, d.income.steady]) assert.match(d.sources[x.src]?.[1] || "", /^https:/, x.label);
+  for (const x of [...d.income.recurring, ...d.income.oneOff, ...d.income.modes]) assert.match(d.sources[x.src]?.[1] || "", /^https:/, x.label);
   assert.ok(rows.every((x) => x.guess || d.sources[x.src]));
   assert.deepEqual(earnings(d, s, to, from, "america"), []);
   for (const b of d.banners) for (const i of b.items) if (i.pic) assert.ok(picture(d === HSR ? "hsr" : d === ZZZ ? "zzz" : "genshin", { id: i.pic, name: i.name })[0], i.name);
@@ -271,3 +274,96 @@ for (const d of [HSR, GENSHIN, ZZZ]) {
   assert.match(earnings(d, { recurring: {}, oneOff: { [o.id]: true }, left: { [o.id]: { jade: 30 } } }, now, to, "america").find((x) => x.label === o.label).how, /^30 \S+ left of /);
 }
 assert.deepEqual(remaining({ id: "x", jade: 680, passes: 4 }, { x: { passes: 1 } }), { jade: 680, passes: 1 });
+
+// Endgame modes: real reset dates, stars to jade, and what the battle records leave.
+{
+  const [moc, fiction, shadow] = HSR.income.modes, now = Date.parse("2026-12-27T12:00Z"), day = 86400000;
+  assert.deepEqual([moc, fiction, shadow].map((m) => starPay(m, m.stars)), [800, 800, 800]);
+  assert.deepEqual([starPay(moc, 33), starPay(moc, 35), starPay(moc, 2), starPay(fiction, 9)], [720, 720, 0, 560]);
+  const at = (m, server = "america") => { const c = cycle(m, now, server); return [c.start, c.next].map((x) => new Date(x).toISOString().slice(0, 13)); };
+  assert.deepEqual(at(moc), ["2026-12-14T09", "2027-01-25T09"]);
+  assert.deepEqual(at(shadow), ["2026-11-16T09", "2026-12-28T09"]);
+  assert.deepEqual(GENSHIN.income.modes.map((m) => at(m)), [["2026-12-16T09", "2027-01-16T09"], ["2026-12-01T09", "2027-01-01T09"]]);
+  assert.deepEqual(ZZZ.income.modes.map((m) => at(m, "asia")), [["2026-12-24T20", "2027-01-07T20"], ["2026-12-17T20", "2026-12-31T20"]]);
+  assert.equal(cycle(GENSHIN.income.modes[0], now, "asia").later(Date.parse("2027-03-20T00:00Z")), 3);
+  // The first hours of a reset day still belong to the cycle before.
+  assert.equal(new Date(cycle(GENSHIN.income.modes[1], Date.parse("2027-01-01T08:59Z"), "america").start).toISOString().slice(0, 10), "2026-12-01");
+
+  const live = [{ id: "memory-of-chaos", cycle: "Now", window: { start: "2026-12-14", end: "2027-01-24" } }], key = "hsr:memory-of-chaos:Now";
+  const get = (done, choices, modes = live) => endgame([moc], choices, readRecords("hsr", modes, done, "america", now), now, "america")[0];
+  const pick = (m) => [m.earned, m.left, m.per];
+  assert.deepEqual(pick(get({})), [null, 800, 800]);
+  assert.deepEqual(pick(get({ [key]: { stars: 33, max: 36, extra: 0, done: false, at: now - day } })), [720, 80, 720]);
+  assert.deepEqual(pick(get({ [key]: { stars: 36, max: 36, extra: 1, done: true, at: now - day } })), [900, 0, 900]);
+  assert.deepEqual(pick(get({ [key]: { stars: 30, max: 36, extra: 0, done: true, at: now - day } })), [640, 0, 640]);
+  assert.deepEqual(pick(get({ [key]: { done: true } })), [null, 0, 800]);
+  // A record from before this cycle, or of another one, isn't subtracted. It still sets what to expect.
+  assert.deepEqual(pick(get({ [key]: { stars: 33, max: 36, extra: 0, at: now - 20 * day } })), [null, 720, 720]);
+  assert.deepEqual(pick(get({ "hsr:memory-of-chaos:Before": { stars: 27, max: 36, extra: 0, done: true, at: now - 30 * day } })), [null, 560, 560]);
+  assert.deepEqual(pick(get({ [key]: { stars: 33, max: 36, at: now } }, {}, [{ ...live[0], window: { start: "2026-11-02", end: "2026-12-13" } }])), [null, 720, 720]);
+  // The user's own numbers win, and a typed amount left ends with its cycle.
+  const start = cycle(moc, now, "america").start, seen = { [key]: { stars: 33, max: 36, extra: 0, at: now - day } };
+  assert.deepEqual(pick(get(seen, { "memory-of-chaos": { stars: 36, starward: true, left: [start, 10] } })), [720, 10, 900]);
+  assert.equal(get(seen, { "memory-of-chaos": { left: [start - 42 * day, 10] } }).left, 80);
+  // One line per mode in the breakdown.
+  const rows = earnings(HSR, { recurring: {}, oneOff: {} }, now, Date.parse("2027-03-10T12:00Z"), "america", [get(seen)]).filter((x) => x.group === "Endgame modes");
+  assert.deepEqual(rows.map((x) => [x.label, x.jade, x.how]), [["Memory of Chaos", 1520, "80 left in this cycle + 2 resets × 720 jade"]]);
+  // The old single amount carries over.
+  const old = { steady: 1200, modes: {} };
+  splitSteady(old, HSR.income.modes, 2400);
+  assert.deepEqual([old.steady, old.modes["memory-of-chaos"].stars, old.modes["pure-fiction"].stars], [undefined, 20, 6]);
+}
+
+// What's left after a target.
+{
+  const pools = { weapon: { rule: GENSHIN.pools.weapon, share: GENSHIN.pools.weapon.share, pity: 0, guaranteed: false } };
+  const [r] = simulate([{ pool: "weapon", copies: 1, cap: 120, banner: "a" }], pools).targets;
+  assert.equal(r.worst, 160); // one miss, then the Fate Point
+  const x = leftovers(r, 120, [150]);
+  assert.deepEqual(x.close, [120 - r.p50, 120 - r.p90, -40]);
+  assert.deepEqual(x.later, [[150 - r.p50, Math.max(0, 120 - r.p90) + 30, 30]]);
+  const [sure] = simulate([{ pool: "weapon", copies: 1, cap: 120, banner: "a" }], { weapon: { ...pools.weapon, pity: 10, guaranteed: true } }).targets;
+  assert.equal(sure.worst, 70);
+}
+
+// What the player already has.
+{
+  const who = { pic: "10000149", name: "Anastasya" }, bow = { pic: "15517", name: "Silverdawn" };
+  const h = { pools: { character: { fives: [{ id: "10000149", name: "" }, { id: "anastasya", name: "Anastasya" }, { id: "1", name: "Someone" }] }, weapon: { fives: [] } } };
+  assert.equal(inHistory(null, who), null);
+  assert.equal(inHistory(h, who), 2); // by number, and by name from Paimon.moe
+  assert.equal(inHistory(h, bow), 0);
+  const roster = { "genshin:av10000149": { eidolon: 2, gear: { cone: { id: 15517, rank: 3 } } }, "genshin:typed": { atk: 1 }, "hsr:acheron": { eidolon: 0 } };
+  assert.equal(inRoster(roster, "genshin", [], who, true), 3);
+  assert.equal(inRoster(roster, "genshin", [], bow, false), 3);
+  assert.equal(inRoster(roster, "hsr", [{ id: "acheron", avatar: 1308, name: "Acheron" }], { pic: "1308", name: "x" }, true), 1);
+  assert.equal(inRoster(roster, "zzz", [], who, true), null);
+  const say = (history, roster, own) => Object.values(owned({ history, roster, own, max: 7 }));
+  assert.deepEqual(say(null, null), [0, null]);
+  assert.deepEqual(say(1, 3), [3, "roster"]);
+  assert.deepEqual(say(4, 3), [4, "history"]);
+  assert.deepEqual(say(9, null), [7, "history"]);
+  assert.deepEqual(say(1, null, { n: 3, history: 1, roster: null }), [3, "you"]);
+  assert.deepEqual(say(2, null, { n: 3, history: 1, roster: null }), [4, "you"]); // one more since the correction
+  assert.deepEqual(say(1, null, { n: 1, history: null, roster: null }), [1, "you"]); // the same copy, not another
+  assert.deepEqual(say(2, null, { n: 0, history: 2, roster: null }), [0, "you"]);
+}
+
+// The estimated gain of one more copy.
+{
+  const at = (pic, owned, goal, game = { id: "genshin" }) => gainFor({ game, item: { pic }, isCharacter: true, owned, goal });
+  const x = await at("10000149", 1, 2);
+  near(x.team, 0.11, 1e-9, "team gain at C1");
+  assert.equal(x.sources.length, 1);
+  assert.ok((await at("10000131", 1, 2)).team > 0);
+  assert.equal(await at("10000131", 1, 5), null); // its source doesn't say if the numbers add up
+  assert.equal(await at("10000131", 2, 3), null);
+  assert.equal(await at("1", 1, 2), null);
+  assert.equal(await at(undefined, 1, 2), null);
+  assert.equal(await at("1", 1, 2, { id: "zzz" }), null);
+  assert.equal(gainText({ own: 0.36, team: 0.031 }), "about +36% own damage, +3.1% team damage");
+  const hsr = (more = {}) => ({ id: "hsr", copyGains: async ({ kind, id, owned }) => ({ basis: `${kind} ${id} ${owned}`, rows: [{ copies: 3, change: 0.2, notes: ["Note"] }], ...more }) });
+  assert.deepEqual(await at("1999", 2, 3, hsr()), { own: 0.2, team: undefined, notes: ["character 1999 2", "Note"], sources: [] });
+  assert.equal(await at("1999", 2, 4, hsr()), null);
+  assert.deepEqual(await at("1999", 2, 3, hsr({ rows: [], reason: "Not modelled." })), { reason: "Not modelled." });
+}

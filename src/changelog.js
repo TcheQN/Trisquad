@@ -6,6 +6,23 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Boss pictures and an easier HoYoLAB import",
+    items: [
+      "**An empty or old HoYoLAB copy now says what to do.** If you still have the bookmark called Squad Planner import, delete it and drag the new one from Settings.",
+      "**Firefox is covered in the steps,** including the small Paste button it shows.",
+      "**Sending to the planner works every time.** It used to fail from the second press. Your data is copied too, so you can paste it if the browser blocks the tab.",
+      "**Enemies have pictures.**",
+      "**The gacha planner counts each endgame mode on its reset dates.** For Star Rail it subtracts what your imported stars already earned.",
+      "**Compare light cones** on a Star Rail character's page shows the one they wear and how much damage you'd gain or lose with each other one. Tick the ones you own.",
+      "**Your gacha plan shows how many rolls you'd have left** after each target, in a typical, unlucky and worst case.",
+      "**Each target in your gacha plan shows your pity,** how far soft and hard pity are, and a box for a Fate Point or a guarantee.",
+      "**Banners show which characters and weapons you already have,** and what the next copy adds where there's an estimate.",
+      "**\"Game files\" is now called Community game data.** It always came from a public copy online, never from the game on your PC.",
+      "Your name and picture no longer overlap on medium-sized windows.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "HoYoLAB tab, backgrounds, upgrades and gacha graphs",
     items: [
       "**Character pages have a background.** Use the character's art or your own picture, then move, zoom and flip it, color the page to match, and add a caption and an art credit.",

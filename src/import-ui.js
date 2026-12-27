@@ -16,10 +16,10 @@ export function createImport({ read, apply, changed = () => {} }) {
     <p class="note">Brings in all your characters with stats, skill levels, light cones and relics, plus your endgame stars and squads. You sign in on HoYoLAB itself, so this planner never sees your login.</p>
     <ol class="hy-steps">
       <li><b>Once:</b> drag this to your bookmarks bar. <a class="btn ghost" id="hy-mark" href="#">Trisquad import</a>
-        <p class="hint">Ctrl+Shift+B shows the bar. <b>Already have a bookmark from before?</b> Delete it and drag this one instead. The new one has links to each page and reads skill levels.</p></li>
-      <li><a class="btn" href="${HOME.hsr}" target="_blank" rel="noopener">Open your battle records</a> on HoYoLAB, and sign in there if it asks.</li>
+        <p class="hint">Ctrl+Shift+B shows the bar.${/Firefox\//.test(navigator.userAgent) ? " You can also right-click it and choose Bookmark Link." : ""} <b>Already have a bookmark from before?</b> Delete it and drag this one instead. The old one is called Squad Planner import. The new one has links to each page and reads skill levels.</p></li>
+      <li><a class="btn" href="${HOME.hsr}" target="_blank" rel="noopener">Open your battle records</a> on HoYoLAB, and sign in there if it asks. If the page was already open, reload it.</li>
       <li>Press the bookmark. A small box shows each page to open, with links. Press <b>Next</b> until all five are ticked.</li>
-      <li>Press <b>Send to planner</b>. Your data opens here, ready to confirm. If you pressed <b>Copy instead</b>, come back and press this: <button class="btn ghost" data-hy="paste">Paste</button></li></ol>
+      <li>Press <b>Send to planner</b>. Your data opens here, ready to confirm. It is copied too, so if nothing arrives, press this: <button class="btn ghost" data-hy="paste">Paste</button></li></ol>
     <p id="hy-msg" role="status"></p>
     <footer><button class="btn" data-hy="import" disabled>Import</button></footer>
     <details><summary>Links to each page</summary>
@@ -45,6 +45,12 @@ export function createImport({ read, apply, changed = () => {} }) {
     $("#hy-paste").value = ""; $("#hy-file").value = ""; say("");
   }
 
+  /** Why a copy has nothing in it. `made` is the number of the bookmark it came from, 0 for a saved answer. */
+  const nothing = (made) => (made && made < BOOKMARK
+    ? 'Nothing to import: this came from your old bookmark, and it hadn\'t read any page. Delete the old one, called "Squad Planner import", and drag "Trisquad import" from step 1 to your bookmarks bar. Then reload the HoYoLAB page and press the new one.'
+    : made ? "Nothing to import: the bookmark hadn't read any page yet. On HoYoLAB, press Next in its box until the pages are ticked, then send or copy again."
+    : "There is nothing to import in that data. Open your character list on HoYoLAB first, then copy its response again.");
+
   async function check(text) {
     const mine = ++turn;
     ready = null; button.disabled = true; button.textContent = "Import"; say("Reading your data…");
@@ -52,7 +58,7 @@ export function createImport({ read, apply, changed = () => {} }) {
       const r = await read(text);
       if (mine !== turn) return;
       const parts = [r.found.length && `${r.found.length} character${r.found.length === 1 ? "" : "s"}`, r.modes.length && `${r.modes.length} endgame result${r.modes.length === 1 ? "" : "s"}`].filter(Boolean);
-      if (!parts.length) { say("There is nothing to import in that data. Open your character list on HoYoLAB first, then copy again.", "warn"); return; }
+      if (!parts.length) { say(nothing(r.bookmark), "warn"); return; }
       ready = r; button.disabled = false; button.textContent = `Import ${parts.join(" and ")}`;
       say(`Found ${parts.join(" and ")}. Your roster changes only when you press the button.${r.bookmark && r.bookmark < BOOKMARK ? " This came from an older bookmark. Replace it with the one above to get skill levels too." : ""}`, "applies");
     } catch (err) { if (mine === turn) say(err.message || "That could not be read.", "warn"); }
@@ -77,24 +83,35 @@ export function createImport({ read, apply, changed = () => {} }) {
   /** Reads what the bookmark copied. Browsers allow this only right after a click, and may ask first. */
   async function paste() {
     let text = "";
+    // Firefox and Safari show their own small button that has to be pressed too.
+    const asking = setTimeout(() => say("Press the small Paste button your browser shows."), 400);
     try { text = await navigator.clipboard.readText(); } catch { /* said below */ }
+    clearTimeout(asking);
     if (text) return check(text);
     $("#hy-paste").closest("details").open = true; $("#hy-paste").focus();
     say("The browser didn't hand over what you copied. Click the box below and press Ctrl+V.", "warn");
   }
   const open = () => { reset(); box.append(body); if (!box.open) box.showModal(); };
 
-  // The bookmark opened this window. Tell HoYoLAB it is ready, then wait for the data.
-  if (location.hash === WAIT) {
+  // The bookmark opened this window. Tell HoYoLAB it is ready until the data comes.
+  let arrived = false;
+  const late = () => say("Nothing arrived by itself, because this browser keeps the two tabs apart. The bookmark copied your data too, so press Paste above.", "warn");
+  addEventListener("message", (e) => {
+    if (e.origin !== HOYO_ORIGIN || !window.opener || e.source !== window.opener || e.data?.kind !== "squad-planner-data" || typeof e.data.text !== "string") return;
+    if (!arrived) { arrived = true; check(e.data.text); }
+  });
+  function wait() {
+    if (location.hash !== WAIT) return;
     history.replaceState(null, "", planner);
-    open();
-    if (window.opener) {
-      say("Waiting for your HoYoLAB data…");
-      addEventListener("message", (e) => {
-        if (e.origin === HOYO_ORIGIN && e.source === window.opener && e.data?.kind === "squad-planner-data" && typeof e.data.text === "string") check(e.data.text);
-      });
-      window.opener.postMessage("squad-planner-ready", HOYO_ORIGIN);
-    } else say("The browser separated this page from HoYoLAB. Use Copy instead there, then press Paste here.", "warn");
+    arrived = false; open();
+    if (!window.opener) { late(); return; }
+    say("Waiting for your HoYoLAB data…");
+    let left = 16;
+    const call = () => { if (arrived) return; if (!left--) { late(); return; } try { window.opener.postMessage("squad-planner-ready", HOYO_ORIGIN); } catch { /* tried again */ } setTimeout(call, 500); };
+    call();
   }
+  // Pressing Send again can reuse this tab without loading it again.
+  addEventListener("hashchange", wait);
+  wait();
   return { open, paste, placeIn(el) { if (!el.contains(body)) { reset(); el.append(body); } } };
 }

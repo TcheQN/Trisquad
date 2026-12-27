@@ -1,6 +1,6 @@
-// Written by tools/update-cycles.mjs from the game's data files. Don't edit by hand:
+// Written by tools/update-cycles.mjs from public community data. Don't edit by hand:
 // stage buffs and special conditions go in data.js, which is merged with this.
-export const CHECKED = 1798348727159;
+export const CHECKED = 1798351526033;
 export const SHIPPED = [
  {
   "id": "apocalyptic-shadow",
@@ -32,7 +32,8 @@ export const SHIPPED = [
        "Quantum",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5014020"
      }
     ]
    },
@@ -50,7 +51,8 @@ export const SHIPPED = [
        "Quantum",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4014030"
      }
     ]
    },
@@ -68,7 +70,8 @@ export const SHIPPED = [
        "Ice",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "3024010"
      }
     ]
    }
@@ -98,7 +101,8 @@ export const SHIPPED = [
        "Lightning",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "2013020"
      },
      {
       "id": "m1004020",
@@ -108,7 +112,8 @@ export const SHIPPED = [
        "Lightning",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "1004020"
      }
     ]
    },
@@ -125,7 +130,8 @@ export const SHIPPED = [
        "Quantum",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4023020"
      },
      {
       "id": "m1004010",
@@ -135,7 +141,8 @@ export const SHIPPED = [
        "Lightning",
        "Quantum"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "1004010"
      }
     ]
    },
@@ -152,7 +159,8 @@ export const SHIPPED = [
        "Quantum",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4023010"
      },
      {
       "id": "m5024014",
@@ -162,7 +170,8 @@ export const SHIPPED = [
        "Lightning",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5024010"
      }
     ]
    }
@@ -197,7 +206,8 @@ export const SHIPPED = [
        "Fire",
        "Wind"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5013010"
      },
      {
       "id": "m4033030",
@@ -207,7 +217,8 @@ export const SHIPPED = [
        "Fire",
        "Quantum"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4033030"
      },
      {
       "id": "m3024030",
@@ -217,7 +228,8 @@ export const SHIPPED = [
        "Fire",
        "Wind"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "3024030"
      }
     ]
    },
@@ -234,7 +246,8 @@ export const SHIPPED = [
        "Lightning",
        "Quantum"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4013010"
      },
      {
       "id": "m5023020",
@@ -244,7 +257,8 @@ export const SHIPPED = [
        "Lightning",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5023020"
      },
      {
       "id": "m4014020",
@@ -254,7 +268,8 @@ export const SHIPPED = [
        "Lightning"
       ],
       "verified": false,
-      "note": "The game files list no weakness for this enemy. These are the stage's recommended elements."
+      "pic": "4014020",
+      "note": "The community data lists no weakness for this enemy. These are the stage's recommended elements."
      }
     ]
    },
@@ -271,7 +286,8 @@ export const SHIPPED = [
        "Lightning",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5023010"
      },
      {
       "id": "m3003050",
@@ -281,7 +297,8 @@ export const SHIPPED = [
        "Fire",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "3003050"
      },
      {
       "id": "m5014020",
@@ -291,7 +308,8 @@ export const SHIPPED = [
        "Lightning",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5014020"
      }
     ]
    }
@@ -327,7 +345,8 @@ export const SHIPPED = [
        "Lightning",
        "Quantum"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4014010"
      }
     ]
    },
@@ -345,7 +364,8 @@ export const SHIPPED = [
        "Ice",
        "Quantum"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "2024010"
      }
     ]
    },
@@ -363,7 +383,8 @@ export const SHIPPED = [
        "Quantum",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5014010"
      }
     ]
    }
@@ -393,7 +414,8 @@ export const SHIPPED = [
        "Fire",
        "Lightning"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4053010"
      },
      {
       "id": "m1004030",
@@ -403,7 +425,8 @@ export const SHIPPED = [
        "Fire",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "1004030"
      }
     ]
    },
@@ -420,7 +443,8 @@ export const SHIPPED = [
        "Ice",
        "Quantum"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "8003020"
      },
      {
       "id": "m8024013",
@@ -430,7 +454,8 @@ export const SHIPPED = [
        "Quantum",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "8024010"
      }
     ]
    },
@@ -447,7 +472,8 @@ export const SHIPPED = [
        "Quantum",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4023010"
      },
      {
       "id": "m5034014",
@@ -457,7 +483,8 @@ export const SHIPPED = [
        "Quantum",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5034010"
      }
     ]
    }
@@ -492,7 +519,8 @@ export const SHIPPED = [
        "Fire",
        "Lightning"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4053010"
      },
      {
       "id": "m4033030",
@@ -502,7 +530,8 @@ export const SHIPPED = [
        "Fire",
        "Quantum"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4033030"
      },
      {
       "id": "m3004012",
@@ -511,7 +540,8 @@ export const SHIPPED = [
        "Fire"
       ],
       "verified": false,
-      "note": "The game files list no weakness for this enemy. These are the stage's recommended elements."
+      "pic": "3004010",
+      "note": "The community data lists no weakness for this enemy. These are the stage's recommended elements."
      }
     ]
    },
@@ -528,7 +558,8 @@ export const SHIPPED = [
        "Fire",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5013040"
      },
      {
       "id": "m5013050",
@@ -538,7 +569,8 @@ export const SHIPPED = [
        "Quantum",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5013050"
      },
      {
       "id": "m5024010",
@@ -548,7 +580,8 @@ export const SHIPPED = [
        "Lightning",
        "Imaginary"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "5024010"
      }
     ]
    },
@@ -565,7 +598,8 @@ export const SHIPPED = [
        "Ice",
        "Lightning"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4053020"
      },
      {
       "id": "m2023030",
@@ -575,7 +609,8 @@ export const SHIPPED = [
        "Ice",
        "Lightning"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "2023030"
      },
      {
       "id": "m4034010",
@@ -585,7 +620,8 @@ export const SHIPPED = [
        "Lightning",
        "Quantum"
       ],
-      "verified": true
+      "verified": true,
+      "pic": "4034010"
      }
     ]
    }

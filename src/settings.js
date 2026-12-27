@@ -2,7 +2,7 @@
 export const SQUAD_COUNTS = [3, 5, 10, 20];
 export const ENEMY_SOURCES = {
   own: { name: "My corrections", note: "Weaknesses you changed by tapping an element on an enemy." },
-  files: { name: "Game files", note: "Enemies, weaknesses and dates from the game's own data. They come with each planner update." },
+  files: { name: "Community game data", note: "Enemies, weaknesses and dates from a public copy that players keep online. It comes with each planner update. Nothing here is read from the game on your PC." },
   notes: { name: "Community guides", note: "Enemies the planner came with. Always used when nothing above has an answer." },
 };
 const DEFAULTS = { squadCount: 5, ownedOnly: false, avoidUsed: true, enemySources: [["own", true], ["files", true], ["notes", true]] };

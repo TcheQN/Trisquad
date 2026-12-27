@@ -8,6 +8,7 @@ import { calculateTeammateSets } from 'lib/optimization/teammateSetUtils'
 import { simulateBuild } from 'lib/simulations/simulateBuild'
 import { generateFullDefaultForm } from 'lib/simulations/utils/benchmarkForm'
 import { getGameMetadata } from 'lib/state/gameMetadata'
+import { LightConeConditionalsResolver } from 'lib/conditionals/resolver/lightConeConditionalsResolver'
 import { useLevels } from './levels'
 import { Metadata } from 'lib/state/metadataInitializer'
 
@@ -64,8 +65,20 @@ const relicsOf = (relics: any[] = [], extra: [string, number][] = []) => {
   for (const [s, v] of extra) out.Head.condensedStats.push([KEY[s], v])
   return out
 }
-const formOf = (m: any, teammate: boolean) => generateFullDefaultForm(m.id, m.cone ?? undefined, m.eidolon ?? 0, m.rank ?? 1, teammate,
-  m.ex ? (getCharacterConfig(m.id) as any)?.supportedExFlags ?? 0 : 0) as any
+const formOf = (m: any, teammate: boolean) => {
+  const form = generateFullDefaultForm(m.id, m.cone ?? undefined, m.eidolon ?? 0, m.rank ?? 1, teammate,
+    m.ex ? (getCharacterConfig(m.id) as any)?.supportedExFlags ?? 0 : 0) as any
+  if (m.idle && m.cone) form.lightConeConditionals = switchedOff(m, form.lightConeConditionals)
+  return form
+}
+/** A light cone's situational effects at their lowest: switches off, stacks at the minimum. */
+function switchedOff(m: any, values: any) {
+  const c = db().characters[m.id], l = db().lightCones[m.cone]
+  const controller = LightConeConditionalsResolver.get({ lightCone: m.cone, lightConeSuperimposition: m.rank ?? 1, lightConePath: l.path, path: c.path, element: c.element, characterId: m.id, baseEnergy: c.max_sp } as any) as any
+  const items = Object.fromEntries([...(controller.content?.() ?? []), ...(controller.teammateContent?.() ?? [])].map((x: any) => [x.id, x]))
+  const lowest = (k: string) => items[k]?.min ?? Math.min(...(items[k]?.options?.map((o: any) => Number(o.value)) ?? [0]))
+  return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === 'boolean' ? false : typeof v === 'number' ? lowest(k) : v]))
+}
 const teamSets = (m: any) => calculateTeammateSets(
   { id: m.id, equipped: Object.fromEntries((m.relics || []).map((r: any) => [r.part, r.part])) } as any,
   Object.fromEntries((m.relics || []).map((r: any) => [r.part, { set: r.set }])) as any)
@@ -76,6 +89,7 @@ const teamSets = (m: any) => calculateTeammateSets(
  * member, teammates: { id, eidolon, ex, cone, rank, relics, combat }, and when known
  * skills: { basic, skill, ult, talent, memoSkill, memoTalent, elationSkill } without eidolon levels.
  * member also takes level, coneLevel and missing (minor traces not unlocked). Left out, all count as maxed.
+ * idle: the light cone's situational effects are off.
  * enemy: { level, count, weak, broken }.
  * buffs: { BOOST, VULNERABILITY, RES_PEN, DEF_PEN }. typed: [{ key, value, damageType }], where 0 is every type.
  */

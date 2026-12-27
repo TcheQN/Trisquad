@@ -53,7 +53,7 @@ export function createEndgame(ctx) {
     if (root.hidden) return;
     const f = feed();
     root.innerHTML = `<div class="eg-alerts">${alerts()}
-      ${LOCAL && f.pending ? `<p class="alert">Anomaly Arbitration may have a new cycle. The game files give no dates for it, so check in game first. <button class="link" data-eg="pending">It's live, load it</button></p>` : ""}</div>
+      ${LOCAL && f.pending ? `<p class="alert">Anomaly Arbitration may have a new cycle. The community data gives no dates for it, so check in game first. <button class="link" data-eg="pending">It's live, load it</button></p>` : ""}</div>
       <div class="eg-actions"><button class="btn" data-action="hoyolab">${state.hoyolab ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>
         ${LOCAL ? `<button class="btn ghost" data-eg="update" ${busy ? "disabled" : ""}>Check for new data</button>` : ""}</div>
       <p class="hint" id="eg-msg" role="status">${esc(message || [state.hoyolab && `Your results were last updated ${when(state.hoyolab)}.`, `Enemy data checked ${when(Math.max(f.checked || 0, game().shipped?.checked || 0))}.`].filter(Boolean).join(" "))}</p>`;
@@ -74,7 +74,7 @@ export function createEndgame(ctx) {
         cycles: [...r.cycles, ...(known ? [{ ...r.pending, window: { ...(kept[0]?.window || shown.window) } }] : kept)] });
       refreshModes();
       message = g.modes.map((m) => m.cycle).join() === before
-        ? "Up to date. Enemies and weaknesses now match the game files." : "New cycle loaded.";
+        ? "Up to date. Enemies and weaknesses now match the community data." : "New cycle loaded.";
     } catch (err) { message = `${err.message || "The update failed."} Your current data is unchanged.`; }
     busy = false; save(); render();
     ctx.loadSquads(true);

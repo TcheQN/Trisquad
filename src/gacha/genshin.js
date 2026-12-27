@@ -30,7 +30,7 @@ export const GENSHIN = {
   // 37.5% for the one on your Epitomized Path. A miss guarantees it next, but
   // that Fate Point is lost when the banner changes.
   pools: {
-    character: { label: "Character", hard: 90, base: 0.006, soft: 74, step: 0.06, share: 0.55, max: 7, level: "C", from: 0, contest: "50/50" },
+    character: { label: "Character", hard: 90, base: 0.006, soft: 74, step: 0.06, share: 0.55, max: 7, level: "C", copy: "Constellation", from: 0, contest: "50/50" },
     weapon: { label: "Weapon", hard: 80, base: 0.007, soft: 63, step: 0.07, share: 0.375, max: 5, level: "R", from: 1, contest: "75/25",
       resets: true, sureLabel: "I have a Fate Point" },
   },
@@ -54,6 +54,7 @@ export const GENSHIN = {
   // Where each income number was read. `src` below names one of these.
   sources: {
     beebom: ["Beebom", "https://beebom.com/genshin-impact-7-3-primogem-count/"],
+    allthings: ["AllThings.How", "https://allthings.how/genshin-impact-7-3-free-primogems/"],
     output: ["OutputLag, quoting the 7.3 notices", "https://outputlag.com/guides/genshin-impact-7-3/"],
   },
   income: {
@@ -64,7 +65,11 @@ export const GENSHIN = {
       { id: "shop", label: "Stardust Exchange Fates", src: "beebom", passes: 5, every: "month", on: true },
       { id: "welkin", label: "Blessing of the Welkin Moon (paid)", src: "beebom", jade: 90, every: "day", on: false },
     ],
-    steady: { name: "Abyss and Theater", src: "beebom", label: "Abyss and Theater, primogems per version", jade: 1800, hint: "1,800 is full clears of Spiral Abyss and Imaginarium Theater." },
+    modesWere: 1800,
+    modes: [
+      { id: "abyss", name: "Spiral Abyss", src: "allthings", monthly: 16, jade: 800 },
+      { id: "theater", name: "Imaginarium Theater", src: "allthings", monthly: 1, jade: 1000 },
+    ],
     version: "7.3",
     oneOff: [
       { id: "73-archon", label: "Archon Quest rewards", src: "output", jade: 620 },

@@ -105,6 +105,7 @@ export function createRoster(ctx) {
       ${mine ? `<div class="cbody">
         ${sheet.length ? `<h3>Stats</h3><ul class="sheet">${sheet.map(([k, v]) => `<li>${img(g.icons.stat(k), { cls: "ic white", size: 20, name: " " })}<span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : ""}
         <h3>Light cone and relics</h3>${relics(r.gear)}
+        ${ctx.weapons?.(c.id) || ""}
         ${ctx.bestRelics(c.id)}
         ${ctx.upgrades?.(c.id) || ""}
         <details ${sheet.length || real ? "" : "open"}><summary>${real ? "Correct a stat for the damage estimate" : "Values used in the damage estimate"}</summary><div class="fields">

@@ -82,7 +82,7 @@ The damage engine is `vendor/genshin-optimizer/zenless-engine.js`, about 2 MB, f
 
 - `src/games/zzz/rotations.js` holds a simplified round of about 40 seconds for each agent, and `formulas.js` turns it into damage. How often Attribute Anomalies, Disorder, Vortex and Abloom happen is worked out from the buildup, and is a rough guess.
 - Kafka, Robin and Sunbringer have no formulas yet, and some W-Engines and Drive Disc sets are missing too. The damage table and the W-Engine comparison name them.
-- Modes, enemies and suggested squads are written by hand in `cycles.js`, `bonuses.js` and `squads.js`, with their sources at the top. Both modes change every two weeks. A cycle that isn't written down shows empty enemies.
+- Dates, bosses, weaknesses and effects of both endgame modes come from Nanoka's copy of the game's data. `node tools/update-zenless-endgame.mjs` writes them to `cycles-shipped.js`, often two weeks ahead, and the planner switches on the day. Damage bonuses (`bonuses.js`) and suggested squads (`squads.js`) are written by hand. The steps are in `UPDATING.md`. A cycle that isn't written down shows empty enemies.
 - Without a listed squad that fits, **Suggest a squad** tries teammates for the best damage dealers and keeps the mix with the most estimated damage. Code: `buildSquad` in `src/suggest.js`.
 - HoYoLAB brings every agent, but gear is on each agent's own page, so the bookmark opens one agent's page and presses the other agents' pictures there, one after another. Changing the address for each agent doesn't work: the site checks the account first and loads nothing between two agents. Endgame results aren't read. Code: `records.js`.
 - Public showcases come from Enka.Network, with W-Engines, Drive Discs and skill levels. Code: `src/games/zzz/enka.js` and `gear.js`, which works out Drive Disc values with the formulas in Enka's API-docs.
@@ -213,6 +213,7 @@ Loaded or contacted while you use the planner:
 | HoYoLAB and HoYoverse's pull history address | Imports you start yourself |
 | HSR Optimizer and [StarRailRes](https://github.com/Mar-7th/StarRailRes) (AGPL-3.0) | Star Rail icons and art, and StarRailRes data for UID imports |
 | [StarRailTextures](https://github.com/umaichanuwu/StarRailTextures) and [Nanoka](https://nanoka.cc) | Star Rail enemy pictures |
+| Nanoka | Zenless endgame dates, bosses and effects (copied into the planner, not loaded) |
 | Nanoka and [Project Yatta](https://gi.yatta.moe) | Genshin enemy pictures and endgame mode badges |
 | Apple's App Store | Game icons |
 | Google Fonts | Bricolage Grotesque, IBM Plex Sans and IBM Plex Mono |

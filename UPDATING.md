@@ -19,7 +19,12 @@ Do this when a game updates. Star Rail and Genshin Impact update about every six
 
 1. Run `node tools/update-zenless.mjs`. It writes the agents, W-Engines and Drive Disc sets, and stops with a message if the game added an attribute it doesn't know.
 2. If it does, or there is a new specialty, add it to the script and to `elements` or `types` in `src/games/zzz/index.js`.
-3. Every two weeks, add the new Shiyu Defense or Deadly Assault cycle to `cycles.js`, its effects to `bonuses.js` and its squads to `squads.js`, all in `src/games/zzz/`.
+3. Update the endgame. A new cycle of one of the two modes starts every week, and players' squads for it are listed a few days later.
+   - Run `node tools/update-zenless-endgame.mjs`. It writes dates, bosses, weaknesses and effects to `cycles-shipped.js`, often two weeks ahead, and prints what is left to do.
+   - Add each new cycle's effects to `bonuses.js`, and its buffs to pick with `pick()`, named as in the game.
+   - For the cycle that is live, compare the effects with its page on [zenlesscodes.com](https://zenlesscodes.com/endgame/). The data can be older than what players get. Write corrections in `FIXES` in `cycles.js`, not in the generated file.
+   - Once squads are listed at the address in `squads.js`, add them for the live cycle. Check that they are for this cycle's bosses.
+   - Run `test/zenless-endgame.test.mjs` and `test/zenless-planner.test.mjs`.
 4. Update the damage engine as `vendor/genshin-optimizer/README.md` says, and add new agents to `rotations.js`.
 5. If a new W-Engine's effect needs an element, an Ether Veil, an Aftershock or one agent, add it to `NEEDS` in `rotations.js`. Add new agents with an Ether Veil or Aftershocks to the lists above it. Add W-Engines that need no searches to `FREE` in `w-engines.js`.
 

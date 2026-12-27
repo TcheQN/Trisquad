@@ -4,7 +4,7 @@
 import { currentModes } from "./cycles.js";
 
 const CHECKED = "2026-12-27", SOURCE = { name: "ZZZ Build", url: "https://www.zzz-build.com/best-teams" };
-/** By mode and the cycle's first day. */
+/** By mode and the cycle's first day, oldest first. Add a cycle once it is live and players' squads are listed. */
 const SQUADS = {
   "shiyu-defense": { "2026-12-25": {
     "room-1": ["sunbringer trigger robin", "sunbringer norma robin", "sunbringer roxy robin", "claret sunbringer robin", "claret norma rina", "claret roxy rina"],
@@ -18,6 +18,8 @@ const SQUADS = {
     adversity: [],
   } },
 };
+/** The squads written down for one cycle, by its first day. */
+export const listedFor = (modeId, start) => SQUADS[modeId]?.[start];
 /** Same shape as ../hsr/squads.js, with `source`. A squad is [ids, null, null], because no share or result is known. */
 export async function fetchSquads(modeId) {
   const [start, stages] = Object.entries(SQUADS[modeId]).at(-1), { cycle } = currentModes(start).find((m) => m.id === modeId);

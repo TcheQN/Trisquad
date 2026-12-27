@@ -39,10 +39,12 @@ function open(replies = answers, hold = () => null, check = 1) {
     setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout };
   new Function(...Object.keys(names), `(${capture})("http://localhost:8000/", ${JSON.stringify(SITES)}, 4)`)(...Object.values(names));
   const button = (text) => nodes.find((n) => n.onclick && text.test(n.textContent)), tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-  return { seen, at(h) { hash = shown = h; }, had(id) { kept.add(id); }, button, tick, said: (text) => nodes.some((n) => text.test(n.textContent)), async copy() { await button(/Copy/).onclick(); return sent; } };
+  /** Waits for a button, however busy the computer is. */
+  const until = async (text) => { for (let i = 0; i < 300 && !button(text); i++) await tick(10); };
+  return { seen, until, at(h) { hash = shown = h; }, had(id) { kept.add(id); }, button, tick, said: (text) => nodes.some((n) => text.test(n.textContent)), async copy() { await button(/Copy/).onclick(); return sent; } };
 }
 const p = open();
-p.button(/^Next: Agents/).onclick(); await p.tick();
+p.button(/^Next: Agents/).onclick(); await p.until(/^Read 3/);
 assert.match(p.button(/^Read 3 agents' gear/).textContent, /gear/);
 await p.button(/^Read 3/).onclick();
 assert.deepEqual(p.seen.filter((h) => /^agent/.test(h)), ["agent 1191", "agent 1031", "agent 9999"], "each agent once");
@@ -51,7 +53,7 @@ assert.equal(p.seen.filter((h) => /detail/.test(h)).length, 1, "one page, and th
 // A slow account check, and a bookmark pressed on an agent's page that the site had already loaded
 {
   const x = open(answers, () => null, 30); x.at("#/zzz/roles/1191/detail?role_id=1000000001&server=prod_gf_us"); x.had("1191"); x.had("1031");
-  x.button(/^Next: Agents/).onclick(); await x.tick(80);
+  x.button(/^Next: Agents/).onclick(); await x.until(/^Read 3/);
   x.at("#/zzz/roles/1191/detail?role_id=1000000001&server=prod_gf_us");
   await x.button(/^Read 3/).onclick();
   assert.deepEqual(JSON.parse(await x.copy()).details.map((a) => a.id), [1191, 1031], "both agents' gear came in");
@@ -69,12 +71,12 @@ assert.equal(p.seen.filter((h) => /detail/.test(h)).length, 1, "one page, and th
   let answer; const x = open(answers, (url) => (/basic/.test(url) ? new Promise((done) => { answer = done; }) : null));
   x.button(/^Next: Agents/).onclick(); await x.tick(250);
   assert.ok(x.said(/^Loading Agents…/) && x.seen.at(-1).startsWith("#/zzz/roles/all?"), "a slow answer isn't left behind");
-  answer(); await x.tick(); assert.ok(x.button(/^Read 3 agents' gear/));
+  answer(); await x.until(/^Read 3/); assert.ok(x.button(/^Read 3 agents' gear/));
 }
 
 // When HoYoLAB refuses, it stops at once. The next press goes on with the other agents
 const no = JSON.stringify({ retcode: 10101, message: "x", data: null }), first = api("info?id_list[]=1191&"), busy = open({ ...answers, [first]: no }), asked = () => busy.seen.filter((h) => /^agent/.test(h)).map((h) => h.slice(6));
-busy.button(/^Next: Agents/).onclick(); await busy.tick(); await busy.button(/^Read 3/).onclick();
+busy.button(/^Next: Agents/).onclick(); await busy.until(/^Read 3/); await busy.button(/^Read 3/).onclick();
 assert.deepEqual(asked(), ["1191"], "nothing more is asked after a refusal"); assert.ok(busy.said(/refused the last page \(code 10101\)/));
 await busy.button(/^Read 3/).onclick(); assert.deepEqual(asked().slice(0, 2), ["1191", "1031"]);
 

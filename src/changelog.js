@@ -6,6 +6,15 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Next Zenless endgame cycles",
+    items: [
+      "**The next Deadly Assault and Shiyu Defense are ready.** The planner switches to the new bosses on January 1 and January 8, with their weaknesses, effects and damage bonuses.",
+      "**Deadly Assault's buffs to pick now say what they do,** and you can count one of them in the damage estimate.",
+      "**The Stagnant Aberrant in Deadly Assault is now also marked as weak to Electric.**",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Zenless import reads every agent",
     items: [
       "**The Zenless import from HoYoLAB no longer stops after one agent.** It now goes through your agents on one page, one press at a time, and asks HoYoLAB for much less. Make the bookmark again to get this.",

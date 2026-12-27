@@ -24,8 +24,8 @@ for (const day of ["2026-12-20", "2026-12-27", "2027-01-03", "2027-06-01"]) for 
   for (const e of s.enemies) assert.ok(e.weaknesses.every((x) => g.elements.includes(x)) && Object.keys(e.res || {}).every((x) => g.elements.some((y) => y.toLowerCase() === x)), e.id);
 }
 // Listed squads fit the stages and use agents the planner knows, main damage dealer first
-for (const m of g.cyclesFor("2026-12-27")) {
-  const d = await g.fetchSquads(m.id);
+for (const { id } of g.modes) {
+  const d = await g.fetchSquads(id), m = g.cyclesFor(d.start).find((x) => x.id === id);
   assert.deepEqual([d.cycle, d.start, Object.keys(d.stages)], [m.cycle, m.window.start, m.stages.map((s) => s.id)]);
   for (const [team] of Object.values(d.stages).flat()) assert.ok(new Set(team).size === 3 && team.every((x) => ids.has(x)) && g.roleOf(g.characters.find((c) => c.id === team[0])) === "dps", team.join());
 }

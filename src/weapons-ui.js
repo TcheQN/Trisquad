@@ -8,7 +8,7 @@
 //     basis, assumes: [sentences],
 //     rows: [{ id, name, rarity, rank, level, owner, group, source, change, teamChange, idle, top: { rank, change }, notes }] }
 // Changes are signed shares of the damage with the equipped one. teamChange is the
-// squad's. idle is without situational effects. top is at the highest rank.
+// squad's. When `change` is the squad's already, ownChange is the character's own. idle is without situational effects. top is at the highest rank.
 // group: "owned", "free" (no pulls), "check" (maybe in the bag) or "pull".
 import { img } from "./icons.js";
 
@@ -64,7 +64,7 @@ export function createWeapons({ state, game, esc, save, charById, fightOf }) {
   function row(r) {
     const w = game().weapons, owner = r.owner && (charById(r.owner)?.name || r.owner), bag = state.bag?.[`${state.gameId}:${r.id}`] || 0;
     const about = [owner ? `Worn by ${owner}` : r.group === "owned" ? "In your bag" : r.source, r.level && r.level < (w.maxLevel || 80) ? `level ${r.level} now` : "", ...(r.notes || [])].filter(Boolean).join(" · ");
-    const more = [r.teamChange !== undefined ? `Squad ${signed(r.teamChange)}` : "", r.idle !== undefined && Math.abs(r.idle - r.change) >= 0.0005 ? `${signed(r.idle)} effects off` : "", r.top ? `${signed(r.top.change)} at ${w.rankName(r.top.rank)}` : ""].filter(Boolean);
+    const more = [r.ownChange !== undefined ? `Own ${signed(r.ownChange)}` : "", r.teamChange !== undefined ? `Squad ${signed(r.teamChange)}` : "", r.idle !== undefined && Math.abs(r.idle - r.change) >= 0.0005 ? `${signed(r.idle)} effects off` : "", r.top ? `${signed(r.top.change)} at ${w.rankName(r.top.rank)}` : ""].filter(Boolean);
     return `<li>${plate(r, 44)}<div class="wn"><b>${esc(r.name)} <i>${esc(w.rankName(r.rank))}</i></b><small>${esc(about)}</small>
         ${owner ? "" : `<label>I have it <select data-weapon="${esc(r.id)}" aria-label="I have ${esc(r.name)}"><option value="0">No</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === bag ? "selected" : ""}>${esc(w.rankName(n))}</option>`).join("")}</select></label>`}</div>
       <div class="wv"><b class="${tone(r.change)}">${signed(r.change)}</b>${more.map((t) => `<small>${esc(t)}</small>`).join("")}</div></li>`;

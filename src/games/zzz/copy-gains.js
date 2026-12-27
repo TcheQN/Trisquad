@@ -5,11 +5,10 @@ import * as formulas from "./formulas.js";
 import { W_ENGINES } from "./gear-names.js";
 import { CHARACTERS } from "./people.js";
 import { listed } from "./squads.js";
+import { DRESSED, dressed, usual } from "./teammates.js";
 import { freeOf } from "./w-engines.js";
 
 const ENEMY = { level: 70, res: {}, weaknesses: [] };
-/** Someone's usual squad with them in it, main damage dealer first: the first listed one, or only them. */
-export const squadOf = (id) => listed(id) || [id];
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 const ENGINE = { name: "Genshin Optimizer (formulas)", url: "https://github.com/frzyc/genshin-optimizer" };
 // Prydwen's terms give a personal licence only, so its numbers must not be copied here.
@@ -31,14 +30,14 @@ const dealer = (roster, not) => CHARACTERS.filter((x) => x.id !== not && formula
 
 /** The agent in their usual squad against a plain enemy, and what to say about it. Call it after formulas.load(). */
 export function fight(c, roster) {
-  let ids = squadOf(c.id);
-  const helper = !formulas.leads(c.avatar), star = helper && ids.length === 1 && dealer(roster, c.id);
+  let ids = usual(c.id);
+  const helper = !formulas.leads(c.avatar), star = helper && !listed(c.id) && dealer(roster, c.id);
   if (star) ids = [star, c.id];
-  const members = ids.map((id, slot) => ({ level: 60, eidolon: 0, ...roster[id], ...CHARACTERS.find((x) => x.id === id), slot })), mates = members.filter((m) => m.id !== c.id);
+  const members = ids.map((id, slot) => { const m = { level: 60, eidolon: 0, ...roster[id], ...CHARACTERS.find((x) => x.id === id), slot }; return id === c.id ? m : dressed(m); }), mates = members.filter((m) => m.id !== c.id);
   const bench = formulas.bench(members.find((m) => m.id === c.id), mates, ENEMY), counted = mates.filter((m) => formulas.inputOf(m)), lost = mates.filter((m) => !counted.includes(m));
   return { bench, mates: counted, basis: `Change in ${c.name}'s damage in one rotation${counted.length ? `, with ${list(counted.map((m) => m.name))}` : ", without teammates"}.`, built: [
     bench?.assumed ? `No Drive Discs are saved for ${c.name}, so plain ones stand in. Your gain will differ.` : "Uses the Drive Discs and levels you have saved.",
-    ...(counted.some((m) => !roster[m.id]) ? ["Teammates you haven't imported count at M0 with plain Drive Discs and no W-Engine."] : []),
+    ...(counted.some((m) => !roster[m.id]) ? [DRESSED] : []),
     ...(lost.length ? [`${list(lost.map((m) => m.name))} would be in this squad too, but the formulas don't cover them yet.`] : []),
     ...(helper && !counted.length ? [`${c.name} mainly helps others, and this counts only their own damage. Import a damage dealer with Drive Discs to see what the squad gains.`] : []),
   ] };

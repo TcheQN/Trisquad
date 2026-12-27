@@ -75,13 +75,14 @@ export const ROTATIONS = {
 /**
  * Abloom and Luminize of agents whose kit is this planner's own: what they add, given
  * the final stats of the agent and how many anomalies a rotation has. `share` is a part
- * of the original anomaly by attribute, `fixed` a multiplier of its own, `times` how often.
+ * of the original anomaly by attribute, `luminize` is damage of the agent's own, `fixed` a multiplier of its own, `times` how often.
  */
 export const ABLOOM = {
   Aria: ({ initial }) => [{ share: scale({ Ether: 0.275, Electric: 0.143, Fire: 0.357, Physical: 0.025, Ice: 0.036, Wind: 0.014 }, initial.anomMas / 10), times: 4 }],
   NangongYu: () => [{ share: scale({ Ether: 7.2, Electric: 3.6, Fire: 9, Physical: 0.63, Ice: 0.9, Wind: 0.36 }, 1.5), times: 1 }],
   Promeia: ({ mindscape }) => [{ fixed: 6.35 + (mindscape >= 2 ? 1.2 : 0), times: 3 }],
-  Remielle: ({ stats, procs }) => [{ fixed: 3.1 + 3.2 + stats.anomProf * 0.004, times: Math.min(3, procs) }],
+  // Fleeting Grace, Flower & Feather Dance, and half an Ultimate, for each stored Voidflare.
+  Remielle: ({ stats, procs }) => [{ luminize: true, fixed: 3.1 + 3.2 + 3.255 / 2 + stats.anomProf * 0.002 * 2.5, times: Math.min(3, procs) }],
   Velina: () => [{ fixed: 1.45, times: 2, only: "Wind" }, { fixed: 2.55, times: 1, only: "Wind" }, { fixed: 6.8, times: 1, only: "Wind" }],
 };
 const scale = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v * n]));

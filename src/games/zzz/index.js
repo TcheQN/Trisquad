@@ -1,6 +1,7 @@
 // Zenless Zone Zero for the registry in ../index.js, which describes each part.
 import { BATTLE_PASS } from "./battle-pass.js";
 import { findBest } from "./best-discs.js";
+import { DRESSED, teammates } from "./teammates.js";
 import { BONUSES } from "./bonuses.js";
 import { copyGains } from "./copy-gains.js";
 import { currentModes } from "./cycles.js";
@@ -38,12 +39,14 @@ export const ZENLESS = {
   icons,
   gear: { slots: SLOTS, activeSets, setName },
   estimateSquad: formulas.estimateSquad, formulas, fetchSquads,
-  copyGains, battlePass: BATTLE_PASS, importRoster, findBest,
+  copyGains, battlePass: BATTLE_PASS, importRoster, findBest, teammates,
   /** The words and stats of the disc search, see ../../best-relics-ui.js. */
   best: {
     one: "Drive Disc", many: "Drive Discs", who: { free: "Theirs and those of agents outside my squads", all: "All my agents' Drive Discs" },
     keep: "Energy Regen", floor: ({ energy }) => ({ energy }), empty: "Import your agents from HoYoLAB first.",
     helper: (name) => `${name} is in a squad for Daze, buffs or shields rather than damage, so ranking their Drive Discs by damage would mislead you. Try this on your damage dealers.`,
+    alone: (name) => `${name} makes the anomalies of others stronger, so ranking their Drive Discs without teammates would mislead you. Put them in a squad with another Anomaly agent.`,
+    assumed: (name, others) => `${name} isn't in your squad, so this uses ${name}'s usual teammates, ${others.join(" and ")}. Put ${name} in your squad to use yours. ${DRESSED}`,
     shown: (stats) => Object.keys(stats),
     text: (k, v) => (/^CRIT|Ratio$/.test(k) ? `${(v * 100).toFixed(1)}%` : k === "Energy Regen" ? `${v.toFixed(2)}/s` : Math.round(v).toLocaleString("en-US")),
     note: "Set effects count as active, with full stacks. HoYoLAB only lists Drive Discs that an agent wears, so spare ones aren't in the search.",

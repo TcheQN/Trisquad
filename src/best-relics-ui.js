@@ -58,32 +58,36 @@ export function createBestRelics({ state, game, esc, charById, fightOf, busy }) 
     try {
       await g.formulas.load(); await pause();
       if (!here()) return;
-      const { member, others, target, targetName, team, bonuses } = fightOf(id);
+      const { member, others, target, targetName, team, bonuses, assumed } = fightOf(id);
       const bench = g.formulas.relicBench(member, others, target, team, bonuses);
       if (!bench) { say("The damage formulas don't cover this character yet."); return; }
       if (!bench.ranks) { say(esc(w.helper(member.name))); return; }
+      if (bench.alone) { say(esc(w.alone(member.name))); return; }
+      // Teammates keep what they wear, also when nobody picked them.
+      const taken = new Set([...busy(), ...(assumed ? others.map((m) => m.id) : [])]);
       const ready = (r) => ({ ...r, engine: g.formulas.relicsFor([r])[0] });
-      const pool = relicPool({ id, who: opts.who, roster: rosterOf(), spare: state.relics[state.gameId] || [], busy: busy() }).filter((r) => r.slot >= 1 && r.slot <= 6).map(ready);
+      const pool = relicPool({ id, who: opts.who, roster: rosterOf(), spare: state.relics[state.gameId] || [], busy: taken }).filter((r) => r.slot >= 1 && r.slot <= 6).map(ready);
       const worn = pool.filter((r) => r.owner === id), now = bench.score(worn.map((r) => r.engine));
       const best = await g.findBest({ bench, pool, worn, floor: opts.keep ? w.floor(now) : {}, pause });
       if (!here()) return;
       if (!best) { say(pool.length ? `No mix of these ${esc(w.many)} keeps the current ${esc(w.keep)}.` : `There are no ${esc(w.many)} to choose from. ${esc(w.empty)}`); return; }
-      show({ out: out(), g, member, others, targetName, worn, now, best, bench, count: pool.length, w, lost: [...new Set(pool.filter((r) => r.engine.set === null).map((r) => r.set))] });
+      show({ out: out(), g, member, others, assumed, targetName, worn, now, best, bench, count: pool.length, w, lost: [...new Set(pool.filter((r) => r.engine.set === null).map((r) => r.set))] });
     } catch (err) { console.error(err); if (here()) say("The search failed. Reload the page and try again."); }
     finally { if (box.isConnected) button.disabled = false; }
   }
 
-  function show({ out, g, member, others, targetName, worn, now, best, bench, count, w, lost }) {
+  function show({ out, g, member, others, assumed, targetName, worn, now, best, bench, count, w, lost }) {
     const fmt = (n) => Math.round(n).toLocaleString("en-US"), gain = now.combo ? best.combo / now.combo - 1 : null;
     const moved = best.relics.filter((r) => r.owner !== member.id), same = !moved.length || (gain !== null && gain < 0.0005);
-    const against = `against ${esc(targetName)}${others.length ? `, with ${others.map((m) => esc(m.name)).join(", ")}` : ", without teammates"}`;
+    const against = `against ${esc(targetName)}${others.length ? `, with ${others.map((m) => esc(m.name)).join(" and ")}` : ", without teammates"}`, whole = bench.whole ? "squad damage" : "damage";
+    const usual = assumed ? `<p class="hint">${esc(w.assumed(member.name, others.map((m) => m.name)))}</p>` : "";
     const from = bench.stats(worn.map((r) => r.engine)), to = bench.stats(best.relics.map((r) => r.engine));
     const changed = w.shown(to, member).filter((k) => w.text(k, from[k]) !== w.text(k, to[k]));
-    const team = others.length && now.squad ? bench.score(best.relics.map((r) => r.engine)).squad / now.squad - 1 : null;
+    const after = bench.score(best.relics.map((r) => r.engine)), other = !others.length || worn.length < 6 ? null : bench.whole ? now.own && after.own / now.own - 1 : now.squad && after.squad / now.squad - 1;
     const missing = lost.length ? `<p class="hint">Not counted, because the formulas don't have ${lost.length > 1 ? "them" : "it"} yet: the set effect${lost.length > 1 ? "s" : ""} of ${lost.map((s) => esc(g.gear.setName(s))).join(" and ")}.</p>` : "";
     const label = (r) => (r.owner === member.id ? "Already on" : r.owner ? `Worn by ${charById(r.owner)?.name || r.owner}` : "Spare");
-    out.innerHTML = same ? `<p class="applies">Nothing among these ${count} ${esc(count === 1 ? w.one : w.many)} beats what ${esc(member.name)} wears now, ${against}.</p>${missing}`
-      : `<p class="best-gain"><b>${gain === null || worn.length < 6 ? fmt(best.combo) : `+${(gain * 100).toFixed(1)}%`}</b> ${gain === null || worn.length < 6 ? "damage" : `damage, from ${fmt(now.combo)} to ${fmt(best.combo)},`} in one rotation ${against}. The best mix found among ${count} ${esc(count === 1 ? w.one : w.many)}.${team === null || worn.length < 6 ? "" : ` The whole squad's damage changes by ${team < 0 ? "−" : "+"}${Math.abs(team * 100).toFixed(1)}%.`}</p>
+    out.innerHTML = same ? `<p class="applies">Nothing among these ${count} ${esc(count === 1 ? w.one : w.many)} beats what ${esc(member.name)} wears now, ${against}.</p>${usual}${missing}`
+      : `<p class="best-gain"><b>${gain === null || worn.length < 6 ? fmt(best.combo) : `+${(gain * 100).toFixed(1)}%`}</b> ${gain === null || worn.length < 6 ? whole : `${whole}, from ${fmt(now.combo)} to ${fmt(best.combo)},`} in one rotation ${against}. The best mix found among ${count} ${esc(count === 1 ? w.one : w.many)}.${other === null ? "" : ` ${bench.whole ? `${esc(member.name)}'s own` : "The whole squad's"} damage changes by ${other < 0 ? "−" : "+"}${Math.abs(other * 100).toFixed(1)}%.`}</p>${usual}
         <p class="sets">${g.gear.activeSets(best.relics).map((s) => `<span>${esc(s)}</span>`).join("")}</p>
         ${worn.length ? `<p class="hint">${changed.map((k) => `${esc(k.replace(/ Boost$/, "").replace("Energy Regeneration Rate", "Energy Regen"))} ${w.text(k, from[k])} → <b>${w.text(k, to[k])}</b>`).join(" · ")}</p>` : ""}
         <div class="relics">${best.relics.map((r) => relicCard(r, g, `<footer><span class="${r.owner === member.id ? "muted" : "applies"}">${esc(label(r))}</span></footer>`)).join("")}</div>

@@ -5,10 +5,13 @@ import { BATTLE_PASS } from "../src/games/zzz/battle-pass.js";
 import { copyGains } from "../src/games/zzz/copy-gains.js";
 import { W_ENGINES } from "../src/games/zzz/gear-names.js";
 import { CHARACTERS } from "../src/games/zzz/people.js";
+import { teammates } from "../src/games/zzz/teammates.js";
 import { NEEDS } from "../src/games/zzz/rotations.js";
 import { CITY_FUND, compare, freeOf } from "../src/games/zzz/w-engines.js";
 import { effects, engines, agents } from "../vendor/genshin-optimizer/zenless-engine.js";
 
+// Pages ask who the teammates are before the formulas are there
+assert.equal(teammates("ellen", (id, slot) => ({ ...CHARACTERS.find((c) => c.id === id), slot })).others.length, 2);
 await formulas.load();
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a}, expected ${b}`);
 const discs = [["HP", "2200"], ["ATK", "316"], ["DEF", "184"], ["CRIT DMG", "48%"], ["Ice DMG", "30%"], ["ATK", "30%"]].map((main, i) => ({ set: 32700, slot: i + 1, rarity: 5, level: 15, main, subs: [["CRIT Rate", "7.2%"]] }));
@@ -38,6 +41,9 @@ assert.ok(/without teammates\./.test(r.basis));
 { const x = await compare({ fight: fight(person("jane", null)) }); assert.ok(/Requiem Araneae/.test(x.assumes.at(-1)) && !x.rows.some((y) => y.id === "14165")); }
 // With teammates there is a number for the squad, and with nothing on, everything helps
 { const x = await compare({ fight: fight(person("sunna", null, 1), [person("ye-shunguang", null, 0)]) }); assert.equal(x.equipped, null); assert.ok(x.rows.find((y) => W_ENGINES[y.id].name === "Thoughtbop").teamChange > 0.1); }
+// Anomaly agents are compared by the squad's damage, and Remielle not at all alone
+{ const mates = [person("promeia", null, 0), person("velina", null, 2)], x = await compare({ fight: { ...fight(person("remielle", null, 1), mates), assumed: true } }); assert.ok(x.basis.startsWith("The squad's damage") && x.basis.includes("usual teammates") && x.rows.every((y) => Number.isFinite(y.ownChange) && y.teamChange === undefined)); assert.equal(x.rows[0].name, "Ode of Resurrected Wings"); }
+assert.ok((await compare({ fight: fight(person("remielle", null)) })).reason);
 // What the formulas don't have gives a reason
 assert.ok((await compare({ fight: fight(person("ellen", { id: 14160, name: "Dragonfire Mirage", rank: 1, level: 60 })) })).reason.includes("Dragonfire Mirage"));
 assert.ok((await compare({ fight: fight(person("robin", null)) })).reason);
@@ -53,7 +59,8 @@ for (const [weapon, list] of Object.entries(NEEDS)) for (const [name, needs] of 
 const gains = (kind, id, owned, roster = {}, wearer) => copyGains({ kind, id, owned, roster, wearer, pause: async () => {} }), number = (id) => CHARACTERS.find((c) => c.id === id).avatar;
 const m = await gains("character", number("ellen"), 2, { ellen: saved(CANNON, { eidolon: 1 }) });
 assert.deepEqual(m.rows.map((x) => x.copies), [3, 4, 5, 6, 7]);
-{ const at = (eidolon) => damage({ ...ellen, eidolon }); near(m.rows[4].change, at(6) / at(1) - 1, "M6 over M1"); }
+// Without a squad, the usual teammates join, with their own W-Engines
+{ const { others } = teammates("ellen", (id, slot) => ({ ...CHARACTERS.find((c) => c.id === id), level: 60, eidolon: 0, slot })), at = (eidolon) => damage({ ...ellen, eidolon }, others); assert.ok(m.basis.includes("with Dialyn and Astra Yao") && others.every((o) => o.gear.weapon.id)); near(m.rows[4].change, at(6) / at(1) - 1, "M6 over M1"); }
 assert.ok(m.rows.every((x) => !("step" in x) || x.notes.length === 1));
 assert.equal(await gains("character", number("ellen"), 7), null);
 assert.ok((await gains("character", number("robin"), 1)).reason && (await gains("character", 9999, 1)).reason);

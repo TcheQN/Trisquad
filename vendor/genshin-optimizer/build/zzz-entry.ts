@@ -180,7 +180,7 @@ function hitTags(key: string) {
  * `conds` is [[sheet, owner, name, value]]. `enemy` is { def, res: { fire: 0.2 }, stun, defRed, dmgInc }.
  * The enemy is Stunned. Divide a hit's damage by its `stun` for one that isn't.
  * `times` is what the engine multiplied the hit's multiplier by.
- * Answers { key: { stats, initial, hits: { name: { damage, stun, daze, buildup, element, type, times } }, anomaly, disorder, vortex, abloom } }.
+ * Answers { key: { stats, initial, hits: { name: { damage, stun, daze, buildup, element, type, times } }, anomaly, disorder, vortex, abloom, anomalyBuff } }.
  */
 function measure(members: Any[], { enemy: foe, conds = [], vortexes = false, daze = false, only }: Any): Any {
   const names = members.map((x) => x.key)
@@ -215,7 +215,7 @@ function measure(members: Any[], { enemy: foe, conds = [], vortexes = false, daz
     const own_ = (formulas as Any)[x.key], of = (name: string) => (own_[name] ? formula(own_[name].tag) : 0), vortex: Any = {}
     for (const name of Object.keys(own_)) if (name.startsWith('vortexDmgInst_') && vortexes) vortex[name.slice(14)] = of(name)
     const stats = (from: Any) => Object.fromEntries(STATS.map((k) => [k, get(from[k])]))
-    return { key: x.key, stats: stats(own.final), stun: get(own.dmg.stunned_mult_.withTag({ attribute: d.attribute } as Any)), hits, vortex, sheer: of('sheerDmgInst'), standard: of('standardDmgInst'), anomaly: of('anomalyDmgInst'), abloom: of('abloomDmgInst'),
+    return { key: x.key, stats: stats(own.final), stun: get(own.dmg.stunned_mult_.withTag({ attribute: d.attribute } as Any)), hits, vortex, sheer: of('sheerDmgInst'), standard: of('standardDmgInst'), anomaly: of('anomalyDmgInst'), abloom: of('abloomDmgInst'), anomalyBuff: get(own.final.buff_.withTag({ damageType1: 'anomaly' } as Any)),
       frost: of('disorderDmgInst_frost'), disorder: of(`disorderDmgInst_${d.attribute}`), initial: stats(own.initial) }
   })
 }
@@ -236,7 +236,7 @@ function finish(measured: Any[], num: (v: Any) => number): Any {
         }
       }
     }
-    return [x.key, { stats: every(x.stats), stun: num(x.stun) || 1, hits, vortex: every(x.vortex), plain: num(x.sheer) || num(x.standard), anomaly: num(x.anomaly), abloom: num(x.abloom), disorder: num(x.frost) || num(x.disorder), initial: every(x.initial) }]
+    return [x.key, { stats: every(x.stats), stun: num(x.stun) || 1, hits, vortex: every(x.vortex), plain: num(x.sheer) || num(x.standard), anomaly: num(x.anomaly), abloom: num(x.abloom), anomalyBuff: num(x.anomalyBuff), disorder: num(x.frost) || num(x.disorder), initial: every(x.initial) }]
   }))
 }
 export const squad = (members: Any[], options: Any) => finish(measure(members, options), (v) => v)

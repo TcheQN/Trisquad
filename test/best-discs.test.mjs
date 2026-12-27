@@ -6,6 +6,7 @@ import { bench, load, relicBench, relicsFor } from "../src/games/zzz/formulas.js
 import { SETS } from "../src/games/zzz/gear-names.js";
 import { ZENLESS } from "../src/games/zzz/index.js";
 import { CHARACTERS } from "../src/games/zzz/people.js";
+import { dressed, teammates, usual } from "../src/games/zzz/teammates.js";
 
 // Repeatable random numbers.
 let seed = 7;
@@ -28,7 +29,7 @@ for (const ids of [["ellen", "soukaku"], ["jane", "burnice"], ["yixuan"]]) {
   const mates = ids.slice(1).map((id, i) => person(id, i + 1, six())), fast = relicBench(person(ids[0]), mates, target);
   for (const sets of [[NAMES[0]], [NAMES[4]], NAMES, Object.keys(SETS).map(Number)]) {
     const discs = six(sets), r = fast.score(engines(discs)), all = bench(person(ids[0], 0, discs), mates, target), slow = all.score();
-    near(r.combo, slow.own, ids[0]); near(r.squad, slow.squad, `${ids[0]}'s squad`); near(r.energy, all.stats().enerRegen, "Energy Regen");
+    near(r.own, slow.own, ids[0]); near(r.combo, ids[0] === "jane" ? slow.squad : slow.own, `${ids[0]}'s damage to rank by`); near(r.squad, slow.squad, `${ids[0]}'s squad`); near(r.energy, all.stats().enerRegen, "Energy Regen");
   }
 }
 
@@ -48,6 +49,19 @@ for (const id of ["ellen", "jane", "yixuan"]) {
 assert.equal(relicBench(person("lycaon"), [], target).ranks, false, "a Stun agent isn't there for damage");
 assert.equal(relicBench(person("robin"), [], target), null);
 assert.equal(await findBest({ bench: relicBench(person("ellen"), [], target), pool: [] }), null);
+// Remielle strengthens the squad's anomalies, so the guides' discs win with teammates, and there is no ranking alone
+{
+  const as = (id, slot = 0) => ({ ...CHARACTERS.find((c) => c.id === id), level: 60, eidolon: 0, slot }), { member, others } = teammates("remielle", as);
+  assert.deepEqual(others.map((m) => [m.id, m.gear.weapon.name]), [["promeia", "Frostfall Sickle"], ["velina", "Joyau Dore"]]);
+  const fast = relicBench(dressed(member), others, target), P = ["Anomaly Proficiency", "92"], A = ["ATK", "30%"], C = ["CRIT DMG", "48%"];
+  const mix = (four, two, fourth) => fast.score(relicsFor([["HP", "2200"], ["ATK", "316"], ["DEF", "184"], fourth, A, A].map((main, i) => ({ slot: i + 1, set: idOf(i < 4 ? four : two), main, subs: [["ATK", "6%"], ["CRIT Rate", "4.8%"]] })))).combo;
+  const guide = mix("Feathered Fate", "Chaos Jazz", P);
+  for (const four of Object.values(SETS).map((s) => s.name).filter((n) => n !== "Feathered Fate" && n !== "Monument of the Star" && n !== "Bloodwing Nocturne")) assert.ok(guide > mix(four, "Feathered Fate", P), `Feathered Fate beats ${four}`);
+  assert.ok(guide > mix("Woodpecker Electro", "Branch & Blade Song", C) * 1.05);
+  assert.ok(fast.whole && !fast.alone && relicBench(as("remielle"), [], target).alone && !relicBench(as("vivian"), [], target).alone);
+}
+// Everyone's usual squad is three people the game has, with them in it
+for (const c of CHARACTERS) { const ids = usual(c.id); if (c.id !== "kafka") assert.ok(ids.includes(c.id) && new Set(ids).size === 3 && ids.every((id) => CHARACTERS.some((x) => x.id === id)), c.id); }
 // The strongest discs are just below the floor, and only the worn ones keep it
 {
   const weak = [1, 2, 3, 4, 5, 6].map((slot) => ({ slot, engine: { set: null, stats: { enerRegen: 0.01 } } })), good = weak.map((r) => ({ slot: r.slot, engine: { set: null, stats: { atk: 200 } } }));

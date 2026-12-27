@@ -137,10 +137,14 @@ function hoyolabState(gameId = "hsr") {
 }
 const settings = createSettings({ hoyolabState, openRelics: () => { state.page = "squad"; toStarRail(); save(); render(); $("#relics").scrollIntoView(); }, playerBadge, player: async (gameId, force) => { const did = !GUIDE && await refreshProfile(gameId, force); if (did) renderHeader(); return did; }, state, games: Object.values(GAMES), esc, save, addShowcase, hoyolab, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
 const relics = createRelics({ state, game, save });
-/** The fight on the page for one character: with the squad when they're in it, otherwise alone. */
+/**
+ * The fight on the page for one character: with the squad when they're in it, otherwise alone,
+ * or with their usual teammates (`assumed`) in a game that has teammates().
+ */
 function fightOf(id) {
-  const ids = squadIds(), at = ids.indexOf(id), { target, enemy, team, active } = fightNow();
-  return { member: memberOf(id, Math.max(0, at)), others: at < 0 ? [] : ids.map((x, i) => x && x !== id && memberOf(x, i)).filter(Boolean), target, targetName: enemy.name, team, bonuses: active };
+  const ids = squadIds(), at = ids.indexOf(id), { target, enemy, team, active } = fightNow(), rest = { target, targetName: enemy.name, team, bonuses: active };
+  if (game().teammates && !ids.some((x) => x && x !== id && at >= 0)) { const usual = game().teammates(id, memberOf); if (usual.others.length) return { ...usual, ...rest, assumed: true }; }
+  return { member: memberOf(id, Math.max(0, at)), others: at < 0 ? [] : ids.map((x, i) => x && x !== id && memberOf(x, i)).filter(Boolean), ...rest };
 }
 const best = createBestRelics({
   state, game, esc, charById, fightOf,

@@ -17,7 +17,8 @@ function once(key, work) {
 }
 const plain = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 const find = (list, name) => list.find((k) => k.toLowerCase() === plain(name)) || null;
-const agentOf = (avatar) => once(`agent ${avatar}`, () => engine.agents.find((k) => engine.agentData(k).id === String(avatar)) || null);
+/** The engine's name for an agent, or null when it doesn't know them. Needs load(). */
+export const agentOf = (avatar) => once(`agent ${avatar}`, () => engine.agents.find((k) => engine.agentData(k).id === String(avatar)) || null);
 const engineOf = (id) => once(`engine ${id}`, () => W_ENGINES[id] && find(engine.engines, W_ENGINES[id].name));
 const setOf = (id) => once(`set ${id}`, () => SETS[id] && find(engine.sets, SETS[id].name));
 
@@ -176,7 +177,9 @@ function anomalies(r, team, list, weigh, extra) {
     const make = ABLOOM[x.key], ready = { ...r[x.key], mindscape: x.mindscape, procs: all + (wind?.times || 0) };
     if (make) for (const a of make(ready)) {
       const g = a.only ? groups.find((q) => q.el === a.only.toLowerCase()) : mostly;
-      if (g) for (const y of team) if (share(g, y)) add(y.key, "Abloom", weigh(a.share ? r[y.key].abloom * a.share[upper(g.el)] : strength(y, "abloom") * a.fixed, r[y.key].stun) * share(g, y) * a.times * up(g));
+      // Luminize takes the anomaly's strength from whoever made it, but Remielle deals it, with their own Anomaly DMG bonus on top.
+      const [name, bonus] = a.luminize ? ["Luminize", 1 + r[x.key].anomalyBuff] : ["Abloom", 1];
+      if (g) for (const y of team) if (share(g, y)) add(a.luminize ? x.key : y.key, name, bonus * weigh(a.share ? r[y.key].abloom * a.share[upper(g.el)] : strength(y, "abloom") * a.fixed, r[y.key].stun) * share(g, y) * a.times * up(g));
     }
     for (const [name, times] of Object.entries(ROTATIONS[x.key][2]?.abloom || {})) if (mostly) {
       const more = extra(x.key, name);
@@ -265,6 +268,13 @@ function fightOf(members, target, team = {}, bonuses = []) {
 }
 /** Whether an agent's W-Engine is one the engine has. */
 export const covers = (id) => !!engineOf(id);
+/**
+ * Whether an agent is measured by the squad's damage instead of their own. Anomalies are
+ * made together, and much of what Anomaly agents do shows up in someone else's damage.
+ */
+export const forSquad = (m, others) => m.specialty === "Anomaly" && others.some((o) => agentOf(o.avatar));
+/** Whether an agent does next to nothing alone, because the anomalies they strengthen are made by others. */
+export const needsSquad = (m, others) => m.element === "Lumiflux" && !others.some((o) => agentOf(o.avatar));
 /** Whether an agent deals damage from the field. */
 export const leads = (avatar) => ROTATIONS[agentOf(avatar)]?.[0] === "dps";
 /** A W-Engine at level 60 as a change for bench(). */
@@ -285,12 +295,12 @@ const SHEET = { HP: "hp", ATK: "atk", DEF: "def", Impact: "impact", "CRIT Rate":
 export const relicsFor = (relics) => relics.map((r) => ({ set: setOf(r.set), stats: discsOf([r]).stats }));
 /**
  * One agent in their squad, for trying many Drive Discs on them. `score(discs)` takes
- * relicsFor()'s shape and returns { combo, squad, energy }: their own damage, the squad's,
- * and their Energy Regen. `ranks` is false for agents who aren't there for their damage.
+ * relicsFor()'s shape and returns { combo, own, squad, energy }: the damage to rank by, their
+ * own, the squad's, and their Energy Regen. `whole` says that `combo` is the squad's. `ranks` is false for agents who aren't there for their damage.
  * `sets` and `stats` name everything the discs can bring. null when the engine doesn't know them.
  */
 export function relicBench(m, others, target, team = {}, bonuses = [], { sets = engine.sets, stats = [...new Set([...Object.values(STAT).flat().filter(Boolean), ...["physical", "fire", "ice", "electric", "ether", "wind"].map((el) => `${el}_dmg_`)])] } = {}) {
-  const f = fightOf([m, ...others].sort((a, b) => (a.slot || 0) - (b.slot || 0)), target, team, bonuses), key = agentOf(m.avatar);
+  const f = fightOf([m, ...others].sort((a, b) => (a.slot || 0) - (b.slot || 0)), target, team, bonuses), key = agentOf(m.avatar), whole = forSquad(m, others);
   if (!key || !f) return null;
   // Each set counts as complete here, so that its effect is in the formulas. How many are worn decides if it works.
   const now = f.inputs.map((x) => (x.key === key ? { ...x, stats: {}, sets: Object.fromEntries(sets.map((s) => [s, 4])) } : x)), open = new Map(), fixed = new Map();
@@ -314,10 +324,11 @@ export function relicBench(m, others, target, team = {}, bonuses = [], { sets = 
     return wearing(counts)(given);
   };
   return {
+    whole, alone: needsSquad(m, others),
     ranks: !["Stun", "Support", "Defense"].includes(m.specialty), sets,
     /** On the agent's own screen, without what a fight adds. */
     stats: (discs) => { const s = run(discs)[key].sheet; return Object.fromEntries(Object.entries(SHEET).filter(([, k]) => k !== "sheerForce" || m.specialty === "Rupture").map(([name, k]) => [name, s[k]])); },
-    score: (discs) => { const r = run(discs); return { combo: r[key].total, squad: f.all(r), energy: r[key].stats.enerRegen }; },
+    score: (discs) => { const r = run(discs), own = r[key].total, squad = f.all(r); return { combo: whole ? squad : own, own, squad, energy: r[key].stats.enerRegen }; },
   };
 }
 /** Everything about one squad's fight, for checks. */

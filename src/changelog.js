@@ -6,6 +6,15 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Zenless gear is judged with a full squad",
+    items: [
+      "**Nobody is measured alone anymore.** If an agent isn't in your squad, their card now uses their usual teammates and says who they are, for Drive Discs, W-Engines and Mindscapes. If they are in your squad, it uses yours.",
+      "**Better Drive Discs for Remielle and other Anomaly agents.** The search now looks for the most squad damage, because much of what they do shows up in their teammates' damage. For Remielle it no longer suggests CRIT sets.",
+      "**Luminize damage now counts as Remielle's.** Astral Voice, Swing Jazz and Freedom Blues count for less than before, because their effects don't reach everyone all the time.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Pull import fix",
     items: [
       "**Importing from the game finds your history in more cases,** and tells you what went wrong when it can't.",

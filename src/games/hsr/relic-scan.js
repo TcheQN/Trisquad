@@ -2,6 +2,8 @@
 // Works on text only. relic-ocr.js gets the text from a screenshot the user took.
 // Nothing here, or in relic-ocr.js, touches the game, its files or its traffic.
 
+import { closest, norm } from "../../scan-text.js";
+
 const STORE = "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_new/en/";
 const SLOT = { HEAD: "Head", HAND: "Hands", BODY: "Body", FOOT: "Feet", OBJECT: "Planar Sphere", NECK: "Link Rope" };
 // Stat label in the game -> [flat property, percent property] in the game data.
@@ -14,7 +16,6 @@ const STATS = {
   "Lightning DMG Boost": [null, "ThunderAddedRatio"], "Wind DMG Boost": [null, "WindAddedRatio"],
   "Quantum DMG Boost": [null, "QuantumAddedRatio"], "Imaginary DMG Boost": [null, "ImaginaryAddedRatio"],
 };
-const norm = (s) => String(s).normalize("NFD").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
 const LABELS = Object.keys(STATS).map((name) => ({ name, key: norm(name) })).sort((a, b) => b.key.length - a.key.length);
 // A label near the start of a line. Icons can be misread as a few characters before it.
 const LABEL = new RegExp(`^.{0,6}?(?<![a-z])(${LABELS.map((l) => l.name.replace(/ /g, "\\s*")).join("|")})(?![a-z])`, "i");
@@ -48,25 +49,8 @@ export function loadCatalog() {
   return loading;
 }
 
-function distance(a, b) {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    row = next;
-  }
-  return row[b.length];
-}
-
-/** The relic piece a line names. Allows a few misread letters, but never picks between two close names. */
-export function findPiece(text, catalog) {
-  const key = norm(text);
-  if (key.length < 6) return null;
-  const exact = catalog.find((p) => p.key === key);
-  if (exact) return exact;
-  const [first, second] = catalog.map((p) => ({ p, d: distance(key, p.key) })).sort((a, b) => a.d - b.d);
-  return first && first.d <= first.p.key.length * 0.2 && (!second || second.d - first.d >= 2) ? first.p : null;
-}
+/** The relic piece a line names. */
+export const findPiece = closest;
 
 const number = (text) => {
   const m = String(text ?? "").match(/(?:^|[^\d.,])(\d{1,4}(?:,\d{3})*(?:\.\d)?)\s*(%?)[^\w%]*$/);
@@ -210,3 +194,10 @@ export function toScannerFile(relics) {
     })),
   };
 }
+
+/** What ../../relics-ui.js and ../../relic-scan-ui.js need, the same for every game. */
+export const scanner = {
+  layout: "hsr", load: loadCatalog, parse: parsePanel, asText, keyOf: relicKey, sample: "Relic name\n+15\nHP 705\nSPD 2",
+  /** A list for another tool, or nothing. */
+  file: { label: "Download for Fribbels optimizer", name: "relics.json", make: toScannerFile },
+};

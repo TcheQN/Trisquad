@@ -40,16 +40,17 @@ export const ZENLESS = {
   gear: { slots: SLOTS, activeSets, setName },
   estimateSquad: formulas.estimateSquad, formulas, fetchSquads,
   copyGains, battlePass: BATTLE_PASS, importRoster, findBest, teammates,
+  relicScan: { one: "Drive Disc", many: "Drive Discs", where: "the Drive Discs in your storage", load: async () => (await import("./disc-scan.js")).scanner },
   /** The words and stats of the disc search, see ../../best-relics-ui.js. */
   best: {
-    one: "Drive Disc", many: "Drive Discs", person: "agent", who: { free: "Theirs and those of agents outside my squads", all: "All my agents' Drive Discs" },
-    keep: "Energy Regen", floor: ({ energy }) => ({ energy }), empty: "Import your agents from HoYoLAB first.",
+    one: "Drive Disc", many: "Drive Discs", person: "agent", who: { free: "Spare ones and those of agents outside my squads", all: "All my Drive Discs", spare: "Only spare Drive Discs" },
+    keep: "Energy Regen", floor: ({ energy }) => ({ energy }), empty: "Import from HoYoLAB or add spare ones first.",
     helper: (name) => `${name} is in a squad for Daze, buffs or shields rather than damage, so ranking their Drive Discs by damage would mislead you. Try this on your damage dealers.`,
     alone: (name) => `${name} makes the anomalies of others stronger, so ranking their Drive Discs without teammates would mislead you. Put them in a squad with another Anomaly agent.`,
     assumed: (name, others) => `${name} isn't in your squad, so this uses ${name}'s usual teammates, ${others.join(" and ")}. Put ${name} in your squad to use yours. ${DRESSED}`,
     shown: (stats) => Object.keys(stats),
     text: (k, v) => (/^CRIT|Ratio$/.test(k) ? `${(v * 100).toFixed(1)}%` : k === "Energy Regen" ? `${v.toFixed(2)}/s` : Math.round(v).toLocaleString("en-US")),
-    note: "Set effects count as active, with full stacks. HoYoLAB only lists Drive Discs that an agent wears, so spare ones aren't in the search.",
+    note: "Set effects count as active, with full stacks. HoYoLAB only lists Drive Discs that an agent wears. Spare ones count once you add them from screenshots.",
   },
   weapons: { label: "W-Engine", plural: "W-Engines", rankName: (n) => `P${n}`, maxLevel: 60, icon: (w) => icons.cone(w), page: () => null, compare },
   // HoYoLAB is read by ./records.js, through ../../endgame-ui.js. It brings agents and endgame results.

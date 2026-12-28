@@ -54,7 +54,7 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
   const hoyo = () => `<div id="hoyo-status">${status()}</div>
     <h3>Import from HoYoLAB</h3><div id="set-hoyo"></div>
     <h3>Not available from HoYoLAB</h3><ul class="plain">
-      <li>Relics nobody wears. <button class="link" data-set="relics">Add them from screenshots</button></li>
+      <li>Gear nobody wears. Add it from screenshots: ${games.filter((g) => g.relicScan).map((g) => `<button class="link" data-set="relics" data-id="${esc(g.id)}">${esc(g.relicScan.many)}</button>`).join(", ")}.</li>
       <li>Light cones nobody wears. The planner has no way to add these yet.</li>
       <li>Warp history and pity. They come from StarDB, under <button class="link" data-set="tab" data-id="uids">UIDs</button>.</li></ul>`;
   const uids = () => `${tabs([["uids", "UIDs"], ["hoyolab", "HoYoLAB"]], uidTab)}${uidTab === "hoyolab" ? hoyo() : myUids()}`;
@@ -126,7 +126,7 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
     else if (a === "tab") { if (page === "uids") uidTab = id; else tab = id; draw(); box.querySelector(`[role=tab][data-id=${id}]`)?.focus(); }
     // Read first, while the click still counts as one for the browser.
     else if (a === "hoyo-paste") { const text = hoyolab.paste(); uidTab = "hoyolab"; draw(); text.finally(() => box.querySelector("#set-hoyo")?.scrollIntoView({ block: "nearest" })); }
-    else if (a === "relics") { box.close(); openRelics(); }
+    else if (a === "relics") { box.close(); openRelics(t.dataset.id); }
     else if (a === "up" || a === "down") { s().enemySources = moveSource(s().enemySources, id, a === "up" ? -1 : 1); done(`[data-set=${a}][data-id=${id}]`); }
   });
   box.addEventListener("input", (e) => { if (e.target.dataset.uid) saveUid(e.target); });

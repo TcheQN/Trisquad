@@ -13,8 +13,8 @@ const WORDS = {
   text: (k, v) => (["HP", "ATK", "DEF"].includes(k) ? Math.round(v).toLocaleString("en-US") : k === "SPD" ? v.toFixed(1) : `${(v * 100).toFixed(1)}%`),
   note: "",
 };
-// A screenshot of a worn relic is the same relic, so equal ones count once.
-const sameAs = (r) => JSON.stringify([r.set, r.slot, r.main, [...(r.subs || [])].map((s) => `${s[0]} ${s[1]}`).sort()]);
+// A screenshot of a worn relic is the same relic, so equal ones count once. One source writes 14%, another 14.0%.
+const plain = (s) => s && `${s[0]} ${String(s[1]).replace(/\.0+(?=%|$)/, "")}`, sameAs = (r) => JSON.stringify([r.set, r.slot, plain(r.main), (r.subs || []).map(plain).sort()]);
 
 /**
  * Every relic that may be used for `id`, with who wears it: [{ ...relic, owner }]. `kept` are the

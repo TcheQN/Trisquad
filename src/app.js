@@ -10,6 +10,7 @@ import { profileOf, refreshProfile, refreshProfiles } from "./profiles.js";
 import { createUpgrades } from "./upgrades-ui.js";
 import { createWeapons } from "./weapons-ui.js";
 import { createCardArt } from "./card-art-ui.js";
+import { createCheckin } from "./checkin-ui.js";
 import { createSettings } from "./settings-ui.js";
 import { SQUAD_COUNTS, ENEMY_SOURCES, outranks, withDefaults } from "./settings.js";
 import { readiness, buildSquad, suggestSquad } from "./suggest.js";
@@ -31,7 +32,7 @@ const state = loadState();
 for (const [gameId, list] of Object.entries(state.imported)) list.forEach((c) => addCharacter(gameId, c));
 
 function loadState() {
-  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, bag: {}, kept: {}, hoyolab: null, hoyo: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
+  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, bag: {}, kept: {}, hoyolab: null, hoyo: {}, checkin: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
   try {
     const raw = localStorage.getItem(STORE_KEY);
     const saved = raw && JSON.parse(raw);
@@ -125,7 +126,6 @@ const pickGame = (id) => { Object.assign(state, { gameId: id, modeId: null, stag
 /** When this game's HoYoLAB records were last imported, or null. */
 function importedAt(id = state.gameId) { return id === "hsr" ? state.hoyolab : state.hoyo?.[id]?.at || null; }
 const openGame = (id) => { if (state.gameId !== id) { pickGame(id); endgame.refreshModes(); save(); render(); } };
-const toStarRail = () => openGame("hsr");
 // HoYoLAB data says which game it belongs to, whichever one is open when it arrives.
 const hoyolab = createImport({ read: (text) => endgame.readRecords(text), apply: (r) => { openGame(r.game || "hsr"); return endgame.applyRecords(r); }, changed: () => settings.imported() });
 /** A game's roster and live results, for the HoYoLAB tab in Settings. */
@@ -135,7 +135,7 @@ function hoyolabState(gameId = "hsr") {
   const saved = (gameId === "hsr" ? state.hoyo : state.hoyo?.[gameId]) || {};
   return { people, modes: g.modes.map((m) => ({ id: m.id, result: result(m) })), last: importedAt(gameId), saved };
 }
-const settings = createSettings({ hoyolabState, openRelics: () => { state.page = "squad"; toStarRail(); save(); render(); $("#relics").scrollIntoView(); }, playerBadge, player: async (gameId, force) => { const did = !GUIDE && await refreshProfile(gameId, force); if (did) renderHeader(); return did; }, state, games: Object.values(GAMES), esc, save, addShowcase, hoyolab, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
+const settings = createSettings({ hoyolabState, openRelics: (id) => { state.page = "squad"; openGame(id); save(); render(); $("#relics").scrollIntoView(); }, playerBadge, player: async (gameId, force) => { const did = !GUIDE && await refreshProfile(gameId, force); if (did) renderHeader(); return did; }, state, games: Object.values(GAMES), esc, save, addShowcase, hoyolab, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
 const relics = createRelics({ state, game, save });
 /**
  * The fight on the page for one character: with the squad when they're in it, otherwise alone,
@@ -170,6 +170,9 @@ const bonusKey = () => `${state.gameId}:${mode().id}`;
 /** Switched-on bonuses for this mode: { bonusId: { conditionId: value } }. */
 const savedBonuses = () => (state.bonuses[bonusKey()] ||= {});
 const offeredBonuses = () => bonusesFor(game().bonuses, mode().id, today());
+
+// The guide has made-up data, so it leaves the box out.
+const checkin = GUIDE ? null : createCheckin({ root: $("#checkin"), state, esc, save, icon: (id) => GAMES[id].icon });
 
 /* ---------- rendering ---------- */
 
@@ -405,7 +408,7 @@ function renderOffer() {
 function render() {
   const p = page(), squad = p.id === "squad";
   document.body.dataset.game = state.gameId;
-  renderHeader(); renderOffer();
+  renderHeader(); renderOffer(); checkin?.render();
   $("#page-squad").hidden = !squad; $("#page-soon").hidden = true; $("#page-other").hidden = squad;
   if (!squad) { renderPage(p); return; }
   renderModes(); endgame.renderEndgame(); renderEncounter(); renderTeams(); renderSquad(); renderSim(); roster.renderRoster(); relics.render();

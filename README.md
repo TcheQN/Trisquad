@@ -21,7 +21,7 @@ Trisquad is an unofficial, non-commercial fan project. It is not affiliated with
 - Squads that players used on each stage, and suggestions from the characters you own
 - Damage estimates from real skills, gear and squad buffs, with bonus flags
 - A search for the best relics you own for a character
-- Spare relics read from your screenshots, on your own computer
+- Spare relics, artifacts and Drive Discs read from your screenshots, on your own computer
 
 **Gacha planner (all three games)**
 
@@ -56,6 +56,7 @@ Open http://localhost:8000. Opening `index.html` directly from disk will not wor
 - Character pages have a background: the character's art or the player's own picture, which stays in the browser. Code: `src/card-art.js` and `src/card-art-ui.js`.
 - **What's new** lists changes for players. Add yours at the top of `src/changelog.js`.
 - **Tools used** credits the projects and websites behind the planner. The lists are in `src/credits.js`. `test/credits.test.mjs` fails when a file mentions a site that isn't there.
+- **Daily check-in**, below the side menu, opens each game's HoYoLAB check-in page and ticks it for the day. The planner can't see a HoYoLAB account, so it goes by what the player opened or ticked. The day changes at midnight UTC+8. Addresses and dates: `src/checkin.js`.
 
 - Adds bonus flags to the estimate. Under **Bonuses**, pick a bonus for the current mode and set its conditions. The panel says which characters it counts for and how much damage the bonuses add. Many bonuses target one kind of damage, and only that part of a rotation gets them.
 
@@ -145,13 +146,15 @@ The top menu and the side menu both list the pages in `src/pages.js`. Add a page
 - **Suggest a squad** rates each listed squad you can build by how many players use it, its results, the enemy's weaknesses, how ready your characters are and the damage they would do. It can replace one character with another of the same role. Characters in your other squads for the mode are left out. The code is in `src/suggest.js`.
 - **Settings** holds your server, how many squads to list, and the order of the enemy data sources.
 
-## Spare relics from screenshots
+## Spare relics, artifacts and Drive Discs from screenshots
 
-HoYoLAB lists only the relics characters wear. **Add relics from screenshots** reads the others from pictures the player takes. The pictures stay in the browser. The player checks each reading before it is saved, and can download the list in the format Fribbels' optimizer imports.
+HoYoLAB lists only the gear characters wear. **Add relics from screenshots**, and the same button for artifacts and Drive Discs, reads the others from pictures the player takes. The pictures stay in the browser. The player checks each reading before it is saved. Relics can also be downloaded in the format Fribbels' optimizer imports. The searches for the best gear include what was saved.
 
 It must stay that way: no automatic clicking, no capturing the game's screen, and no reading of the game's memory, files or traffic. The case for this tool being acceptable under HoYoverse's rules rests on that.
 
-Code: `src/relics-ui.js` (saved list), `src/relic-scan-ui.js` (window), `src/relic-ocr.js` (reading a picture), `src/games/hsr/relic-scan.js` (checking the text). `vendor/tesseract/` is the text recognition library, about 8 MB, and it loads only when used.
+Each number is read several times, and only a value the game can show counts. When the level, the main stat and the upgrades don't fit together, the piece is marked for a fix instead of guessed. The game must be in English, with the relic screen, the Genshin bag or character screen, or the Zenless storage open.
+
+Code: `src/relics-ui.js` (saved list), `src/relic-scan-ui.js` (window), `src/relic-ocr.js` (reading a picture, with one reader for each game's panel), `src/scan-text.js` (comparing misread names). Checking the text: `src/games/hsr/relic-scan.js`, `src/games/genshin/artifact-scan.js` and `src/games/zzz/disc-scan.js`. Artifact names and values are in `src/games/genshin/artifact-scan-data.js`, which `vendor/genshin-optimizer/build/data.mjs` writes. Drive Disc names come from `gear-names.js`. `vendor/tesseract/` is the text recognition library, about 8 MB, and it loads only when used.
 
 ## Dates, alerts and new data
 
@@ -200,7 +203,7 @@ Included in this repository:
 | --- | --- | --- |
 | [Fribbels' HSR Optimizer](https://github.com/fribbels/hsr-optimizer) | Damage engine, and character, light cone and relic names | MIT, `vendor/fribbels/LICENSE` |
 | React, i18next and Zustand | Small parts inside the damage engine | MIT |
-| [tesseract.js](https://github.com/naptha/tesseract.js) and [tesseract.js-core](https://github.com/naptha/tesseract.js-core), with the English model | Reading relic screenshots | Apache-2.0, in `vendor/tesseract/` |
+| [tesseract.js](https://github.com/naptha/tesseract.js) and [tesseract.js-core](https://github.com/naptha/tesseract.js-core), with the English model | Reading screenshots of relics, artifacts and Drive Discs | Apache-2.0, in `vendor/tesseract/` |
 | [MocStats](https://github.com/LvlUrArti/MocStats) by LvlUrArti | Character roles and names | MIT, `hosting/lic/mocstats.txt` |
 | [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer) by frzyc, with skill numbers from [Enka's API docs](https://github.com/EnkaNetwork/API-docs) | Genshin damage formulas, and character, weapon and artifact lists | MIT, `vendor/genshin-optimizer/LICENSE` |
 | Genshin Optimizer's Zenless icons, with names and numbers from Enka's API docs | Zenless attribute and stat icons, and agent, W-Engine and Drive Disc lists | MIT, `vendor/genshin-optimizer/LICENSE` |
@@ -259,6 +262,7 @@ node test/enka.test.mjs
 node test/endgame.test.mjs
 node test/planner.test.mjs
 node test/relic-scan.test.mjs
+node test/gear-scan.test.mjs
 node test/gacha.test.mjs
 node test/uids.test.mjs
 node test/guide.test.mjs

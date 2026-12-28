@@ -5,6 +5,21 @@
 //          Text in **stars** is shown in bold. No names or data of real players.
 export const CHANGES = [
   {
+    date: "2026-12-28",
+    title: "Spare Drive Discs and artifacts",
+    items: [
+      "**Drive Discs and artifacts nobody wears can be added from screenshots,** as Star Rail relics already could. Take the pictures yourself with the game in English, then press **Add from screenshots** under your characters. They're read in your browser, and you check each one before it's saved.",
+      "**The searches for the best Drive Discs and artifacts use them.** Pick whether to use everything you have or only spare ones.",
+    ],
+  },
+  {
+    date: "2026-12-27",
+    title: "Daily check-in box",
+    items: [
+      "**The HoYoLAB check-in pages of all three games are in one box, below the side menu.** Opening a page ticks that game for the day, and the ticks clear when the next check-in day starts. The planner can't see your HoYoLAB account, so untick a game if you didn't check in.",
+    ],
+  },
+  {
     date: "2026-12-27",
     title: "Credits for the tools we use",
     items: [

@@ -67,7 +67,8 @@ export const GAMES = {
     defaults: { level: 80, atk: 2400, critRate: 0.5, critDmg: 1.2, dmgBoost: 0.3, mult: 3, hits: 2, dmgType: "Skill" },
     squadSize: 4,
     enemyLevel: 95,
-    relicScan: true,
+    // Optional: spare gear read from screenshots, see ../relics-ui.js. `where` is the screen to open, and load() gives the game's `scanner`.
+    relicScan: { one: "relic", many: "relics", where: "your relics", load: async () => (await import("./hsr/relic-scan.js")).scanner },
     words: {
       gear: "light cones and relics", gearTitle: "Light cone and relics", noGear: "No gear saved. An import from HoYoLAB brings in light cones and relics.",
       noWeapon: "No light cone equipped.", noRelics: "No relics equipped.", rank: "Eidolon", rankShort: "E", weaponRank: "superimposition",

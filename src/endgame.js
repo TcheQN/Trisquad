@@ -8,7 +8,8 @@ export const SERVERS = {
   tw: { label: "TW, HK, MO", offset: 8 },
 };
 const RESET_HOUR = 4;
-const HOUR = 3600000, DAY = 24 * HOUR;
+export const HOUR = 3600000;
+const DAY = 24 * HOUR;
 const ALERT_DAYS = 3;
 
 /** The server a Star Rail UID belongs to, from its first digit. */

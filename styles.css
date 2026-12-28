@@ -52,12 +52,23 @@ button { cursor: pointer; }
 .content { min-width: 0; }
 #sidemenu { display: none; }
 @media (min-width: 1000px) { .shell { grid-template-columns: 190px minmax(0, 1fr); } #sidemenu { display: block; } }
-.side { position: sticky; top: 16px; display: grid; gap: 4px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.left { min-width: 0; } @media (min-width: 1000px) { .left { position: sticky; top: 16px; align-self: start; display: grid; gap: 12px; } }
+.side { display: grid; gap: 4px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .side p { margin: 0 0 6px; padding: 0 8px; font-weight: 600; font-size: .85rem; color: var(--muted); }
 .side button { display: flex; gap: 10px; align-items: center; text-align: left; border: 0; border-radius: 8px; padding: 9px 10px; background: none; }
 .side button:hover { background: var(--soft); }
 .side button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .side hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+/* The check-in box is a row on narrow screens, where the side menu isn't shown. */
+.checkin { padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.checkin h2 { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; font: 600 .85rem var(--body); color: var(--muted); } .checkin h2 small { font-weight: 400; }
+.checkin ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.checkin li { display: flex; align-items: center; gap: 4px; }
+.checkin a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-radius: 8px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: .9rem; line-height: 1.25; } .checkin a:hover { background: var(--soft); }
+.checkin img { border-radius: 7px; } .checkin a small { display: block; font-weight: 400; font-size: .78rem; color: var(--accent); }
+.checkin .on img { opacity: .55; } .checkin .on a small { color: var(--good); }
+.checkin button { flex: none; width: 26px; height: 26px; padding: 0; border: 2px solid var(--line); border-radius: 8px; background: none; color: var(--surface); font-weight: 700; line-height: 1; } .checkin .on button { background: var(--good); border-color: var(--good); }
+.checkin p { margin: 0; padding: 0 4px; color: var(--muted); font-size: .78rem; line-height: 1.4; }
 #games { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .game { --g: #6d6bff; display: flex; align-items: center; gap: 14px; min-height: 88px; padding: 12px; text-align: left; color: #fff;
   border: 2px solid transparent; border-radius: 18px; overflow: hidden;

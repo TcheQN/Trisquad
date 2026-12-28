@@ -1,9 +1,12 @@
 // Reads the text in a screenshot, inside the browser. The picture is not sent anywhere.
+import { readStat as genshinStat } from "./games/genshin/artifact-scan.js";
 import { readStat } from "./games/hsr/relic-scan.js";
+import { readStat as zenlessStat } from "./games/zzz/disc-scan.js";
 import Tesseract from "../vendor/tesseract/tesseract.esm.min.js";
 
 const VENDOR = new URL("../vendor/tesseract/", import.meta.url).href;
-const PANEL_WIDTH = 1000; // text size the recognizer reads well
+/** The panel's part of the screen, as a share of its height, and how wide to draw it so that the recognizer reads the text well. */
+const LAYOUTS = { hsr: { share: 0.5, width: 1000 }, zzz: { share: 0.5, width: 1200 }, genshin: { share: 0.58, width: 1200 } };
 
 let worker = null;
 function getWorker() {
@@ -20,9 +23,9 @@ function getWorker() {
 }
 
 /** The details panel is on the right of the relic screen. A narrow picture is taken to be the panel alone. */
-export function panelArea(width, height) {
+export function panelArea(width, height, share = 0.5) {
   if (width <= height * 1.2) return { x: 0, y: 0, w: width, h: height };
-  const w = Math.round(Math.max(height * 0.5, width * 0.28));
+  const w = Math.round(Math.max(height * share, width * 0.28));
   return { x: width - w, y: 0, w, h: height };
 }
 
@@ -30,9 +33,8 @@ export function panelArea(width, height) {
  * The panel at reading size, as brightness maps. Gold text stands out in the
  * brightest color channel, and white text on the art in the darkest one.
  */
-function loadPanel(bitmap) {
-  const area = panelArea(bitmap.width, bitmap.height);
-  const width = PANEL_WIDTH, height = Math.round((area.h * PANEL_WIDTH) / area.w);
+function loadPanel(bitmap, { share, width }) {
+  const area = panelArea(bitmap.width, bitmap.height, share), height = Math.round((area.h * width) / area.w);
   const ctx = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true });
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bitmap, area.x, area.y, area.w, area.h, 0, 0, width, height);
@@ -47,9 +49,9 @@ function loadPanel(bitmap) {
 
 /**
  * Dark text on white from part of a map, with its contrast stretched and a white border.
- * `floor` (0 to 1) drops everything darker than that share of the brightest point.
+ * `floor` (0 to 1) drops everything darker than that share of the brightest point. `zoom` draws the part larger.
  */
-function cut({ width, height }, map, x0, y0, x1, y1, floor = 0) {
+function cut({ width, height }, map, x0, y0, x1, y1, floor = 0, zoom = 1) {
   x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(width, Math.round(x1)); y1 = Math.min(height, Math.round(y1));
   const w = x1 - x0, h = y1 - y0, pad = 20;
   let low = 255, high = 0;
@@ -64,7 +66,11 @@ function cut({ width, height }, map, x0, y0, x1, y1, floor = 0) {
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.putImageData(image, pad, pad);
-  return { canvas, x: x0 - pad, y: y0 - pad };
+  if (zoom === 1) return { canvas, x: x0 - pad, y: y0 - pad };
+  const large = new OffscreenCanvas(canvas.width * zoom, canvas.height * zoom), to = large.getContext("2d");
+  to.imageSmoothingQuality = "high";
+  to.drawImage(canvas, 0, 0, large.width, large.height);
+  return { canvas: large, x: x0 - pad, y: y0 - pad }; // only the text of a zoomed part is used, not its place
 }
 
 async function recognize(part, mode, only = "") {
@@ -87,7 +93,7 @@ export function toLines(words) {
   }
   return lines.map(({ y, h, words: row }) => {
     row.sort((a, b) => a.x - b.x);
-    return { text: row.map((w) => w.text).join(" "), y, h, x1: Math.max(...row.map((w) => w.x1)) };
+    return { text: row.map((w) => w.text).join(" "), y, h, x0: row[0].x, x1: Math.max(...row.map((w) => w.x1)) };
   });
 }
 
@@ -102,17 +108,109 @@ function lightOf(panel, line) {
 }
 
 let queue = Promise.resolve();
-/** Lines of the relic panel in a picture (Blob), for parsePanel. One picture is read at a time. */
-export function readPanel(blob) {
-  const result = queue.then(() => read(blob));
+/** Rows of the panel in a picture (Blob), for the parsePanel of the game that `layout` names. One picture is read at a time. */
+export function readPanel(blob, layout = "hsr") {
+  const result = queue.then(async () => {
+    const bitmap = await createImageBitmap(blob).catch(() => { throw new Error("That file is not a picture."); });
+    const panel = loadPanel(bitmap, LAYOUTS[layout]);
+    bitmap.close();
+    return READERS[layout](panel);
+  });
   queue = result.catch(() => {});
   return result;
 }
 
-async function read(blob) {
-  const bitmap = await createImageBitmap(blob).catch(() => { throw new Error("That file is not a picture."); });
-  const panel = loadPanel(bitmap);
-  bitmap.close();
+const DIGITS = "0123456789.,%", joined = (words) => words.sort((p, q) => p.x - q.x).map((w) => w.text);
+/** Places where a row is missing from evenly spaced ones: in a gap between two, and right below the last. */
+function missing(rows, most) {
+  if (rows.length < 2) return [];
+  const gaps = rows.slice(1).map((r, i) => r.y - rows[i].y), step = Math.min(...gaps), out = [];
+  rows.forEach((r, i) => { const n = i < gaps.length ? Math.round(gaps[i] / step) - 1 : 1; for (let k = 1; k <= Math.min(n, 3); k++) out.push(r.y + step * k); });
+  return rows.length < most ? out.map((y) => ({ y, step })) : [];
+}
+
+/** Zenless: white text on black, a stat's name on the left and its number on the right. */
+async function readZenless(panel) {
+  const { width, height } = panel, words = await recognize(cut(panel, panel.bright, 0, 0, width, height), "11");
+  // The disc's picture is right of its name, and the letters on it would end up in the name's rows.
+  const label = words.filter((w) => /^main$/i.test(w.text)).sort((a, b) => a.y - b.y)[0], lines = toLines(words.filter((w) => !label || w.y > label.y || w.x < width * 0.56)), isStat = (l) => zenlessStat(l.text), first = lines.findIndex(isStat);
+  if (first < 0) return lines;
+  const band = (y, half, x0, floor = 0, zoom = 1) => cut(panel, panel.bright, x0, y - half, width, y + half, floor, zoom);
+  const end = lines.findIndex((l, i) => i > first && /set\s*effect|piece\s*set/i.test(l.text)), bottom = end < 0 ? Infinity : lines[end].y;
+  const subs = lines.filter((l, i) => i > first && isStat(l) && l.y < bottom).slice(0, 4);
+  for (const { y, step } of missing(subs, 4)) {
+    if (y + step * 0.3 > bottom) continue;
+    const text = joined(await recognize(band(y, step * 0.4, 0), "7")).join(" ");
+    if (zenlessStat(text)) lines.push({ text, y, h: subs[0].h, x0: 0, x1: width }), subs.push(lines.at(-1));
+  }
+  for (const l of [lines[first], ...subs]) {
+    const half = Math.max(26, l.h * 0.8);
+    l.numbers = [];
+    for (const [x0, floor, zoom] of [[0.68, 0.2, 1], [0.78, 0.45, 1], [0.68, 0.3, 2]]) l.numbers.push(joined(await recognize(band(l.y, half, width * x0, floor, zoom), "7", DIGITS)).join("") || joined(await recognize(band(l.y, half, width * x0, floor), "10", DIGITS)).join(""));
+    // The orange +1 is easy to lose next to the white text.
+    l.again = [joined(await recognize(band(l.y, half, 0, 0.3), "7")).join(" ")];
+  }
+  // The level, when "06/15" didn't come out as numbers. It has its own place above the main stat.
+  if (subs.length > 1 && !lines.some((l) => l.y < lines[first].y && /\d{2}\s*\/\s*\d{2}/.test(l.text))) {
+    const { y } = lines[first], x = Math.min(...subs.map((l) => l.x0)), step = Math.min(...subs.slice(1).map((l, i) => Math.abs(l.y - subs[i].y))), again = [];
+    for (const [map, floor, zoom] of [[panel.white, 0.4, 1], [panel.bright, 0.2, 2]]) again.push(joined(await recognize(cut(panel, map, x + step * 1.5, y - step * 2.15, x + step * 3.4, y - step * 1.3, floor, zoom), "7", "0123456789/")).join(""));
+    lines.splice(first, 0, { text: again[0], again, y: y - step * 1.7, h: step / 2, x0: x, x1: x + step * 3 });
+  }
+  // The slot's number is one digit in brackets, so it's read twice.
+  for (const l of lines.slice(0, first)) if (/[[({|]\s*\S\s*[\])}|]/.test(l.text)) l.again = [joined(await recognize(cut(panel, panel.white, l.x0 - 10, l.y - l.h, Math.max(l.x1 + 30, width * 0.5), l.y + l.h, 0.4), "7")).join(" ")];
+  return lines.sort((a, b) => a.y - b.y);
+}
+
+/** Genshin: light text on dark in one half of the panel and dark text on light in the other. The recognizer takes both. */
+async function readGenshin(panel) {
+  const { width, height } = panel, whole = async (map) => toLines(await recognize(cut(panel, map, 0, 0, width, height), "11"));
+  const lines = await whole(panel.bright);
+  for (const l of lines) l.again = [];
+  for (const l of await whole(panel.white)) {
+    const same = lines.find((o) => Math.abs(o.y - l.y) < Math.max(o.h, l.h) * 0.5);
+    if (same) same.again.push(l.text); else lines.push({ ...l, again: [] });
+  }
+  const sort = () => lines.sort((a, b) => a.y - b.y), all = (l) => [l.text, ...l.again], stat = (l) => all(l).map(genshinStat).find(Boolean), isSub = (l) => all(l).some((t) => genshinStat(t)?.sub);
+  sort();
+  const start = lines.findIndex(isSub);
+  if (start < 0) return lines;
+  const subs = [];
+  for (const l of lines.slice(start)) { if (isSub(l)) subs.push(l); else if (stat(l) || all(l).some((t) => /piece\s*set/i.test(t))) break; if (subs.length === 4) break; }
+  const left = Math.max(0, Math.min(...subs.map((l) => l.x0)) - width * 0.05), band = (y, half, map, floor = 0, x1 = width) => cut(panel, map, left, y - half, x1, y + half, floor);
+  for (const { y, step } of missing(subs, 4)) {
+    const text = joined(await recognize(band(y, step * 0.45, panel.bright), "7")).join(" ");
+    if (genshinStat(text)?.sub && !lines.some((l) => isSub(l) && Math.abs(l.y - y) < step * 0.4)) lines.push({ text, y, h: subs[0].h, x0: left, x1: width, again: [] }), subs.push(lines.at(-1));
+  }
+  for (const l of subs) for (const map of [panel.bright, panel.white]) l.again.push(joined(await recognize(band(l.y, Math.max(22, l.h * 0.75), map), "7")).join(" "));
+  subs.sort((a, b) => a.y - b.y);
+  const top = subs[0].y, step = subs.length > 1 ? Math.min(...subs.slice(1).map((l, i) => l.y - subs[i].y)) : subs[0].h * 2;
+  // The level is on a dark badge right above the substats. In the bag that badge is on a light card, and only the card is read.
+  if (!lines.some((l) => l.y < top && l.y > top - step * 3 && all(l).some((t) => /^\D{0,4}\+\s*\d{1,2}\D*$/.test(t)))) {
+    const box = badge(panel, left, top - step * 2.4, left + width * 0.22, top - step * 0.6);
+    if (box) for (const [map, floor] of [[panel.white, 0], [panel.white, 0.4]]) lines.push({ text: joined(await recognize(cut(panel, map, ...box, floor), "7", "+0123456789")).join(""), y: (box[1] + box[3]) / 2, h: step / 2, x0: box[0], x1: box[2], again: [] });
+  }
+  sort();
+  // The main stat: next to its name on the character's screen, and in the bag below its name, which is dim.
+  const place = lines.find((l) => l.y < top && all(l).some((t) => /\bof\s*(life|death|eon|logos)/i.test(t))), main = lines.find((l) => l.y < top && (!place || l.y > place.y) && stat(l)?.values.length);
+  if (main) { const half = Math.max(26, main.h * 0.8); for (const map of [panel.bright, panel.white]) for (const zoom of [1, 2]) main.again.push(`${stat(main).name} ${joined(await recognize(cut(panel, map, left + width * 0.3, main.y - half, width, main.y + half, 0.3, zoom), "7", DIGITS)).join("")}`); }
+  else if (place) for (const [map, floor] of [[panel.bright, 0], [panel.white, 0], [panel.bright, 0.45], [panel.white, 0.45]])
+    lines.push(...toLines(await recognize(cut(panel, map, left, place.y + place.h, left + width * 0.5, top - step * 1.9, floor), "6")).map((l) => ({ ...l, again: [] })));
+  if (!main && place && !lines.some((l) => l.y < top && l.y > place.y && stat(l))) {
+    const value = lines.find((l) => l.y > place.y + place.h && l.y < top - step * 1.9 && all(l).some((t) => /^\W{0,3}\d[\d.,]+\s*%?\W*$/.test(t)));
+    if (value) for (const [map, floor] of [[panel.white, 0.35], [panel.bright, 0.35], [panel.bright, 0.55]]) lines.push({ text: joined(await recognize(cut(panel, map, left, value.y - step * 1.4, left + width * 0.4, value.y - step * 0.6, floor, 2), "7")).join(" "), y: value.y - step, h: step / 2, x0: left, x1: width / 2, again: [] });
+  }
+  return sort();
+}
+/** The box of a dark badge with light text on a light card, or null. */
+function badge({ width, height, bright }, x0, y0, x1, y1) {
+  let l = Infinity, r = 0, t = Infinity, b = 0;
+  x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0));
+  for (let y = y0; y < Math.min(height, y1); y++) for (let x = x0; x < Math.min(width, x1); x++) if (bright[y * width + x] < 130) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+  return r - l > 30 && b - t > 20 ? [l + 3, t + 3, r - 3, b - 3] : null;
+}
+
+const READERS = { hsr: readStarRail, zzz: readZenless, genshin: readGenshin };
+async function readStarRail(panel) {
   const { width, height } = panel;
   const lines = toLines(await recognize(cut(panel, panel.bright, 0, 0, width, height), "11"));
   const stats = [];
@@ -123,7 +221,6 @@ async function read(blob) {
   if (!stats.length) return lines;
   const right = Math.min(width, Math.max(...stats.map((l) => l.x1)) + 14);
   const row = (y, half, x0, floor) => cut(panel, panel.bright, x0, y - half, right, y + half, floor);
-  const joined = (words) => words.sort((p, q) => p.x - q.x).map((w) => w.text);
   // A stat that is still locked is dim enough to be missed above. Look for it one row further down.
   const last = stats.at(-1), step = stats.length > 2 ? last.y - stats.at(-2).y : 0;
   if (step && stats.length < 5) {
@@ -132,13 +229,12 @@ async function read(blob) {
   }
   // Numbers matter most, so each is read again on its own, in three versions. The
   // parser keeps the reading that the game's own values allow.
-  const digits = "0123456789.,%";
   for (const l of stats) {
     l.light = lightOf(panel, l);
     l.again = [];
     for (const [x0, floor] of [[0.68, 0], [0.68, 0.45], [0.8, 0.25]]) {
       const part = row(l.y, Math.max(24, l.h * 0.8), width * x0, floor);
-      l.again.push(joined(await recognize(part, "7", digits)).join("") || joined(await recognize(part, "10", digits)).join(""));
+      l.again.push(joined(await recognize(part, "7", DIGITS)).join("") || joined(await recognize(part, "10", DIGITS)).join(""));
     }
   }
   // The level is white text on the relic's picture, right above the first stat.

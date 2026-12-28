@@ -1,4 +1,4 @@
-// Writes the planner's Genshin lists: src/games/genshin/people.js and gear-names.js.
+// Writes the planner's Genshin lists: src/games/genshin/people.js, gear-names.js and artifact-scan-data.js.
 //
 // node data.mjs <genshin-optimizer folder> <avatars.json> <planner folder>
 // avatars.json is https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/gi/avatars.json
@@ -53,5 +53,26 @@ ${weapons.map((w) => `  ${JSON.stringify(w)},`).join("\n")}
 export const SETS = Object.fromEntries([
 ${sets.map((s) => `  ${JSON.stringify(s)},`).join("\n")}
 ].map(([id, name, key]) => [id, { name, key }]));
+`);
+// For reading artifacts from screenshots: their names, and every value the game can show.
+const { art } = JSON.parse(readFileSync(join(gi, "stats/src/allStat_gen.json"), "utf8")), SLOT = ["flower", "plume", "sands", "goblet", "circlet"], RARITIES = [3, 4, 5];
+const STAT = { hp: "HP", hp_: "HP%", atk: "ATK", atk_: "ATK%", def: "DEF", def_: "DEF%", critRate_: "CRIT Rate%", critDMG_: "CRIT DMG%", eleMas: "Elemental Mastery", enerRech_: "Energy Recharge%", heal_: "Healing Bonus%", physical_dmg_: "Physical DMG%", pyro_dmg_: "Elemental DMG%" };
+const shown = (key, v) => (key.endsWith("_") ? Math.round(v * 1000) / 10 : Math.round(v));
+const pieces = sets.map(([id, , k]) => { const p = names(`artifact_${k}_gen`).pieces; return [id, art.data[k].rarities.filter((r) => RARITIES.includes(r)), SLOT.map((s) => p[s]?.name || "")]; });
+const mains = RARITIES.map((r) => [r, Object.fromEntries(Object.entries(STAT).filter(([k]) => art.main[r][k]).map(([k, n]) => [n, art.main[r][k].map((v) => shown(k, v))]))]);
+// How many upgrades a substat's value takes at least. The corrections are values the game rounds in its own way.
+const subs = RARITIES.map((r) => [r, Object.fromEntries(Object.entries(art.subRoll[r]).map(([k, values]) => [STAT[k], Object.fromEntries([...Object.entries(values), ...Object.entries(art.subRollCorrection[r]?.[k] || {}).map(([from, to]) => [to, values[from] || values[to]])].map(([v, rolls]) => [Number(v), Math.min(...rolls.map((x) => x.length))]))]))]);
+writeFileSync(join(planner, "src/games/genshin/artifact-scan-data.js"), `${HEAD}/** [set, rarities, [names of the Flower, Plume, Sands, Goblet and Circlet]] */
+export const PIECES = [
+${pieces.map((p) => `  ${JSON.stringify(p)},`).join("\n")}
+];
+/** Main stats by rarity, for each level from 0. */
+export const MAINS = {
+${mains.map(([r, m]) => `  ${r}: ${JSON.stringify(m)},`).join("\n")}
+};
+/** Substats by rarity: { value: the fewest rolls that give it }. */
+export const SUBS = {
+${subs.map(([r, m]) => `  ${r}: ${JSON.stringify(m)},`).join("\n")}
+};
 `);
 console.log(people.length, "characters,", weapons.length, "weapons,", sets.length, "sets");

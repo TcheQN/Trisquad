@@ -31,15 +31,16 @@ export const GENSHIN = {
   estimateSquad: formulas.estimateSquad, formulas,
   weapons: { label: "weapon", plural: "weapons", rankName: (n) => `R${n}`, maxLevel: 90, icon: (w) => icons.cone(w), page: () => null, compare },
   copyGains, battlePass: BATTLE_PASS, importRoster, fetchSquads, findBest, teammates,
+  relicScan: { one: "artifact", many: "artifacts", where: "the artifacts in your bag", load: async () => (await import("./artifact-scan.js")).scanner },
   /** The words and stats of the artifact search, see ../../best-relics-ui.js. */
   best: {
-    one: "artifact", many: "artifacts", who: { free: "Theirs and those of characters outside my squads", all: "All my characters' artifacts" },
-    keep: "Energy Recharge", floor: ({ energy }) => ({ energy }), empty: "Read your characters' artifacts from HoYoLAB first.",
+    one: "artifact", many: "artifacts", who: { free: "Spare ones and those of characters outside my squads", all: "All my artifacts", spare: "Only spare artifacts" },
+    keep: "Energy Recharge", floor: ({ energy }) => ({ energy }), empty: "Read your characters' artifacts from HoYoLAB or add spare ones first.",
     helper: (name) => `${name} is in a squad for buffs, healing or shields rather than damage, so ranking their artifacts by damage would mislead you. Try this on your damage dealers.`,
     shown: (stats) => Object.keys(stats),
     text: (k, v) => (/^CRIT|Recharge$/.test(k) ? `${(v * 100).toFixed(1)}%` : Math.round(v).toLocaleString("en-US")),
     assumed: (name, others) => `${name} isn't in your squad, so this uses ${name}'s usual teammates, ${others.length > 1 ? `${others.slice(0, -1).join(", ")} and ` : ""}${others.at(-1)}. Put ${name} in your squad to use yours. ${UNSAVED}`,
-    note: "Set effects count with full stacks if the character can trigger them. HoYoLAB only lists artifacts that a character wears, so spare ones aren't in the search.",
+    note: "Set effects count with full stacks if the character can trigger them. HoYoLAB only lists artifacts that a character wears. Spare ones count once you add them from screenshots.",
   },
   // HoYoLAB is read by ./records.js, through ../../endgame-ui.js.
   importRecords: true,

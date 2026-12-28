@@ -25,7 +25,7 @@ const SQUAD = [
   { title: "Bring in your characters", at: "#roster .imports",
     text: "<p><b>Import from HoYoLAB</b> brings in everyone with their light cones and relics. The window that opens explains each step.</p><p>A <b>UID</b> import is quicker, but brings only the characters in your public showcase. You can also tick <b>Show characters I don't have</b> and add them by hand.</p>" },
   { title: "Pick an endgame mode", at: "#modes", act: (h) => h.click('#modes [data-id="pure-fiction"][data-action="mode"]'),
-    text: "<p>Each card shows the current cycle and the time left. Tick <b>Not done</b> when you finish one, and its reminders stop. A HoYoLAB import ticks finished modes for you.</p>" },
+    text: "<p>Each card shows the current cycle and the time left. Tick its box when you finish one, and its reminders stop. A HoYoLAB import ticks finished modes for you.</p>" },
   { title: "Check the enemies", at: "#encounter",
     text: "<p>Choose the stage at the top. Colored elements are the enemy's weaknesses. If one is wrong, press the element to correct it.</p><p>The stage's buffs and rules are at the bottom.</p>" },
   { title: "See what other players use", at: "#teams",

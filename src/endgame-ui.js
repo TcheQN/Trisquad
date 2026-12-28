@@ -36,17 +36,19 @@ export function createEndgame(ctx) {
       : s.left === null ? "end date not known" : `${timeLeft(s.left)} left`;
     const tone = s.phase !== "live" ? s.phase : s.alert === "urgent" ? "urgent" : "live";
     const dates = `${s.start ? `${when(s.start)} to ` : "Ends "}${s.end ? when(s.end) : "an unknown date"}`;
-    return `<div class="mode-foot ${s.done ? "done" : ""}"><label for="${id}"><input type="checkbox" id="${id}" data-eg="done" data-id="${esc(m.id)}" ${s.done ? "checked" : ""}>${s.done ? "Done" : "Not done"}</label>
-      ${r?.max ? `<span class="stars" title="From HoYoLAB">★ ${r.stars}/${r.max}${r.extra ? ` +${r.extra}` : ""}</span>` : ""}
+    return `<div class="mode-foot ${s.done ? "done" : ""}"><label for="${id}"><input type="checkbox" id="${id}" data-eg="done" data-id="${esc(m.id)}" ${s.done ? "checked" : ""}>${s.done ? "Done" : r?.max ? "Not done" : "Mark as done"}</label>
+      ${r?.rating !== undefined ? `<span class="stars" title="From HoYoLAB">${r.rating ? `${esc(r.rating)}, ${r.score.toLocaleString("en-US")} points` : "Not cleared"}</span>` : r?.max ? `<span class="stars" title="From HoYoLAB">★ ${r.stars}/${r.max}${r.extra ? ` +${r.extra}` : ""}</span>` : ""}
       <em class="${tone}" title="${esc(dates)}">${esc(left)}</em></div>`;
   }
 
   function alerts() {
     const now = game().modes.map((m) => ({ m, s: status(m) })).filter((x) => x.s.alert);
     const urgent = now.filter((x) => x.s.alert === "urgent").sort((a, b) => a.s.left - b.s.left);
-    const rest = now.filter((x) => x.s.alert === "open");
+    // Without a result, the planner can't know whether a mode was played.
+    const [rest, unknown] = [true, false].map((has) => now.filter((x) => x.s.alert === "open" && !!state.done[doneKey(state.gameId, x.m)]?.max === has));
     return urgent.map(({ m, s }) => `<p class="alert urgent" role="status"><b>${esc(m.name)}</b> ends in ${timeLeft(s.left)} and isn't marked done.</p>`).join("") +
       (rest.length ? `<p class="alert">Not done yet: ${rest.map((x) => esc(x.m.name)).join(", ")}.</p>` : "") +
+      (unknown.length ? `<p class="alert">No result for this cycle yet: ${unknown.map((x) => esc(x.m.name)).join(", ")}. Import from HoYoLAB, or mark what you've finished as done.</p>` : "") +
       (now.length ? "" : '<p class="alert ok">Every live mode is done.</p>');
   }
 
@@ -57,7 +59,7 @@ export function createEndgame(ctx) {
     const f = feed(), last = ctx.importedAt(), files = !!game().fetchCycles;
     root.innerHTML = `<div class="eg-alerts">${alerts()}
       ${LOCAL && files && f.pending ? `<p class="alert">Anomaly Arbitration may have a new cycle. The community data gives no dates for it, so check in game first. <button class="link" data-eg="pending">It's live, load it</button></p>` : ""}</div>
-      <div class="eg-actions">${game().noResults ? "" : `<button class="btn" data-action="hoyolab">${last ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>`}
+      <div class="eg-actions"><button class="btn" data-action="hoyolab">${last ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>
         ${LOCAL && files ? `<button class="btn ghost" data-eg="update" ${busy ? "disabled" : ""}>Check for new data</button>` : ""}</div>
       <p class="hint" id="eg-msg" role="status">${esc(message || [last && `Your results were last updated ${when(last)}.`, files && `Enemy data checked ${when(Math.max(f.checked || 0, game().shipped?.checked || 0))}.`].filter(Boolean).join(" "))}</p>`;
   }
@@ -88,35 +90,44 @@ export function createEndgame(ctx) {
     const clock = (own) => serverClock(own || server(), Date.now());
     let data = null;
     try { data = JSON.parse(text); } catch { /* Star Rail's reader says what is wrong */ }
-    if (isZenless(data)) return importZenless(data);
+    if (isZenless(data)) return importZenless(data, clock);
     return isGenshin(data) ? importGenshin(data, clock) : GAMES.hsr.importRecords(text, clock);
   }
 
-  /** Applies Genshin's records. The gacha planner counts the results too. */
-  function applyGenshin(r) {
-    const at = Date.now(), modes = game().cyclesFor(gameDay(r.server || server(), at));
+  /** Keeps the results of the open game's live cycles. The gacha planner counts them too. */
+  function keepResults(r, at) {
+    const modes = game().cyclesFor(gameDay(r.server || server(), at));
     for (const res of r.modes) {
       const m = modes.find((x) => x.id === res.id && x.cycle === res.cycle);
       if (!m) continue;
-      const key = doneKey("genshin", m), { stars, max, extra, earned, of } = res;
-      state.done[key] = { done: res.done || !!state.done[key]?.done, stars, max, extra, earned, of, at };
+      const key = doneKey(state.gameId, m), { stars, max, extra, earned, of, rating, score } = res;
+      state.done[key] = { done: res.done || !!state.done[key]?.done, stars, max, extra, earned, of, at, ...(score === undefined ? {} : { score }), ...(rating === undefined ? {} : { rating }) };
       if (Object.keys(res.teams).length) state.last[key] = res.teams;
     }
+  }
+  const count = (x, name) => `${x} ${name}${x === 1 ? "" : "s"}`;
+
+  /** Applies Genshin's records. */
+  function applyGenshin(r) {
+    const at = Date.now();
+    keepResults(r, at);
     ctx.addRoster(r.found.map((f) => ({ ...f, gear: mergeGear(state.roster[`genshin:${f.character.id}`]?.gear, f.gear) })), "genshin");
     const was = state.hoyo?.genshin || {};
     state.hoyo = { ...state.hoyo, genshin: { ...was, at, ...(r.found.length ? { avatars: at } : {}), bookmark: r.bookmark || was.bookmark || 0 } };
     save(); render();
-    const n = r.found.length, k = r.modes.length, count = (x, name) => `${x} ${name}${x === 1 ? "" : "s"}`;
+    const n = r.found.length, k = r.modes.length;
     return `Imported ${[n && count(n, "Genshin character"), k && `${count(k, "endgame result")}, which the gacha planner now counts`].filter(Boolean).join(" and ")}.${r.missing ? ` ${r.missing}` : ""}`;
   }
 
-  /** Applies Zenless agents. Someone whose own page wasn't opened keeps the gear they had. */
+  /** Applies Zenless agents and results. Someone whose own page wasn't opened keeps the gear they had. */
   function applyZenless(r) {
-    const at = Date.now(), was = state.hoyo?.zzz || {}, n = r.found.length, geared = r.found.filter((f) => f.gear).length;
+    const at = Date.now(), was = state.hoyo?.zzz || {}, n = r.found.length, geared = r.found.filter((f) => f.gear).length, k = r.modes.length;
+    keepResults(r, at);
     ctx.addRoster(r.found, "zzz");
-    state.hoyo = { ...state.hoyo, zzz: { ...was, at, ...(n ? { avatars: at } : {}), bookmark: r.bookmark || was.bookmark || 0 } };
+    state.hoyo = { ...state.hoyo, zzz: { ...was, at, ...(r.events ? { events: { at, list: r.events } } : {}), ...(n ? { avatars: at } : {}), bookmark: r.bookmark || was.bookmark || 0 } };
     save(); render();
-    return `Imported ${n} agent${n === 1 ? "" : "s"}, ${geared === n ? "with" : `${geared} of them with`} W-Engines and Drive Discs.${r.missing ? ` ${r.missing}` : ""}`;
+    const agents = n && `${count(n, "agent")}, ${geared === n ? "with" : `${geared} of them with`} W-Engines and Drive Discs`, results = k && `${count(k, "endgame result")}, which the gacha planner now counts`, events = r.events?.length && count(r.events.length, "event");
+    return `${[agents, results, events].filter(Boolean).map((x) => `Imported ${x}.`).join(" ")}${r.missing ? ` ${r.missing}` : ""}`;
   }
 
   /** Applies what readRecords returned, and says what was imported. */

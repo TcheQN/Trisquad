@@ -3,9 +3,11 @@
 import { createBattlePass } from "../battle-pass-ui.js";
 import { SERVERS, guessServer, serverOfUid, timeLeft } from "../endgame.js";
 import { img } from "../icons.js";
+import { HOME } from "../hoyolab-pages.js";
 import { getUid, setUid } from "../uids.js";
 import { byMonth, byPity, columns, watch } from "./charts.js";
 import { endgame, readRecords } from "./endgame.js";
+import { withEvents } from "./events.js";
 import { gainFor, gainText, noGain } from "./gains.js";
 import { command, isCopied, readCopied, script } from "./game-link.js";
 import { fetchStarDb, readFile, summarize } from "./history.js";
@@ -26,7 +28,17 @@ const squadServer = () => squadData().server || serverOfUid(getUid("hsr"));
 
 export function createPage({ root, game, esc }) {
   const battlePass = createBattlePass({ root: () => root.querySelector("#gp-pass"), game, esc, saved: squadData });
-  const data = () => DATA[game().id];
+  let live = null;
+  /** The game's banners and rules, with the player's own events when they were imported. */
+  function data() {
+    const id = game().id;
+    if (live?.id !== id) {
+      live = { id, data: withEvents(DATA[id], squadData().hoyo?.[id]?.events, server(), HOME[id]) };
+      // The page draws in one go, so this is read once each time.
+      queueMicrotask(() => { live = null; });
+    }
+    return live.data;
+  }
   const top = () => data().top || "5-star";
   const mine = () => saved(game().id);
   const server = () => store.server || squadServer() || guessServer(-new Date().getTimezoneOffset() / 60);
@@ -231,10 +243,10 @@ export function createPage({ root, game, esc }) {
         : game().modes?.some((x) => inc.modes.some((m) => m.record === x.id)) ? "What's left comes from the battle records you import from HoYoLAB, so import again after you play. Records show what you've earned, not what you've claimed. If you haven't claimed some in game yet, add it to Left this cycle." : "The planner can't read your results for this game yet, so set what's left yourself."}</p>
       ${modes().map(modeRow).join("")}
       ${inc.noModes ? `<p class="hint">${esc(inc.noModes)}</p>` : ""}
-      ${live ? `<h3>Still to collect in ${esc(inc.version)}</h3><p class="hint">Tick what you haven't collected yet. If you've collected part of it, set how much is left.</p>
+      ${live ? `<h3>Still to collect in ${esc(inc.version)}</h3><p class="hint">Tick what you haven't collected yet. If you've collected part of it, set how much is left.</p>${d.events ? `<p class="hint">${d.events.open ? "Events are ticked for you, with what's left in each" : "You've collected everything from the listed events"}, as HoYoLAB showed on ${date(d.events.at)}. ${d.events.open && d.events.done ? `${d.events.done} more ${d.events.done === 1 ? "is" : "are"} fully collected. ` : ""}Import again after you play. An event that isn't listed there yet isn't counted.</p>` : ""}
         ${inc.oneOff.filter((o) => !o.until || moment(o.until, server()) > Date.now()).map((o) => {
           const on = s.oneOff[o.id] ?? o.on, left = remaining(o, s.left);
-          return `<div class="gp-one">${check(`gp-o-${o.id}`, `${o.label}: ${amount(o)}`, on, `data-gp="oneOff" data-id="${o.id}"`)}
+          return `<div class="gp-one">${check(`gp-o-${o.id}`, `${o.label}: ${amount(o)}${o.live ? " left" : ""}${o.live && o.until ? `, until ${date(moment(o.until, server()))}` : ""}`, on, `data-gp="oneOff" data-id="${o.id}"`)}
             <div class="gp-left" id="gp-l-${o.id}" ${on ? "" : "hidden"}>${[["jade", d.money], ["passes", d.pass[1]]].filter(([k]) => o[k]).map(([k, unit]) =>
               `<label for="gp-l-${o.id}-${k}"><input id="gp-l-${o.id}-${k}" type="number" inputmode="numeric" min="0" max="${o[k]}" step="1" value="${left[k]}" data-gp="left" data-id="${o.id}" data-unit="${k}" aria-label="${esc(`${o.label}: ${unit} left`)}"> of ${num(o[k])} ${esc(unit)} left</label>`).join("")}</div></div>`;
         }).join("")}` : ""}

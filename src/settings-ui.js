@@ -32,7 +32,7 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
       <div class="who" id="who-${g.id}" role="status">${who(g.id)}</div>
       <p class="hint" id="uid-${g.id}-msg" role="status">${getUid(g.id) ? "Saved" : "None saved"}</p></div>
       <ul class="froms">${SOURCES.filter((x) => x.gameId === g.id).map((x) => `<li id="from-${x.id}">${from(x)}</li>`).join("")}
-        <li><span class="mark ${hoyolabState(g.id).last ? "applies" : "hint"}" aria-hidden="true">${hoyolabState(g.id).last ? "✓" : "○"}</span><div><b>HoYoLAB</b><span>${g.id === "zzz" ? "All your agents, with W-Engines and Drive Discs." : "All your characters, and your endgame results."} It needs your sign-in there, so you press a bookmark on its page and send or paste the data here.</span>
+        <li><span class="mark ${hoyolabState(g.id).last ? "applies" : "hint"}" aria-hidden="true">${hoyolabState(g.id).last ? "✓" : "○"}</span><div><b>HoYoLAB</b><span>${g.id === "zzz" ? "All your agents, with W-Engines and Drive Discs, and your endgame results." : "All your characters, and your endgame results."} It needs your sign-in there, so you press a bookmark on its page and send or paste the data here.</span>
           <p class="links">${away(HOME[g.id], "Open HoYoLAB")} <button class="link" data-set="tab" data-id="hoyolab">See the steps and what's missing</button></p></div><button class="btn ghost" data-set="hoyo-paste">Paste</button></li></ul></section>`;
   const myUids = () => `<p>Saved once and used by every import.</p>
     <div class="row"><button class="btn" data-set="import-all">Import everything</button></div>
@@ -47,7 +47,7 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
         ${r.link ? away(r.link, esc(r.linkText)) : "<span></span>"}</li>`).join("")}</ul>`; };
     const hsr = hoyolabState("hsr"), genshin = hoyolabState("genshin"), zenless = hoyolabState("zzz");
     const rows = { hsr: one("Honkai: Star Rail", hsr, hoyolabStatus(hsr)), genshin: one("Genshin Impact", genshin, genshinStatus(genshin)), zzz: one("Zenless Zone Zero", zenless, zenlessStatus(zenless)) };
-    return `${[hsr, genshin, zenless].some((st) => oldBookmark(st.last, st.saved)) ? '<p class="alert">Your bookmark is an older one. Replace it with the one below to read Zenless too.</p>' : ""}
+    return `${[hsr, genshin, zenless].some((st) => oldBookmark(st.last, st.saved)) ? '<p class="alert">Your bookmark is an older one. Replace it with the one below to read everything.</p>' : ""}
       ${[state.gameId, ...Object.keys(rows).filter((id) => id !== state.gameId)].map((id) => rows[id]).join("")}
       <p class="hint">Open a page from here to look at it. To bring it in, press the bookmark there first.</p>`;
   }
@@ -56,8 +56,7 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
     <h3>Not available from HoYoLAB</h3><ul class="plain">
       <li>Relics nobody wears. <button class="link" data-set="relics">Add them from screenshots</button></li>
       <li>Light cones nobody wears. The planner has no way to add these yet.</li>
-      <li>Warp history and pity. They come from StarDB, under <button class="link" data-set="tab" data-id="uids">UIDs</button>.</li>
-      <li>Zenless Zone Zero's endgame results. HoYoLAB has them, but the planner doesn't read them yet. ${away(HOME.zzz, "Zenless Zone Zero page")}</li></ul>`;
+      <li>Warp history and pity. They come from StarDB, under <button class="link" data-set="tab" data-id="uids">UIDs</button>.</li></ul>`;
   const uids = () => `${tabs([["uids", "UIDs"], ["hoyolab", "HoYoLAB"]], uidTab)}${uidTab === "hoyolab" ? hoyo() : myUids()}`;
   /** One source, with what its last import answered. */
   function from(x) {

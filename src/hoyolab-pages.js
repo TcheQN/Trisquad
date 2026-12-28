@@ -25,7 +25,13 @@ const ZENLESS = "https://act.hoyolab.com/app/zzz-game-record/index.html";
  * addresses are in the site's own code, read 2026-12-27, and both need `?role_id=…&server=…`
  * after them, which the bookmark adds from the page itself.
  */
-export const ZENLESS_PAGES = [{ key: "avatars", name: "Agents", hash: "#/zzz/roles/all", each: "#/zzz/roles/{id}/detail" }];
+export const ZENLESS_PAGES = [
+  { key: "avatars", name: "Agents", hash: "#/zzz/roles/all", each: "#/zzz/roles/{id}/detail" },
+  { key: "shiyu", name: "Shiyu Defense", hash: "#/zzz/challenge/all", mode: "shiyu-defense" },
+  { key: "assault", name: "Deadly Assault", hash: "#/zzz/memory", mode: "deadly-assault" },
+  // On the page the records open on, which loads them before the bookmark is pressed. So it comes last.
+  { key: "events", name: "Events", hash: "#/zzz" },
+];
 /** Every game the bookmark reads. `first` is the page its records open on. */
 export const SITES = [
   { id: "hsr", name: "Star Rail", records: RECORDS, first: "#/hsr", pages: PAGES },
@@ -42,4 +48,4 @@ export const HOME = {
 };
 
 /** Raised when the bookmark changes enough that people need to make it again. */
-export const BOOKMARK = 7;
+export const BOOKMARK = 8;

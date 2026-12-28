@@ -52,8 +52,8 @@ export const ZENLESS = {
     note: "Set effects count as active, with full stacks. HoYoLAB only lists Drive Discs that an agent wears, so spare ones aren't in the search.",
   },
   weapons: { label: "W-Engine", plural: "W-Engines", rankName: (n) => `P${n}`, maxLevel: 60, icon: (w) => icons.cone(w), page: () => null, compare },
-  // HoYoLAB is read by ./records.js, through ../../endgame-ui.js. It brings agents and no endgame results.
-  importRecords: true, noResults: true,
+  // HoYoLAB is read by ./records.js, through ../../endgame-ui.js. It brings agents and endgame results.
+  importRecords: true,
   defaults: { level: 60, eidolon: 0 },
   squadSize: 3,
   enemyLevel: 70, fullLevel: 60,

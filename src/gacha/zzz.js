@@ -64,16 +64,17 @@ export const ZZZ = {
     ],
     modesWere: 3240,
     modes: [
-      { id: "shiyu", name: "Shiyu Defense", src: "farming", reset: "2026-09-18", every: 14, jade: 780 },
-      { id: "assault", name: "Deadly Assault", src: "farming", reset: "2026-09-11", every: 14, jade: 300 },
+      { id: "shiyu", record: "shiyu-defense", name: "Shiyu Defense", src: "farming", reset: "2026-09-18", every: 14, jade: 780 },
+      { id: "assault", record: "deadly-assault", name: "Deadly Assault", src: "farming", reset: "2026-09-11", every: 14, jade: 300 },
     ],
     version: "3.4",
+    // `event`: goes once the player's own events are imported, see events.js.
     oneOff: [
       { id: "34-tapes", label: "Login tapes", src: "timesaver", passes: 10 },
       { id: "34-gifts", label: "Thank-you gifts and check-ins", src: "u7buy", jade: 2320 },
-      { id: "34-dreamscape", label: "Dreamscape: No Return event", src: "u7buy", jade: 800 },
-      { id: "34-hotspot", label: "Hotspot Chase event", src: "u7buy", jade: 360 },
-      { id: "34-small", label: "Four smaller events", src: "u7buy", note: "Four events at 300 each.", jade: 1200 },
+      { id: "34-dreamscape", label: "Dreamscape: No Return event", src: "u7buy", event: true, jade: 800 },
+      { id: "34-hotspot", label: "Hotspot Chase event", src: "u7buy", event: true, jade: 360 },
+      { id: "34-small", label: "Four smaller events", src: "u7buy", event: true, note: "Four events at 300 each.", jade: 1200 },
       { id: "34-mail", label: "Maintenance and bug-fix mail", src: "timesaver", jade: 600 },
       { id: "34-trials", label: "Agent trials and training", src: "u7buy", jade: 100 },
       { id: "34-codes", label: "3.5 livestream codes, from Dec 30", src: "u7buy", note: "The source gives 300 for the last codes. The new ones aren't out yet.", jade: 300, from: "2026-12-30T11:30Z", on: true },

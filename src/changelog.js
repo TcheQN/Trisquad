@@ -6,6 +6,15 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Zenless endgame results and events",
+    items: [
+      "**Shiyu Defense and Deadly Assault results come in from HoYoLAB,** with your rank, points, stars and the squads you used. Make the bookmark again first. The gacha planner then counts only the Polychrome you haven't earned yet.",
+      "**No more false reminders.** Without a result for the current cycle, the planner now says so, and no longer says that you haven't done a mode.",
+      "**Zenless events count with your real numbers.** The import also reads each event, how much Polychrome it gives and how much you've collected. The gacha planner uses that instead of an estimate.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Damage for Sunbringer, Kafka and Robin",
     items: [
       "**Sunbringer, Kafka and Robin now have damage formulas,** so they count in the damage table, the W-Engine comparison and the Mindscape list. The Drive Disc search works for Sunbringer and Kafka.",

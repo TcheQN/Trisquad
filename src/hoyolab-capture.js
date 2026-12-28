@@ -85,7 +85,35 @@ export function capture(planner, sites, version) {
     return whose;
   }
   const value = (p) => pick(p || {}, ["property_id", "base", "level"]);
+  // The answers also hold the player's name, so only named parts are kept.
+  const when = (t) => (t && typeof t === "object" ? pick(t, ["year", "month", "day", "hour", "minute"]) : t);
+  const squad = (x) => ({ ...pick(x, ["star", "score", "rating"]), avatars: (x?.avatar_list || []).map((a) => pick(a, ["id"])) });
+  const boss = (x) => ({ ...squad(x), boss: x?.boss?.[0]?.name });
+  const ZENLESS = {
+    hadal_info_v2: (d) => {
+      // The mode's earlier form has other frontiers and no points, so it counts as nothing to read.
+      const v = (d.hadal_ver === "v2" && d.hadal_info_v2) || {};
+      out.records.shiyu = { start: when(v.hadal_begin_time), end: when(v.hadal_end_time), ...pick(v, ["begin_time", "end_time", "pass_fifth_floor"]), brief: pick(v.brief, ["score", "max_score", "rating"]),
+        fourth: pick(v.fourth_layer_detail, ["rating"]), rooms: (v.fitfh_layer_detail?.layer_challenge_info_list || []).map(squad) };
+    },
+    mem_detail_v2: (d) => { out.records.assault = { start: when(d.start_time), end: when(d.end_time), ...pick(d, ["has_data", "total_star", "total_score"]), list: (d.list || []).map(boss), hard: (d.hard_list || []).map(boss) }; },
+    // Only these pay Polychrome that the page counts. The site calls it monochrome.
+    activity_calendar: (d) => { out.records.events = (d.activity_list || []).map((e) => pick(e, ["activity_id", "name", "state", "monochrome_cnt", "monochrome_got_cnt", "start_ts", "end_ts"])); },
+  };
   function takeZenless(url, body) {
+    const mode = /\/zzz\/(?:hadal_)?(hadal_info_v2|mem_detail_v2|activity_calendar)(?:\?|$)/.exec(url);
+    if (mode) {
+      const query = new URL(url, location.href).searchParams;
+      // 2 is the previous cycle.
+      if (query.get("schedule_type") === "2") return;
+      let d;
+      try { d = (typeof body === "string" ? JSON.parse(body) : body)?.data; } catch { return; }
+      if (!d) return;
+      out.server = query.get("server") || query.get("region") || out.server;
+      ZENLESS[mode[1]](d);
+      draw();
+      return;
+    }
     const m = /\/zzz\/avatar\/(basic|info)(?:\?|$)/.exec(url);
     if (!m) return;
     let x = null;
@@ -140,7 +168,7 @@ export function capture(planner, sites, version) {
   const note = (url) => { if (zenless && !whose && /\/zzz\//.test(url)) whose = owner(new URL(url, location.href).searchParams); };
   /** How many answers this box waits for are on their way. */
   let loading = 0;
-  const wanted = (url) => /\/zzz\/avatar\/(basic|info)|\/genshin\/api\/(character\/|spiralAbyss|role_combat|hard_challenge)|\/hkrpg\/[\w/]*?(challenge|avatar\/info)/.test(url);
+  const wanted = (url) => /\/zzz\/(avatar\/(basic|info)|hadal_info_v2|hadal_mem_detail_v2|activity_calendar)|\/genshin\/api\/(character\/|spiralAbyss|role_combat|hard_challenge)|\/hkrpg\/[\w/]*?(challenge|avatar\/info)/.test(url);
   const started = () => { loading++; draw(); }, ended = () => { loading--; draw(); };
   const realFetch = window.fetch;
   if (right) window.fetch = async function (...args) {
@@ -289,7 +317,9 @@ export function capture(planner, sites, version) {
     const mine = () => going?.p === p;
     const open = () => {
       const to = p.hash + (zenless ? account() : "");
-      if (location.hash.split("?")[0] === p.hash) { location.hash = first; setTimeout(() => { if (mine()) location.hash = to; }, 700); }
+      // The first page loads again only after another one was open.
+      const home = p.hash === first;
+      if (location.hash.split("?")[0] === p.hash) { location.hash = home ? pages[0].hash + account() : first; setTimeout(() => { if (mine()) location.hash = to; }, home ? 3000 : 700); }
       else location.hash = to;
       slow = setTimeout(() => late(0), LONG);
     };
@@ -318,10 +348,10 @@ export function capture(planner, sites, version) {
   }
   function draw() {
     if (going && has(going.p)) { going = null; clearTimeout(slow); }
-    const at = here(), left = pages.filter((p) => !has(p)), to = left.includes(at) && !stuck ? at : left.find((p) => p !== at) || left[0];
+    const at = here(), left = pages.filter((p) => !has(p)), to = left.includes(at) && at.hash !== first && !stuck ? at : left.find((p) => p !== at) || left[0];
     help.textContent = !right ? "Your records are on another page. Pick a game, sign in there if it asks, then press this bookmark again on that page."
       : !left.length ? `Everything is ready. Send it to ${host}.`
-      : stuck && zenless ? "HoYoLAB didn't open your agents by itself. Open the list of all your agents on this page yourself. This box keeps watching and goes on when it has loaded."
+      : stuck && zenless && !out.avatars.length ? "HoYoLAB didn't open your agents by itself. Open the list of all your agents on this page yourself. This box keeps watching and goes on when it has loaded."
       : stuck ? "That page didn't load. Sign in if it asks. If it says too many requests, wait a few minutes before you try again."
       : `Open each page below. They tick off as they load. ${pages.length - left.length} of ${pages.length} done.`;
     list.replaceChildren(...(right ? pages : sites).map((p) => {

@@ -4,6 +4,7 @@ import { BOOKMARK, HOME, SITES, pageUrl } from "./hoyolab-pages.js";
 
 const HOYO_ORIGIN = "https://act.hoyolab.com";
 const WAIT = "#hoyolab-import";
+const names = (list) => new Intl.ListFormat("en").format(list);
 
 /** `ctx`: { read(text), apply(result) } from the endgame panel, and changed() after an import. */
 export function createImport({ read, apply, changed = () => {} }) {
@@ -13,10 +14,10 @@ export function createImport({ read, apply, changed = () => {} }) {
   const body = document.createElement("div");
   box.append(body);
   body.innerHTML = `
-    <p class="note">Brings in all your characters with stats, skill levels, light cones and relics, plus your endgame stars and squads. For Genshin it reads characters, Constellations, weapons and endgame results. For Zenless it reads agents, Mindscapes, W-Engines, Drive Discs and skills. You sign in on HoYoLAB itself, so this planner never sees your login.</p>
+    <p class="note">Brings in all your characters with stats, skill levels, light cones and relics, plus your endgame stars and squads. For Genshin it reads characters, Constellations, weapons and endgame results. For Zenless it reads agents, Mindscapes, W-Engines, Drive Discs, skills, endgame results and events. You sign in on HoYoLAB itself, so this planner never sees your login.</p>
     <ol class="hy-steps">
       <li><b>Once:</b> drag this to your bookmarks bar. <a class="btn ghost" id="hy-mark" href="#">Trisquad import</a>
-        <p class="hint">Ctrl+Shift+B shows the bar.${/Firefox\//.test(navigator.userAgent) ? " You can also right-click it and choose Bookmark Link." : ""} <b>Already have a bookmark from before?</b> Delete it and drag this one instead, because the old one can't read Zenless.</p></li>
+        <p class="hint">Ctrl+Shift+B shows the bar.${/Firefox\//.test(navigator.userAgent) ? " You can also right-click it and choose Bookmark Link." : ""} <b>Already have a bookmark from before?</b> Delete it and drag this one instead, because the old one can't read everything.</p></li>
       <li>Open your battle records on HoYoLAB, and sign in there if it asks: <a class="btn" href="${HOME.hsr}" target="_blank" rel="noopener">Star Rail</a> <a class="btn" href="${HOME.genshin}" target="_blank" rel="noopener">Genshin</a> <a class="btn" href="${HOME.zzz}" target="_blank" rel="noopener">Zenless</a> If the page was already open, reload it.</li>
       <li>Press the bookmark. A small box shows each page to open, with links. Press <b>Next</b> until all are ticked. For Genshin, also press <b>Read characters' artifacts</b>, and for Zenless <b>Read agents' gear</b>. Each game is a separate trip.</li>
       <li>Press <b>Send to planner</b>. Your data opens here, ready to confirm. It is copied too, so if nothing arrives, press this: <button class="btn ghost" data-hy="paste">Paste</button></li></ol>
@@ -57,10 +58,10 @@ export function createImport({ read, apply, changed = () => {} }) {
     try {
       const r = await read(text);
       if (mine !== turn) return;
-      const parts = [r.found.length && `${r.found.length} character${r.found.length === 1 ? "" : "s"}`, r.modes.length && `${r.modes.length} endgame result${r.modes.length === 1 ? "" : "s"}`].filter(Boolean);
+      const parts = [r.found.length && `${r.found.length} character${r.found.length === 1 ? "" : "s"}`, r.modes.length && `${r.modes.length} endgame result${r.modes.length === 1 ? "" : "s"}`, r.events?.length && `${r.events.length} event${r.events.length === 1 ? "" : "s"}`].filter(Boolean);
       if (!parts.length) { say(nothing(r.bookmark), "warn"); return; }
-      ready = r; button.disabled = false; button.textContent = `Import ${parts.join(" and ")}`;
-      say(`Found ${parts.join(" and ")}. Your roster changes only when you press the button.${r.bookmark && r.bookmark < BOOKMARK ? " This came from an older bookmark. Replace it with the one above." : ""}`, "applies");
+      ready = r; button.disabled = false; button.textContent = `Import ${names(parts)}`;
+      say(`Found ${names(parts)}. Your roster changes only when you press the button.${r.bookmark && r.bookmark < BOOKMARK ? " This came from an older bookmark. Replace it with the one above." : ""}`, "applies");
     } catch (err) { if (mine === turn) say(err.message || "That could not be read.", "warn"); }
   }
 

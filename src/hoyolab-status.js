@@ -51,12 +51,20 @@ export function genshinStatus({ people, modes, last, saved = {} }) {
   return rows;
 }
 
-/** The same rows for Zenless. Its endgame results aren't read. */
-export function zenlessStatus({ people, saved = {} }) {
+/** The same rows for Zenless. */
+export function zenlessStatus({ people, modes = [], last, saved = {} }) {
   const at = saved.avatars || null, n = at ? people.length : 0, link = pageUrl(ZENLESS_PAGES[0]), geared = at ? people.filter((p) => p.gear).length : 0, all = n > 0 && geared === n;
+  const results = modes.map((m) => {
+    const p = ZENLESS_PAGES.find((x) => x.mode === m.id), r = m.result, got = r?.max > 0, points = got && r.score ? `${r.score.toLocaleString("en-US")} points` : "";
+    const did = !got ? "" : m.id === "shiyu-defense" ? (r.rating ? `Fifth Frontier: ${r.rating}, ${points}` : "Fifth Frontier not cleared yet") : `${r.stars} of ${r.max} stars${r.extra ? `, plus ${r.extra} in Adversity` : ""}${points && `, ${points}`}`;
+    const paid = got && (Number.isFinite(r.earned) ? `${r.earned} of ${r.of} Polychrome earned` : "HoYoLAB doesn't show how much Polychrome that paid");
+    return { id: m.id, name: p.name, at: got ? r.at || last : null, tone: got ? "ok" : "none", text: got ? `${did}. ${paid}.` : "Not imported for the current cycle.", ...(got && r.done ? {} : { link: pageUrl(p), linkText: got ? "Open to update" : `Open ${p.name}` }) };
+  });
   return [
     { id: "characters", name: "Agents, levels and Mindscapes", tone: n ? "ok" : "none", text: n ? `${n} agent${n === 1 ? "" : "s"}.` : "Not imported yet.", at, ...(n ? {} : { link, linkText: "Open your agents" }) },
     { id: "gear", name: "W-Engines, Drive Discs and skills", tone: all ? "ok" : geared ? "part" : "none", text: geared ? `${all ? `All ${n}` : `${geared} of ${n}`} agents.${all ? "" : " Press Read agents' gear in the bookmark's box to get the rest."}` : "Not imported yet. Press Read agents' gear in the bookmark's box.", at: geared ? at : null, ...(all || !n ? {} : { link, linkText: "Open your agents" }) },
+    ...results,
+    { id: "events", name: "Events", tone: saved.events ? "ok" : "none", text: saved.events ? `${saved.events.list.length} with Polychrome, ${saved.events.list.filter((e) => e.got >= e.total).length} of them fully collected. The gacha planner counts what's left.` : "Not imported yet. They're the last page in the bookmark's box.", at: saved.events?.at || null },
   ];
 }
 

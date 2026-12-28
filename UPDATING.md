@@ -25,7 +25,7 @@ Do this when a game updates. Star Rail and Genshin Impact update about every six
    - For the cycle that is live, compare the effects with its page on [zenlesscodes.com](https://zenlesscodes.com/endgame/). The data can be older than what players get. Write corrections in `FIXES` in `cycles.js`, not in the generated file.
    - Once squads are listed at the address in `squads.js`, add them for the live cycle. Check that they are for this cycle's bosses.
    - Run `test/zenless-endgame.test.mjs` and `test/zenless-planner.test.mjs`.
-4. Update the damage engine as `vendor/genshin-optimizer/README.md` says, and add new agents to `rotations.js`.
+4. Update the damage engine as `vendor/genshin-optimizer/README.md` says, and add new agents to `rotations.js` and `teammates.js`. If that project doesn't have a new agent, W-Engine or set yet, the same page says how to add it from the game's own numbers.
 5. If a new W-Engine's effect needs an element, an Ether Veil, an Aftershock or one agent, add it to `NEEDS` in `rotations.js`. Add new agents with an Ether Veil or Aftershocks to the lists above it. Add W-Engines that need no searches to `FREE` in `w-engines.js`.
 
 Genshin Impact: a new artifact set whose effect not everyone can trigger needs a rule in `src/games/genshin/set-rules.js`. Add new characters to the lists there, and their usual teammates to `copy-gains.js`.

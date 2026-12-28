@@ -18,6 +18,16 @@ const SHEETS = `${root}/libs/zzz/formula/src/data/disc/sheets`, FIXES = {
   FreedomBlues: [["enemyDebuff,", "enemyDebuff, teamBuff,"], ["enemyDebuff.common.anomBuildupRes_.add(\n      cmpGE(discCount, 4, exSpecialHit.ifOn(-0.2))\n    )",
     "(['physical', 'fire', 'ice', 'electric', 'ether', 'wind'] as const).map((el) => teamBuff.combat.anomBuildup_[el].add(cmpGE(discCount, 4, exSpecialHit.ifOn(cmpEq(own.char.attribute, el, 0.2)))))"], ["cmpGE }", "cmpEq, cmpGE }"]],
 };
+// Agents, W-Engines and sets that Genshin Optimizer doesn't have yet, see zzz-new.mjs and zzz-new.ts.
+const NEW = JSON.parse(readFileSync(`${here}/zzz-new.json`, "utf8")), consts = `${root}/libs/zzz/consts/src`;
+const names = (o) => Object.keys(o).map((k) => `'${k}',`).join("");
+/** Adds to a list, right after the text that opens it. */
+const adding = (file, ...lists) => { let text = readFileSync(file, "utf8"); for (const [open, more] of lists) { if (text.split(open).length !== 2) throw new Error(`${file} changed: ${open}`); text = text.replace(open, open + more); } return text; };
+const ADDED = {
+  "character.ts": [["export const allCharacterKeys = [", names(NEW.char)], ["export const allFactionKeys = [", "'UnknownRealm',"]],
+  "wengine.ts": [["export const allWengineKeys = [", names(NEW.wengine)]],
+  "disc.ts": [["export const allDiscSetKeys = [", names(NEW.disc)], ["  Partial<Record<PandoStatKey, number>>\n> = {", Object.entries(NEW.disc).map(([k, v]) => `${k}: ${JSON.stringify(v)},`).join("")]],
+};
 function fixed(name) {
   let text = readFileSync(`${SHEETS}/${name}.ts`, "utf8");
   for (const [from, to] of FIXES[name]) { if (text.split(from).length !== 2) throw new Error(`${name} changed: ${from}`); text = text.replace(from, to); }
@@ -28,6 +38,8 @@ const plugin = { name: "genshin-optimizer", setup(b) {
   b.onResolve({ filter: /^go:/ }, ({ path }) => { const p = `${root}/${path.slice(3)}`; return { path: existsSync(`${p}.ts`) ? `${p}.ts` : `${p}/index.ts` }; });
   b.onResolve({ filter: /^@genshin-optimizer\// }, ({ path }) => (paths[path] ? { path: resolve(root, paths[path][0]) } : null));
   b.onLoad({ filter: new RegExp(`/disc/sheets/(${Object.keys(FIXES).join("|")})\\.ts$`) }, ({ path }) => ({ contents: fixed(path.split("/").at(-1).slice(0, -3)), loader: "ts", resolveDir: SHEETS }));
+  b.onLoad({ filter: /\/zzz\/consts\/src\/(character|wengine|disc)\.ts$/ }, ({ path }) => ({ contents: adding(path, ...ADDED[path.split("/").at(-1)]), loader: "ts", resolveDir: consts }));
+  b.onLoad({ filter: /\/allStat_gen\.json$/ }, ({ path }) => { if (!path.includes("/zzz/")) return null; const all = JSON.parse(readFileSync(path, "utf8")); for (const k of ["char", "wengine"]) for (const n in NEW[k]) if (all[k][n]) throw new Error(`Genshin Optimizer has ${n} now, so drop it here`); return { contents: JSON.stringify({ ...all, char: { ...all.char, ...NEW.char }, wengine: { ...all.wengine, ...NEW.wengine } }), loader: "json" }; });
   // Other packages only pack files or draw the page.
   b.onResolve({ filter: /^[@a-z]/ }, ({ kind, path }) => (kind === "entry-point" || path.startsWith("@genshin-optimizer/") ? null : { path: "stand-in", namespace: "stand-in", sideEffects: false }));
   b.onLoad({ filter: /.*/, namespace: "stand-in" }, () => ({ contents: "module.exports = new Proxy({}, { get: () => () => null });", loader: "js" }));

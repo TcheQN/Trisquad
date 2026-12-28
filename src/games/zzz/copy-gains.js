@@ -11,11 +11,6 @@ import { freeOf } from "./w-engines.js";
 const ENEMY = { level: 70, res: {}, weaknesses: [] };
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 const ENGINE = { name: "Genshin Optimizer (formulas)", url: "https://github.com/frzyc/genshin-optimizer" };
-// Prydwen's terms give a personal licence only, so its numbers must not be copied here.
-const prydwen = (slug) => ({ name: "Prydwen", url: `https://www.prydwen.gg/zenless/characters/${slug}` });
-/** Guides to link to for a W-Engine or agent without an estimate: the page of the agent it was made for. */
-const GUIDES = { 14160: prydwen("sunbringer"), 14166: prydwen("robin") };
-const unknown = (id, reason) => ({ reason, ...(GUIDES[id] && { source: GUIDES[id] }) });
 
 /** This game's saved agents, as { id: entry }. */
 function savedRoster() {
@@ -72,7 +67,7 @@ export async function copyGains({ kind, id, owned = 0, wearer, roster = savedRos
   const info = W_ENGINES[id];
   if (kind !== "weapon" || owned >= 5) return null;
   await formulas.load();
-  if (!info || !formulas.covers(id)) return unknown(id, "The damage formulas don't cover this W-Engine yet.");
+  if (!info || !formulas.covers(id)) return { reason: "The damage formulas don't cover this W-Engine yet." };
   const holds = (c) => c && String(roster[c.id]?.gear?.weapon?.id) === String(id), meant = CHARACTERS.find((c) => String(c.avatar) === String(wearer));
   const c = (owned && !holds(meant) && CHARACTERS.find(holds)) || meant;
   if (!c) return owned ? { reason: "None of your agents holds this W-Engine, so there is nothing to measure it with." } : null;

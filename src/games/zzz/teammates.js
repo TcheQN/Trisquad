@@ -9,20 +9,19 @@ import { listed } from "./squads.js";
 /**
  * Main damage dealer first. For agents who aren't here, the first squad in squads.js counts.
  * Picked by hand from the teammates that https://www.zzz-build.com/best-teams names for
- * each agent, read 2026-12-27, without the ones the formulas don't have yet. Remielle's
- * are who Prydwen's guide measures them with.
+ * each agent, read 2026-12-27. Remielle's are who Prydwen's guide measures them with.
  */
 const USUAL = {
   "anby": "grace anby rina", "anton": "anton koleda rina", "astra-yao": "cissia seed astra-yao", "banyue": "banyue dialyn lucia",
   "ben": "orphie-magus dialyn ben", "billy": "billy anby nicole", "caesar": "ye-shunguang caesar zhao", "cissia": "cissia seed astra-yao",
-  "claret": "claret norma rina", "corin": "corin dialyn sunna", "ellen": "ellen dialyn astra-yao", "evelyn": "evelyn norma astra-yao",
-  "grace": "grace velina yuzuha", "harumasa": "harumasa dialyn sunna", "hugo": "hugo lighter norma", "koleda": "anton koleda rina",
+  "corin": "corin dialyn sunna", "ellen": "ellen dialyn astra-yao", "evelyn": "evelyn norma astra-yao",
+  "grace": "grace velina yuzuha", "harumasa": "harumasa dialyn sunna", "hugo": "hugo lighter norma", "kafka": "kafka vivian yuzuha", "koleda": "sunbringer koleda robin",
   "lighter": "evelyn lighter astra-yao", "lucy": "ye-shunguang lucy zhao", "lycaon": "yidhari lycaon lucia", "manato": "manato dialyn lucia",
-  "nicole": "zhu-yuan dialyn nicole", "norma": "claret norma rina", "orphie-magus": "orphie-magus soldier-0-anby trigger", "pan-yinhu": "yixuan pan-yinhu lucia",
+  "nicole": "zhu-yuan dialyn nicole", "orphie-magus": "orphie-magus soldier-0-anby trigger", "pan-yinhu": "yixuan pan-yinhu lucia",
   "piper": "piper velina yuzuha", "pulchra": "starlight-billy pulchra lucia", "pyrois": "pyrois dialyn sunna", "qingyi": "cissia qingyi astra-yao",
-  "remielle": "promeia remielle velina", "rina": "claret norma rina", "roxy": "claret roxy rina", "seed": "seed cissia astra-yao",
+  "remielle": "promeia remielle velina", "rina": "claret norma rina", "seed": "seed cissia astra-yao",
   "seth": "jane burnice seth", "soldier-0-anby": "soldier-0-anby orphie-magus trigger", "soldier-11": "soldier-11 norma astra-yao", "soukaku": "miyabi soukaku yuzuha",
-  "trigger": "soldier-0-anby orphie-magus trigger", "vivian": "promeia remielle vivian", "yanagi": "yanagi remielle velina", "yidhari": "yidhari lycaon lucia",
+  "vivian": "promeia remielle vivian", "yanagi": "yanagi remielle velina", "yidhari": "yidhari lycaon lucia",
   "zhu-yuan": "zhu-yuan dialyn nicole",
 };
 /** An agent's usual squad, themselves included, as ids. */

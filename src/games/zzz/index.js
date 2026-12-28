@@ -57,7 +57,7 @@ export const ZENLESS = {
   defaults: { level: 60, eidolon: 0 },
   squadSize: 3,
   enemyLevel: 70, fullLevel: 60,
-  /** Three agents have no formulas yet. Their listed squads still count when suggesting one. */
+  /** A new agent may have no formulas yet. Their listed squads still count when suggesting one. */
   unrated: 0.8,
   /** Parts of the damage panel and the character card that only Star Rail has, or that work differently here. */
   noBreak: true, noCount: true, rankOnly: true,

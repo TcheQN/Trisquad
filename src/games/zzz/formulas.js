@@ -133,6 +133,8 @@ const upper = (el) => el[0].toUpperCase() + el.slice(1);
 const TICKS = { fire: 20, electric: 10, ether: 20, ice: 1, physical: 1, wind: 1 };
 /** One hit's multiplier, as the engine has it. */
 const MULTIPLIER = { fire: 0.5, electric: 1.25, ether: 0.625, ice: 5, physical: 7.13, wind: 12.5 };
+/** With Kafka, Disorder DMG gets this much of a Stun DMG Multiplier while the enemy isn't Stunned, by Core Skill level. */
+const KAFKA = [0.18, 0.2, 0.23, 0.26, 0.29, 0.32, 0.35];
 /** Buildup a boss takes, and 20% more for Physical. Each anomaly raises it by 2%, up to 10 times, so this is about the middle. */
 const THRESHOLD = 3000 * 1.1;
 /** The engine keeps an ability's buildup in hundredths of the game's number, except for Afterburn. */
@@ -142,7 +144,7 @@ const buildupOf = (name, value) => (name === "core_afterburn_anomBuildup" ? valu
  * What builds up and goes off in a rotation: { key: { Anomaly, Disorder, Vortex, Abloom } } in damage.
  * Anomalies use the stats of everyone who built them up, in proportion.
  */
-function anomalies(r, team, list, weigh, extra) {
+function anomalies(r, team, list, weigh, disorder, extra) {
   const built = {}, out = Object.fromEntries(team.map((x) => [x.key, {}])), add = (key, kind, n) => { if (n > 0) out[key][kind] = (out[key][kind] || 0) + n; };
   for (const x of team) for (const [name, times] of list[x.key]) {
     const h = r[x.key].hits[name], el = engine.agentData(x.key).attribute, of = h?.element || el;
@@ -158,12 +160,14 @@ function anomalies(r, team, list, weigh, extra) {
   // Each Windswept turns one other anomaly into a Vortex. Otherwise two kinds take turns and end each other in a Disorder.
   const vortex = wind && all ? Math.min(1, wind.times / all) : 0;
   const share = (g, x) => (g.by[x.key] || 0) / g.sum, strength = (x, of = "anomaly") => r[x.key][of] / MULTIPLIER[engine.agentData(x.key).attribute];
+  // Kafka's Discordant Echo keeps Shock going for 13 seconds with a Support or another Anomaly agent.
+  const longer = r.Kafka && team.some((x) => x.key !== "Kafka" && ["support", "anomaly"].includes(engine.agentData(x.key).specialty)), ticks = (el) => TICKS[el] * (longer && el === "electric" ? 1.3 : 1);
   for (const g of groups) for (const x of team) {
     const part = share(g, x), one = r[x.key];
     if (!part) continue;
     const blown = g === wind ? 0 : vortex, ends = g === wind || others.length < 2 ? 0 : Math.min(g.times, all - g.times) * (1 - vortex);
-    add(x.key, "Anomaly", weigh(one.anomaly * TICKS[g.el], one.stun) * part * g.times * (TICKS[g.el] > 1 ? 1 - blown : 1));
-    add(x.key, "Disorder", weigh(one.disorder, one.stun) * part * ends);
+    add(x.key, "Anomaly", weigh(one.anomaly * ticks(g.el), one.stun) * part * g.times * (TICKS[g.el] > 1 ? 1 - blown : 1));
+    add(x.key, "Disorder", disorder(one.disorder, one.stun) * part * ends);
     // Alice repeats 2.5% of a squad member's Physical Anomaly about ten times, and sets off two more Assaults herself.
     if (g.el === "physical" && r.Alice) {
       add("Alice", "Core Skill", weigh(one.anomaly, one.stun) * part * g.times * 0.25);
@@ -203,7 +207,9 @@ function totalize(x, name, h) {
   return { damage, more: chain ? 0 : (damage * h.times) / full };
 }
 
-const TYPES = { basic: "Basic Attack", dash: "Dash Attack", dodgeCounter: "Dodge Counter", special: "Special Attack", exSpecial: "EX Special Attack", chain: "Chain Attack", ult: "Ultimate", quickAssist: "Assists", assistFollowUp: "Assists", counterAssist: "Assists", defensiveAssist: "Assists", entrySkill: "Assists", aftershock: "Aftershock", maim: "Maim" };
+const TYPES = { basic: "Basic Attack", dash: "Dash Attack", dodgeCounter: "Dodge Counter", special: "Special Attack", exSpecial: "EX Special Attack", chain: "Chain Attack", ult: "Ultimate", quickAssist: "Assists", assistFollowUp: "Assists", counterAssist: "Assists", defensiveAssist: "Assists", entrySkill: "Assists", aftershock: "Aftershock", maim: "Maim", disorder: "Disorder" };
+/** Sunbringer's skills that leave the most Embermark. */
+const EMBERS = /GatheringBlades|DarknesssDemise|TorchOfEternalDay|^Ultimate/;
 /** Enemy DEF by level. It stops growing at level 60. */
 const defOf = (level) => { const n = within(level, 1, 60); return 1.2 * (0.1551 * n * n + 3.141 * n + 47.2039); };
 
@@ -241,8 +247,11 @@ function fightOf(members, target, team = {}, bonuses = []) {
     const list = Object.fromEntries(now.map((x) => [x.key, hitsOf(x.key, x.key === active)])), wanted = Object.fromEntries(now.map((x) => [x.key, new Set(list[x.key].map(([n]) => n))])), conds = condsOf(now, active, idle);
     const vortexes = now.some((x) => engine.agentData(x.key).attribute === "wind"), r = squad({ enemy, conds, vortexes, only: (key, name) => wanted[key].has(name) }, "");
     const weigh = (damage, stun, share = stunned) => damage * share + (damage / (stun || 1)) * (1 - share);
-    const extra = (key, name) => squad({ enemy, conds: [...conds, [key, key, name, 1]], only: () => false }, `${key} ${name}`), more = anomalies(r, now, list, weigh, extra);
-    return Object.fromEntries(now.map((x) => {
+    const kafka = now.find((x) => x.key === "Kafka"), disorder = (damage, stun) => weigh(damage, stun) + (kafka ? (damage / (stun || 1)) * (1 - stunned) * KAFKA[kafka.core] : 0);
+    const sun = now.find((x) => x.key === "Sunbringer"), from = (n) => (sun?.mindscape >= n ? 1 : 0);
+    let ember = 0;
+    const extra = (key, name) => squad({ enemy, conds: [...conds, [key, key, name, 1]], only: () => false }, `${key} ${name}`), more = anomalies(r, now, list, weigh, disorder, extra);
+    const rows = Object.fromEntries(now.map((x) => {
       const steps = {}, add = (name, damage) => { if (damage > 0) (steps[name] ||= { name, count: 1, damage: 0 }).damage += damage; };
       for (const [name, times] of list[x.key]) {
         let h = r[x.key].hits[name];
@@ -252,7 +261,9 @@ function fightOf(members, target, team = {}, bonuses = []) {
           h = { ...h, damage }; add("Totalize", extra * (stunner ? 1 : 0.5));
         }
         const chain = h.type === "chain", last = chain || h.type === "ult";
-        add(TYPES[h.type] || "Core Skill", weigh(h.damage, h.stun, last ? (stunner || chain ? 1 : 0.5) : stunned) * times * (chain && !stunner ? 0.5 : 1));
+        const dealt = (h.type === "disorder" ? disorder(h.damage, h.stun) : weigh(h.damage, h.stun, last ? (stunner || chain ? 1 : 0.5) : stunned)) * times * (chain && !stunner ? 0.5 : 1);
+        add(TYPES[h.type] || "Core Skill", dealt);
+        if (sun) ember += dealt * (h.type === "maim" ? 0.4 : x.key !== "Sunbringer" ? 0 : EMBERS.test(name) ? 0.6 : from(2) * 0.3);
       }
       // Sunna's Cat's Gaze hits with the stats of the agent on the field, about four times.
       if (x.key === active && now.some((y) => y.key === "Sunna")) {
@@ -263,6 +274,13 @@ function fightOf(members, target, team = {}, bonuses = []) {
       for (const [name, damage] of Object.entries(more.damage[x.key])) add(name, damage);
       return [x.key, { steps: Object.values(steps), stats: r[x.key].stats, sheet: r[x.key].initial, total: Object.values(steps).reduce((s, h) => s + h.damage, 0), procs: more.groups }];
     }));
+    if (ember) {
+      // Emberburst repeats part of the damage dealt. M6 repeats 80% of the bursts of one Ultimate, about half of them.
+      // M4's bonus comes once in three minutes, so it isn't counted.
+      const damage = ember * (1 + from(2) * 0.35) * (1 + from(6) * 0.4);
+      rows.Sunbringer.steps.push({ name: "Emberburst", count: 1, damage }); rows.Sunbringer.total += damage;
+    }
+    return rows;
   };
   return { outcome, known, active, inputs, at, all: (r) => Object.values(r).reduce((s, m) => s + m.total, 0) };
 }

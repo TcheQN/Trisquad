@@ -38,15 +38,14 @@ assert.ok(row(VISITOR).owner === "corin" && row(VISITOR).level === 40 && !row(VI
 assert.ok(r.rows.every((x) => W_ENGINES[x.id].specialty === "Attack" && x.idle <= x.change + 1e-9 && Number.isFinite(x.change)) && row(VISITOR).idle < row(VISITOR).change);
 assert.ok(r.rows.every((x, i) => !i || x.change <= r.rows[i - 1].change));
 assert.ok(/without teammates\./.test(r.basis));
-{ const x = await compare({ fight: fight(person("jane", null)) }); assert.ok(/Requiem Araneae/.test(x.assumes.at(-1)) && !x.rows.some((y) => y.id === "14165")); }
+{ const x = await compare({ fight: fight(person("jane", null)) }); assert.ok(x.rows.some((y) => y.id === "14165")); }
 // With teammates there is a number for the squad, and with nothing on, everything helps
 { const x = await compare({ fight: fight(person("sunna", null, 1), [person("ye-shunguang", null, 0)]) }); assert.equal(x.equipped, null); assert.ok(x.rows.find((y) => W_ENGINES[y.id].name === "Thoughtbop").teamChange > 0.1); }
 // Anomaly agents are compared by the squad's damage, and Remielle not at all alone
 { const mates = [person("promeia", null, 0), person("velina", null, 2)], x = await compare({ fight: { ...fight(person("remielle", null, 1), mates), assumed: true } }); assert.ok(x.basis.startsWith("The squad's damage") && x.basis.includes("usual teammates") && x.rows.every((y) => Number.isFinite(y.ownChange) && y.teamChange === undefined)); assert.equal(x.rows[0].name, "Ode of Resurrected Wings"); }
 assert.ok((await compare({ fight: fight(person("remielle", null)) })).reason);
 // What the formulas don't have gives a reason
-assert.ok((await compare({ fight: fight(person("ellen", { id: 14160, name: "Dragonfire Mirage", rank: 1, level: 60 })) })).reason.includes("Dragonfire Mirage"));
-assert.ok((await compare({ fight: fight(person("robin", null)) })).reason);
+assert.ok((await compare({ fight: fight(person("ellen", { id: 19999, name: "Not Yet Known", rank: 1, level: 60 })) })).reason.includes("Not Yet Known"));
 
 /* Effects that only some agents can set off */
 for (const [weapon, list] of Object.entries(NEEDS)) for (const [name, needs] of Object.entries(list)) {
@@ -63,7 +62,7 @@ assert.deepEqual(m.rows.map((x) => x.copies), [3, 4, 5, 6, 7]);
 { const { others } = teammates("ellen", (id, slot) => ({ ...CHARACTERS.find((c) => c.id === id), level: 60, eidolon: 0, slot })), at = (eidolon) => damage({ ...ellen, eidolon }, others); assert.ok(m.basis.includes("with Dialyn and Astra Yao") && others.every((o) => o.gear.weapon.id)); near(m.rows[4].change, at(6) / at(1) - 1, "M6 over M1"); }
 assert.ok(m.rows.every((x) => !("step" in x) || x.notes.length === 1));
 assert.equal(await gains("character", number("ellen"), 7), null);
-assert.ok((await gains("character", number("robin"), 1)).reason && (await gains("character", 9999, 1)).reason);
+assert.ok((await gains("character", 9999, 1)).reason);
 // A support is measured with the player's damage dealer
 { const x = await gains("character", number("soukaku"), 1, { ellen: saved(CANNON) }); assert.ok(x.basis.includes("with Ellen") && x.rows.some((y) => y.teamChange > 0)); }
 { const x = await gains("weapon", VISITOR, 1, { ellen: saved({ id: 14119, name: "Deep Sea Visitor", rank: 1, level: 60 }) }, number("ellen")); assert.deepEqual(x.rows.map((y) => y.copies), [2, 3, 4, 5]); assert.ok(x.equipped && x.rows[3].change > x.rows[0].change); }
@@ -85,6 +84,5 @@ const measure = (id, bag = {}, weapon = CANNON) => BATTLE_PASS.measure({ id, wea
   const y = await measure("ellen", { [VISITOR]: 1 });
   assert.ok(y.equipped.name === "Deep Sea Visitor" && y.rows[0].gain < 0);
   assert.equal(await measure("ellen", { 14001: 5 }), null);
-  assert.ok((await measure("robin", {}, null)).reason);
 }
 console.log("all Zenless gain checks passed");

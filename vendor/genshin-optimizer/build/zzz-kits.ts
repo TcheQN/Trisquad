@@ -11,17 +11,17 @@ import { isStunned } from 'go:libs/zzz/formula/src/data/common/enemy'
 
 type Any = any
 const { char, initial } = own
-const o = ownBuff.combat as Any, t = teamBuff.combat as Any, e = enemyDebuff.common as Any
+export const o = ownBuff.combat as Any, t = teamBuff.combat as Any, e = enemyDebuff.common as Any
 /** A value for each level of the Core Skill, from none to F, in percent unless it's a flat stat. */
-const core = (list: number[]) => percent(subscript(char.core, list.map((n) => n / 100)))
-const coreFlat = (list: number[]) => subscript(char.core, list)
-const m = (n: number, value: Any) => cmpGE(char.mindscape, n, value)
-const pc = (n: number) => percent(n / 100)
+export const core = (list: number[]) => percent(subscript(char.core, list.map((n) => n / 100)))
+export const coreFlat = (list: number[]) => subscript(char.core, list)
+export const m = (n: number, value: Any) => cmpGE(char.mindscape, n, value)
+export const pc = (n: number) => percent(n / 100)
 /** What a stat has above a threshold. */
-const over = (stat: Any, from: number) => max(0, sum(stat, -from))
+export const over = (stat: Any, from: number) => max(0, sum(stat, -from))
 
 /** An Additional Ability: another squad member has one of these specialties, or shares the faction or attribute. */
-function squad(key: string, { is = [] as string[], faction = false, attribute = false }) {
+export function squad(key: string, { is = [] as string[], faction = false, attribute = false }) {
   const d = (allStats.char as Any)[key], counts: Any[] = is.map((s) => (team.common.count as Any).withSpecialty(s))
   let self = is.includes(d.specialty) ? 1 : 0
   if (faction) { counts.push((team.common.count as Any).withFaction(d.faction)); self++ }
@@ -29,7 +29,7 @@ function squad(key: string, { is = [] as string[], faction = false, attribute = 
   return (value: Any) => cmpGE(sum(...counts), self + 1, value)
 }
 /** Buffs for one hit only. */
-const onHit = (names: string[], entry: Any) => names.map((name) => ({ tag: { ...entry.tag, name }, value: entry.value }))
+export const onHit = (names: string[], entry: Any) => names.map((name) => ({ tag: { ...entry.tag, name }, value: entry.value }))
 
 const kits: Record<string, () => Any[]> = {
   Aria: () => [

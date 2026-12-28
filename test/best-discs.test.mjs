@@ -47,7 +47,7 @@ for (const id of ["ellen", "jane", "yixuan"]) {
   }
 }
 assert.equal(relicBench(person("lycaon"), [], target).ranks, false, "a Stun agent isn't there for damage");
-assert.equal(relicBench(person("robin"), [], target), null);
+assert.equal(relicBench({ ...person("ellen"), id: "nobody", avatar: 9999 }, [], target), null);
 assert.equal(await findBest({ bench: relicBench(person("ellen"), [], target), pool: [] }), null);
 // Remielle strengthens the squad's anomalies, so the guides' discs win with teammates, and there is no ranking alone
 {
@@ -56,12 +56,12 @@ assert.equal(await findBest({ bench: relicBench(person("ellen"), [], target), po
   const fast = relicBench(dressed(member), others, target), P = ["Anomaly Proficiency", "92"], A = ["ATK", "30%"], C = ["CRIT DMG", "48%"];
   const mix = (four, two, fourth) => fast.score(relicsFor([["HP", "2200"], ["ATK", "316"], ["DEF", "184"], fourth, A, A].map((main, i) => ({ slot: i + 1, set: idOf(i < 4 ? four : two), main, subs: [["ATK", "6%"], ["CRIT Rate", "4.8%"]] })))).combo;
   const guide = mix("Feathered Fate", "Chaos Jazz", P);
-  for (const four of Object.values(SETS).map((s) => s.name).filter((n) => n !== "Feathered Fate" && n !== "Monument of the Star" && n !== "Bloodwing Nocturne")) assert.ok(guide > mix(four, "Feathered Fate", P), `Feathered Fate beats ${four}`);
+  for (const four of Object.values(SETS).map((s) => s.name).filter((n) => n !== "Feathered Fate")) assert.ok(guide > mix(four, "Feathered Fate", P), `Feathered Fate beats ${four}`);
   assert.ok(guide > mix("Woodpecker Electro", "Branch & Blade Song", C) * 1.05);
   assert.ok(fast.whole && !fast.alone && relicBench(as("remielle"), [], target).alone && !relicBench(as("vivian"), [], target).alone);
 }
 // Everyone's usual squad is three people the game has, with them in it
-for (const c of CHARACTERS) { const ids = usual(c.id); if (c.id !== "kafka") assert.ok(ids.includes(c.id) && new Set(ids).size === 3 && ids.every((id) => CHARACTERS.some((x) => x.id === id)), c.id); }
+for (const c of CHARACTERS) { const ids = usual(c.id); assert.ok(ids.includes(c.id) && new Set(ids).size === 3 && ids.every((id) => CHARACTERS.some((x) => x.id === id)), c.id); }
 // The strongest discs are just below the floor, and only the worn ones keep it
 {
   const weak = [1, 2, 3, 4, 5, 6].map((slot) => ({ slot, engine: { set: null, stats: { enerRegen: 0.01 } } })), good = weak.map((r) => ({ slot: r.slot, engine: { set: null, stats: { atk: 200 } } }));
@@ -70,7 +70,7 @@ for (const c of CHARACTERS) { const ids = usual(c.id); if (c.id !== "kafka") ass
   assert.ok(got && got.combo === 1000 && got.relics.every((r) => r.engine.stats.enerRegen), "keeps the worn ones");
 }
 // Only some slots filled, and a set the formulas don't have
-{ const some = [disc(1), disc(4), disc(5, [idOf("Monument of the Star")])], got = await findBest({ bench: relicBench(person("ellen"), [], target), pool: some }); assert.equal(some[2].engine.set, null); assert.equal(got.relics.length, 3); }
+{ const some = [disc(1), disc(4), disc(5, [39900])], got = await findBest({ bench: relicBench(person("ellen"), [], target), pool: some }); assert.ok(!some[2].engine.set); assert.equal(got.relics.length, 3); }
 // The stats on the card
 { const s = relicBench(person("ellen"), [], target).stats(engines(six())); assert.ok(s.HP > 9000 && !("Sheer Force" in s)); assert.deepEqual(["CRIT Rate", "Energy Regen", "ATK"].map((k) => ZENLESS.best.text(k, { "CRIT Rate": 0.052, "Energy Regen": 1.2, ATK: 2345.6 }[k])), ["5.2%", "1.20/s", "2,346"]); }
 console.log("all Drive Disc search checks passed");

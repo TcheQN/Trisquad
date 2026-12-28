@@ -82,10 +82,10 @@ Code: `src/best-relics-ui.js` (the card), `src/games/hsr/best-relics.js`, `src/g
 
 ## Zenless
 
-The damage engine is `vendor/genshin-optimizer/zenless-engine.js`, about 2 MB, from the same project as Genshin's. It loads the first time a squad needs it. Eleven newer agents are empty in that project, so their kits are the planner's own, in `vendor/genshin-optimizer/build/zzz-kits.ts`.
+The damage engine is `vendor/genshin-optimizer/zenless-engine.js`, about 2 MB, from the same project as Genshin's. It loads the first time a squad needs it. Eleven newer agents are empty in that project and three are missing, so their kits are the planner's own, in `zzz-kits.ts` and `zzz-new.ts` in `vendor/genshin-optimizer/build/`.
 
 - `src/games/zzz/rotations.js` holds a simplified round of about 40 seconds for each agent, and `formulas.js` turns it into damage. How often Attribute Anomalies, Disorder, Vortex and Abloom happen is worked out from the buildup, and is a rough guess.
-- Kafka, Robin and Sunbringer have no formulas yet, and some W-Engines and Drive Disc sets are missing too. The damage table and the W-Engine comparison name them.
+- Sunbringer's Emberburst, and what Kafka does to Shock and Disorder, depend on the whole squad's damage, so they are in `formulas.js`. If the formulas miss a new agent, W-Engine or set, the damage table and the W-Engine comparison name it.
 - Dates, bosses, weaknesses and effects of both endgame modes come from Nanoka's copy of the game's data. `node tools/update-zenless-endgame.mjs` writes them to `cycles-shipped.js`, often two weeks ahead, and the planner switches on the day. Damage bonuses (`bonuses.js`) and suggested squads (`squads.js`) are written by hand. The steps are in `UPDATING.md`. A cycle that isn't written down shows empty enemies.
 - Without a listed squad that fits, **Suggest a squad** tries teammates for the best damage dealers and keeps the mix with the most estimated damage. Code: `buildSquad` in `src/suggest.js`.
 - HoYoLAB brings every agent, but gear is on each agent's own page, so the bookmark opens one agent's page and presses the other agents' pictures there, one after another. Changing the address for each agent doesn't work: the site checks the account first and loads nothing between two agents. Endgame results aren't read. Code: `records.js`.

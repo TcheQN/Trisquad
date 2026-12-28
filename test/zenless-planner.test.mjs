@@ -10,7 +10,7 @@ import { buildSquad, suggestSquad } from "../src/suggest.js";
 
 const g = GAMES.zzz, ids = new Set(g.characters.map((c) => c.id)), known = (c) => Object.keys(ROTATIONS).some((k) => k.toLowerCase() === c.id.replaceAll("-", ""));
 assert.deepEqual(Object.keys(GAMES.genshin.words).filter((k) => !(k in g.words)), [], "the games have the same words");
-assert.deepEqual(g.characters.filter((c) => !known(c)).map((c) => c.id), ["kafka", "robin", "sunbringer"], "agents without a rotation");
+assert.deepEqual(g.characters.filter((c) => !known(c)).map((c) => c.id), [], "agents without a rotation");
 for (const c of g.characters) assert.ok(g.roles[g.roleOf(c)], c.id);
 assert.deepEqual(["miyabi", "burnice", "nicole", "qingyi", "sunbringer", "caesar"].map((id) => g.roleOf(g.characters.find((c) => c.id === id))), ["dps", "support", "support", "stun", "dps", "support"]);
 
@@ -53,9 +53,9 @@ assert.ok(one({ eidolon: 6 }) > bare * 1.1);
 const w = (id, name) => ({ gear: { weapon: { id, name, level: 60, rank: 1 }, relics: [] } });
 assert.ok(one(w(14119, "Deep Sea Visitor")) > bare * 1.2);
 // Gear the engine doesn't have is named, and an agent it doesn't have is marked
-const odd = g.estimateSquad([by("ellen", 0, w(14160, "Dragonfire Mirage")), by("robin", 1)], target).rows;
-assert.deepEqual([odd[0].missing, odd[0].assumed, odd[1].unknown, odd[1].total], [["Dragonfire Mirage"], true, true, 0]);
-assert.deepEqual(g.estimateSquad([by("robin")], target).rows.map((r) => r.unknown), [true]);
+const odd = g.estimateSquad([by("ellen", 0, w(19999, "Not Yet Known")), { ...by("robin", 1), id: "nobody", avatar: 9999 }], target).rows;
+assert.deepEqual([odd[0].missing, odd[0].assumed, odd[1].unknown, odd[1].total], [["Not Yet Known"], true, true, 0]);
+assert.deepEqual(g.estimateSquad([{ ...by("robin"), id: "nobody", avatar: 9999 }], target).rows.map((r) => r.unknown), [true]);
 
 // Teammates' buffs count, and a second element adds Disorder, Vortex and Abloom
 const row = (r, name) => r.rows.find((x) => x.name.includes(name)), has = (r, name) => row(r, name).steps.map((s) => s.name);
@@ -76,9 +76,20 @@ near(total("ellen", b("shiyu-sheer")).total, solo.ellen, "Sheer DMG only helps R
 assert.ok(total("jane", b("assault-kelim")).total < solo.jane && total("jane", b("assault-shadow")).total > total("jane", b("assault-shadow", { stacks: 1 })).total);
 for (const x of g.bonuses) assert.ok(total("jane burnice", [{ bonus: x, conditions: {} }]).total > 0, x.id);
 
+// The kits written for this planner: every hit keeps its own damage, and what one agent adds to the squad's hits is there
+{
+  const sun = g.estimateSquad(squad("sunbringer trigger robin"), target), kafka = g.estimateSquad(squad("kafka vivian yuzuha"), target), damage = (r, name, step) => row(r, name).steps.find((s) => s.name === step).damage;
+  const steps = row(sun, "Sunbringer").steps, others = steps.filter((s) => s.name !== "Emberburst");
+  assert.ok(new Set(others.map((s) => s.damage)).size === others.length);
+  // Emberburst repeats 60% of the main skills and 40% of Maim, so it is well below the rest
+  const share = damage(sun, "Sunbringer", "Emberburst") / others.reduce((n, s) => n + s.damage, 0); assert.ok(share > 0.1 && share < 0.6, `${share}`);
+  assert.ok(row(g.estimateSquad([by("sunbringer", 0, { eidolon: 2 }), ...squad("sunbringer trigger robin").slice(1)], target), "Sunbringer").steps.find((s) => s.name === "Emberburst").damage > damage(sun, "Sunbringer", "Emberburst") * 1.35);
+  assert.ok(damage(kafka, "Kafka", "Disorder") > 0);
+}
+
 // Suggestions: a squad whose damage isn't known stays in, and without a listed squad the best teammates are found
 const pool = (text) => text.split(" ").map((id) => { const c = g.characters.find((x) => x.id === id); return { id, role: g.roleOf(c), element: c.element, power: 1, ready: 1 }; }), weak = new Set(["Fire"]);
-const damageOf = (ids) => { const { rows } = g.estimateSquad(ids.map((id, i) => by(id, i)), target); return rows.some((r) => r.unknown) ? null : rows.reduce((t, r) => t + r.total, 0); };
+const damageOf = (ids) => { const { rows } = g.estimateSquad(ids.map((id, i) => by(id, i)), target); return ids.includes("sunbringer") || rows.some((r) => r.unknown) ? null : rows.reduce((t, r) => t + r.total, 0); };
 const lists = [["sunbringer trigger robin".split(" "), null, null], ["claret norma rina".split(" "), null, null]], all = pool("sunbringer trigger robin claret norma rina");
 assert.equal(suggestSquad({ pool: all, weak, teams: lists, damageOf, size: 3, unrated: 0.8 }).team, 0);
 assert.equal(suggestSquad({ pool: all, weak, teams: lists, damageOf, size: 3 }).team, 1);

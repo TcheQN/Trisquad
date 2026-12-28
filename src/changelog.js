@@ -6,6 +6,15 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Damage for Sunbringer, Kafka and Robin",
+    items: [
+      "**Sunbringer, Kafka and Robin now have damage formulas,** so they count in the damage table, the W-Engine comparison and the Mindscape list. The Drive Disc search works for Sunbringer and Kafka.",
+      "**Their W-Engines and two more Drive Disc sets count too:** Dragonfire Mirage, Requiem Araneae, Iridescent Starsong, Monument of the Star and Bloodwing Nocturne.",
+      "**Pyrois's damage is lower than before.** Two of their hits were each counted with the damage of both.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Best artifacts for Genshin",
     items: [
       "**Find the best artifacts for a character.** Their card tries the artifacts your characters wear and shows the mix with the most damage against the enemy you picked, and who wears each piece now. You can protect characters whose artifacts you never want to take.",

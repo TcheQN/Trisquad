@@ -1,16 +1,29 @@
 // What the planner needs from Genshin Optimizer for Zenless Zone Zero: a squad's
 // stats and the average damage, Daze and Anomaly Buildup of each hit.
-import { Calculator as Plain, calculation, compileTagMapValues, read } from '@genshin-optimizer/pando/engine'
+import { usedNames, usedQ } from '@genshin-optimizer/game-opt/engine'
+import { Calculator as Plain, calculation, compileTagMapKeys, compileTagMapValues, read } from '@genshin-optimizer/pando/engine'
 import { allCharacterKeys, allDiscSetKeys, allWengineKeys } from '@genshin-optimizer/zzz/consts'
 import { allStats } from '@genshin-optimizer/zzz/stats'
 import { Calculator } from 'go:libs/zzz/formula/src/calculator'
-import { data, keys } from 'go:libs/zzz/formula/src/data'
+import { data } from 'go:libs/zzz/formula/src/data'
+import { fixedTags, queryTypes } from 'go:libs/zzz/formula/src/data/util'
 import { conditionalEntries, enemy, enemyDebuff, own, ownBuff } from 'go:libs/zzz/formula/src/data/util'
-import { conditionals, formulas } from 'go:libs/zzz/formula/src/meta'
+import { conditionals as goConditionals, formulas as goFormulas } from 'go:libs/zzz/formula/src/meta'
 import { charTagMapNodeEntries, discTagMapNodeEntries, teamData, wengineTagMapNodeEntries, withMember } from 'go:libs/zzz/formula/src/util'
-import { EXTRA, WRITTEN, kitData } from './zzz-kits'
+import { EXTRA, WRITTEN, kitData as filled } from './zzz-kits'
+import { NEW_CONDITIONALS, NEW_EXTRA, newData } from './zzz-new'
 
 type Any = any
+const DAMAGE = ['standardDmg', 'sheerDmg', 'sharpDmg', 'dazeBuildup', 'anomBuildup']
+const kitData = [...(filled as Any[]), ...(newData as Any[])], extra: Any = { ...EXTRA, ...NEW_EXTRA }, conditionals: Any = { ...goConditionals, ...NEW_CONDITIONALS }
+/** What Genshin Optimizer's own list of formulas would say about agents it doesn't have: { agent: { hit: { tag } } }. */
+const formulas: Any = { ...goFormulas }
+for (const { tag, value } of newData as Any[]) if (tag.qt === 'listing' && tag.q === 'formulas' && value.op === 'tag' && value.tag.name) {
+  const all: Any = { ...value.tag, ...value.x[0]?.tag, sheet: tag.sheet }, list = (formulas[tag.sheet] ||= {})
+  list[DAMAGE.includes(all.q) ? `${all.name}:${all.q}` : all.name] = { tag: all }
+}
+// The project's own keys, made again here because they have to know the names of the planner's kits too.
+const keys = compileTagMapKeys([{ category: 'qt', values: queryTypes }, { category: 'q', values: usedQ }, undefined, ...Object.entries(fixedTags).map(([category, v]) => ({ category, values: new Set(v as Any) })), { category: 'name', values: usedNames }] as Any)
 const values = compileTagMapValues(keys, [...data, ...(kitData as Any)])
 const chars = allStats.char as Any
 
@@ -18,10 +31,10 @@ export const agents = allCharacterKeys as readonly string[]
 export const engines = allWengineKeys as readonly string[]
 export const sets = allDiscSetKeys as readonly string[]
 /** Agents whose kit isn't Genshin Optimizer's but this planner's, see zzz-kits.ts. */
-export const written = WRITTEN
+export const written = [...WRITTEN, ...Object.keys(NEW_EXTRA)]
 export const agentData = (key: string) => chars[key]
 /** The effects of an agent, W-Engine or disc set that come and go: { name: { type, max, list } }. */
-export const effects = (key: string) => (conditionals as Any)[key] || {}
+export const effects = (key: string) => conditionals[key] || {}
 
 const STATS = ['hp', 'atk', 'def', 'impact', 'crit_', 'crit_dmg_', 'enerRegen', 'anomProf', 'anomMas', 'pen_', 'sheerForce'] as const
 const { arithmetic, branching } = calculation as Any, defaultAccu = Calculator.prototype.defaultAccu as (tag: Any) => string
@@ -164,13 +177,13 @@ class Fast {
     throw new Error(`Unknown operation ${n.op}`)
   }
 }
-const DAMAGE = ['standardDmg', 'sheerDmg', 'sharpDmg', 'dazeBuildup', 'anomBuildup'], tagged: Any = {}
+const tagged: Any = {}
 /** What to read for each hit of an agent, with the extra hits of zzz-kits.ts. */
 function hitTags(key: string) {
   if (tagged[key]) return tagged[key]
   const out: Any = {}
-  for (const { tag } of Object.values<Any>((formulas as Any)[key])) if (DAMAGE.includes(tag.q) && !/(Dmg|daze|Buildup)Inst$/.test(tag.name)) (out[tag.name] ||= []).push(tag)
-  for (const h of EXTRA[key] || []) out[h.name] = [{ et: 'own', qt: 'formula', q: 'standardDmg', sheet: key, ...h }]
+  for (const { tag } of Object.values<Any>(formulas[key])) if (DAMAGE.includes(tag.q) && !/(Dmg|daze|Buildup)Inst$/.test(tag.name)) (out[tag.name] ||= []).push(tag)
+  for (const h of extra[key] || []) out[h.name] = [{ et: 'own', qt: 'formula', q: 'standardDmg', sheet: key, ...h }]
   return (tagged[key] = out)
 }
 
@@ -212,7 +225,7 @@ function measure(members: Any[], { enemy: foe, conds = [], vortexes = false, daz
         return { t, of: formula(t), times: get(own.dmg.mv_mult_.withTag(same as Any)), veil: get(own.final.veilVulnerabilityCap_.withTag(same as Any)), stun: get(own.dmg.stunned_mult_.withTag(same as Any)) }
       })])
     }
-    const own_ = (formulas as Any)[x.key], of = (name: string) => (own_[name] ? formula(own_[name].tag) : 0), vortex: Any = {}
+    const own_ = formulas[x.key], of = (name: string) => (own_[name] ? formula(own_[name].tag) : 0), vortex: Any = {}
     for (const name of Object.keys(own_)) if (name.startsWith('vortexDmgInst_') && vortexes) vortex[name.slice(14)] = of(name)
     const stats = (from: Any) => Object.fromEntries(STATS.map((k) => [k, get(from[k])]))
     return { key: x.key, stats: stats(own.final), stun: get(own.dmg.stunned_mult_.withTag({ attribute: d.attribute } as Any)), hits, vortex, sheer: of('sheerDmgInst'), standard: of('standardDmgInst'), anomaly: of('anomalyDmgInst'), abloom: of('abloomDmgInst'), anomalyBuff: get(own.final.buff_.withTag({ damageType1: 'anomaly' } as Any)),

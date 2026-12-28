@@ -1,0 +1,938 @@
+{
+ "version": "3.4",
+ "char": {
+  "Kafka": {
+   "id": "1651",
+   "rarity": "S",
+   "attribute": "electric",
+   "specialty": "anomaly",
+   "faction": "UnknownRealm",
+   "stats": {
+    "atk_base": 126,
+    "atk_growth": 7.586,
+    "def_base": 49,
+    "def_growth": 6.6882,
+    "hp_base": 626,
+    "hp_growth": 84.9779,
+    "anomMas": 112,
+    "anomProf": 114,
+    "impact": 86,
+    "enerRegen": 1.2
+   },
+   "promotionStats": [
+    {
+     "hp": 0,
+     "atk": 0,
+     "def": 0
+    },
+    {
+     "hp": 430,
+     "atk": 45,
+     "def": 34
+    },
+    {
+     "hp": 859,
+     "atk": 90,
+     "def": 68
+    },
+    {
+     "hp": 1289,
+     "atk": 134,
+     "def": 101
+    },
+    {
+     "hp": 1719,
+     "atk": 179,
+     "def": 135
+    },
+    {
+     "hp": 2149,
+     "atk": 224,
+     "def": 169
+    }
+   ],
+   "coreStats": [
+    {
+     "atk": 0,
+     "anomProf": 18
+    },
+    {
+     "atk": 25,
+     "anomProf": 18
+    },
+    {
+     "atk": 25,
+     "anomProf": 36
+    },
+    {
+     "atk": 50,
+     "anomProf": 36
+    },
+    {
+     "atk": 50,
+     "anomProf": 54
+    },
+    {
+     "atk": 75,
+     "anomProf": 54
+    }
+   ],
+   "skillParams": {
+    "basic": {
+     "BasicAttackTorture": [
+      {
+       "DamagePercentage": 0.701,
+       "DamagePercentageGrowth": 0.064,
+       "StunRatio": 0.386,
+       "StunRatioGrowth": 0.018,
+       "AttributeInfliction": 39.46
+      },
+      {
+       "DamagePercentage": 0.868,
+       "DamagePercentageGrowth": 0.079,
+       "StunRatio": 0.539,
+       "StunRatioGrowth": 0.025,
+       "AttributeInfliction": 52.83
+      },
+      {
+       "DamagePercentage": 1.569,
+       "DamagePercentageGrowth": 0.143,
+       "StunRatio": 0.925,
+       "StunRatioGrowth": 0.043,
+       "AttributeInfliction": 92.36
+      },
+      {
+       "DamagePercentage": 4.083,
+       "DamagePercentageGrowth": 0.372,
+       "StunRatio": 2.515,
+       "StunRatioGrowth": 0.115,
+       "AttributeInfliction": 247.38
+      }
+     ],
+     "BasicAttackDiscordantEcho": [
+      {
+       "DamagePercentage": 10.734,
+       "DamagePercentageGrowth": 0.976,
+       "StunRatio": 2.934,
+       "StunRatioGrowth": 0.134,
+       "AttributeInfliction": 392.7
+      }
+     ]
+    },
+    "dodge": {
+     "DashAttackPlunder": [
+      {
+       "DamagePercentage": 1.004,
+       "DamagePercentageGrowth": 0.092,
+       "StunRatio": 0.395,
+       "StunRatioGrowth": 0.018,
+       "AttributeInfliction": 35.84
+      }
+     ],
+     "DodgeCounterEphemeral": [
+      {
+       "DamagePercentage": 3.251,
+       "DamagePercentageGrowth": 0.296,
+       "StunRatio": 2.219,
+       "StunRatioGrowth": 0.101,
+       "AttributeInfliction": 101.7
+      }
+     ]
+    },
+    "special": {
+     "SpecialAttackNocturneHunt": [
+      {
+       "DamagePercentage": 0.327,
+       "DamagePercentageGrowth": 0.03,
+       "StunRatio": 0.257,
+       "StunRatioGrowth": 0.012,
+       "AttributeInfliction": 23.33
+      }
+     ],
+     "SpecialAttackNocturneHuntDelirium": [
+      {
+       "DamagePercentage": 1.027,
+       "DamagePercentageGrowth": 0.094,
+       "StunRatio": 0.565,
+       "StunRatioGrowth": 0.026,
+       "AttributeInfliction": 51.33
+      }
+     ],
+     "EXSpecialAttackNocturneHuntRecitative": [
+      {
+       "DamagePercentage": 4.19,
+       "DamagePercentageGrowth": 0.381,
+       "StunRatio": 1.799,
+       "StunRatioGrowth": 0.082,
+       "AttributeInfliction": 97.13
+      },
+      {
+       "DamagePercentage": 1.429,
+       "DamagePercentageGrowth": 0.13,
+       "StunRatio": 0.858,
+       "StunRatioGrowth": 0.039,
+       "AttributeInfliction": 54.06
+      }
+     ],
+     "EXSpecialAttackNocturneHuntAria": [
+      {
+       "DamagePercentage": 2.381,
+       "DamagePercentageGrowth": 0.217,
+       "StunRatio": 1.871,
+       "StunRatioGrowth": 0.086,
+       "AttributeInfliction": 179.2
+      },
+      {
+       "DamagePercentage": 1.394,
+       "DamagePercentageGrowth": 0.127,
+       "StunRatio": 1.095,
+       "StunRatioGrowth": 0.05,
+       "AttributeInfliction": 86.17
+      }
+     ]
+    },
+    "chain": {
+     "ChainAttackMoonlightConcerto": [
+      {
+       "DamagePercentage": 10.695,
+       "DamagePercentageGrowth": 0.973,
+       "StunRatio": 3.283,
+       "StunRatioGrowth": 0.15,
+       "AttributeInfliction": 763.86
+      }
+     ],
+     "UltimateRequiemForYesterday": [
+      {
+       "DamagePercentage": 19.951,
+       "DamagePercentageGrowth": 1.814,
+       "StunRatio": 1.541,
+       "StunRatioGrowth": 0.071,
+       "AttributeInfliction": 936
+      }
+     ]
+    },
+    "assist": {
+     "QuickAssistCaress": [
+      {
+       "DamagePercentage": 0.712,
+       "DamagePercentageGrowth": 0.065,
+       "StunRatio": 0.56,
+       "StunRatioGrowth": 0.026,
+       "AttributeInfliction": 50.85
+      }
+     ],
+     "DefensiveAssistDominance": [
+      {
+       "DamagePercentage": 0,
+       "DamagePercentageGrowth": 0,
+       "StunRatio": 2.476,
+       "StunRatioGrowth": 0.113,
+       "AttributeInfliction": 0
+      },
+      {
+       "DamagePercentage": 0,
+       "DamagePercentageGrowth": 0,
+       "StunRatio": 2.952,
+       "StunRatioGrowth": 0.135,
+       "AttributeInfliction": 0
+      },
+      {
+       "DamagePercentage": 0,
+       "DamagePercentageGrowth": 0,
+       "StunRatio": 1.192,
+       "StunRatioGrowth": 0.055,
+       "AttributeInfliction": 0
+      }
+     ],
+     "AssistFollowUpMonologue": [
+      {
+       "DamagePercentage": 4.332,
+       "DamagePercentageGrowth": 0.394,
+       "StunRatio": 2.943,
+       "StunRatioGrowth": 0.134,
+       "AttributeInfliction": 288.42
+      }
+     ]
+    }
+   }
+  },
+  "Robin": {
+   "id": "1661",
+   "rarity": "S",
+   "attribute": "ether",
+   "specialty": "defense",
+   "faction": "UnknownRealm",
+   "stats": {
+    "atk_base": 108,
+    "atk_growth": 6.3517,
+    "def_base": 57,
+    "def_growth": 7.6993,
+    "hp_base": 704,
+    "hp_growth": 95.5238,
+    "anomMas": 96,
+    "anomProf": 95,
+    "impact": 90,
+    "enerRegen": 1.2
+   },
+   "promotionStats": [
+    {
+     "hp": 0,
+     "atk": 0,
+     "def": 0
+    },
+    {
+     "hp": 483,
+     "atk": 39,
+     "def": 39
+    },
+    {
+     "hp": 966,
+     "atk": 77,
+     "def": 78
+    },
+    {
+     "hp": 1449,
+     "atk": 116,
+     "def": 117
+    },
+    {
+     "hp": 1932,
+     "atk": 154,
+     "def": 156
+    },
+    {
+     "hp": 2415,
+     "atk": 193,
+     "def": 195
+    }
+   ],
+   "coreStats": [
+    {
+     "hp_": 0.06,
+     "atk": 0
+    },
+    {
+     "hp_": 0.06,
+     "atk": 25
+    },
+    {
+     "hp_": 0.12,
+     "atk": 25
+    },
+    {
+     "hp_": 0.12,
+     "atk": 50
+    },
+    {
+     "hp_": 0.18,
+     "atk": 50
+    },
+    {
+     "hp_": 0.18,
+     "atk": 75
+    }
+   ],
+   "skillParams": {
+    "basic": {
+     "BasicAttackGentleNotes": [
+      {
+       "DamagePercentage": 0.375,
+       "DamagePercentageGrowth": 0.035,
+       "StunRatio": 0.239,
+       "StunRatioGrowth": 0.011,
+       "AttributeInfliction": 21.7
+      },
+      {
+       "DamagePercentage": 0.44,
+       "DamagePercentageGrowth": 0.04,
+       "StunRatio": 0.34,
+       "StunRatioGrowth": 0.016,
+       "AttributeInfliction": 30.84
+      },
+      {
+       "DamagePercentage": 1.152,
+       "DamagePercentageGrowth": 0.105,
+       "StunRatio": 0.928,
+       "StunRatioGrowth": 0.043,
+       "AttributeInfliction": 84.29
+      }
+     ]
+    },
+    "dodge": {
+     "DashAttackMusicalFeatherstep": [
+      {
+       "DamagePercentage": 1.261,
+       "DamagePercentageGrowth": 0.115,
+       "StunRatio": 0.496,
+       "StunRatioGrowth": 0.023,
+       "AttributeInfliction": 45
+      }
+     ],
+     "DodgeCounterTwinklingRhythm": [
+      {
+       "DamagePercentage": 3.312,
+       "DamagePercentageGrowth": 0.302,
+       "StunRatio": 2.256,
+       "StunRatioGrowth": 0.103,
+       "AttributeInfliction": 105.03
+      }
+     ]
+    },
+    "special": {
+     "SpecialAttackAllVoicesSingWithMe": [
+      {
+       "DamagePercentage": 1.692,
+       "DamagePercentageGrowth": 0.154,
+       "StunRatio": 1.33,
+       "StunRatioGrowth": 0.061,
+       "AttributeInfliction": 120.83
+      }
+     ],
+     "SpecialAttackSongsInHarmony": [
+      {
+       "DamagePercentage": 1.4,
+       "DamagePercentageGrowth": 0.128,
+       "StunRatio": 0.55,
+       "StunRatioGrowth": 0.025,
+       "AttributeInfliction": 50
+      }
+     ],
+     "EXSpecialAttackSeismicChorus": [
+      {
+       "DamagePercentage": 5.18,
+       "DamagePercentageGrowth": 0.471,
+       "StunRatio": 2.035,
+       "StunRatioGrowth": 0.093,
+       "AttributeInfliction": 185
+      }
+     ]
+    },
+    "chain": {
+     "ChainAttackBoomingBeat": [
+      {
+       "DamagePercentage": 6.893,
+       "DamagePercentageGrowth": 0.627,
+       "StunRatio": 1.027,
+       "StunRatioGrowth": 0.047,
+       "AttributeInfliction": 292.83
+      }
+     ],
+     "UltimateStellarConcerto": [
+      {
+       "DamagePercentage": 22.821,
+       "DamagePercentageGrowth": 2.075,
+       "StunRatio": 1.101,
+       "StunRatioGrowth": 0.051,
+       "AttributeInfliction": 100.03
+      }
+     ]
+    },
+    "assist": {
+     "EntrySkillMomentOfStarglow": [
+      {
+       "DamagePercentage": 14.84,
+       "DamagePercentageGrowth": 1.35,
+       "StunRatio": 1.76,
+       "StunRatioGrowth": 0.08,
+       "AttributeInfliction": 159.96
+      }
+     ],
+     "QuickAssistLastMinuteEntrance": [
+      {
+       "DamagePercentage": 0.374,
+       "DamagePercentageGrowth": 0.034,
+       "StunRatio": 0.294,
+       "StunRatioGrowth": 0.014,
+       "AttributeInfliction": 26.68
+      }
+     ],
+     "DefensiveAssistSoundwaveReverb": [
+      {
+       "DamagePercentage": 0,
+       "DamagePercentageGrowth": 0,
+       "StunRatio": 2.713,
+       "StunRatioGrowth": 0.124,
+       "AttributeInfliction": 0
+      },
+      {
+       "DamagePercentage": 0,
+       "DamagePercentageGrowth": 0,
+       "StunRatio": 3.428,
+       "StunRatioGrowth": 0.156,
+       "AttributeInfliction": 0
+      },
+      {
+       "DamagePercentage": 0,
+       "DamagePercentageGrowth": 0,
+       "StunRatio": 1.668,
+       "StunRatioGrowth": 0.076,
+       "AttributeInfliction": 0
+      }
+     ],
+     "AssistFollowUpShiningAid": [
+      {
+       "DamagePercentage": 4.593,
+       "DamagePercentageGrowth": 0.418,
+       "StunRatio": 3.133,
+       "StunRatioGrowth": 0.143,
+       "AttributeInfliction": 306.42
+      }
+     ],
+     "CounterAssistNeverendingHarmony": [
+      {
+       "DamagePercentage": 12.117,
+       "DamagePercentageGrowth": 1.102,
+       "StunRatio": 7.244,
+       "StunRatioGrowth": 0.33,
+       "AttributeInfliction": 705.23
+      }
+     ],
+     "AssistFollowUpPerfectRhythm": [
+      {
+       "DamagePercentage": 1.59,
+       "DamagePercentageGrowth": 0.145,
+       "StunRatio": 0.417,
+       "StunRatioGrowth": 0.019,
+       "AttributeInfliction": 0
+      }
+     ]
+    }
+   }
+  },
+  "Sunbringer": {
+   "id": "1601",
+   "rarity": "S",
+   "attribute": "fire",
+   "specialty": "armorer",
+   "faction": "RoscaeliferExternalStrategyDepartment",
+   "stats": {
+    "atk_base": 101,
+    "atk_growth": 5.8479,
+    "def_base": 35,
+    "def_growth": 4.8155,
+    "hp_base": 461,
+    "hp_growth": 62.5913,
+    "anomMas": 78,
+    "anomProf": 77,
+    "impact": 93,
+    "enerRegen": 0
+   },
+   "promotionStats": [
+    {
+     "hp": 0,
+     "atk": 0,
+     "def": 0
+    },
+    {
+     "hp": 317,
+     "atk": 36,
+     "def": 24
+    },
+    {
+     "hp": 633,
+     "atk": 72,
+     "def": 49
+    },
+    {
+     "hp": 950,
+     "atk": 108,
+     "def": 73
+    },
+    {
+     "hp": 1266,
+     "atk": 144,
+     "def": 97
+    },
+    {
+     "hp": 1583,
+     "atk": 180,
+     "def": 122
+    }
+   ],
+   "coreStats": [
+    {
+     "crit_": 0.048
+    },
+    {
+     "crit_": 0.096
+    },
+    {
+     "crit_": 0.144
+    },
+    {
+     "crit_": 0.192
+    },
+    {
+     "crit_": 0.24
+    },
+    {
+     "crit_": 0.288
+    }
+   ],
+   "skillParams": {
+    "basic": {
+     "BasicAttackThornbreak": [
+      {
+       "DamagePercentage": 0.831,
+       "DamagePercentageGrowth": 0.076,
+       "StunRatio": 0.564,
+       "StunRatioGrowth": 0.026,
+       "AttributeInfliction": 70
+      },
+      {
+       "DamagePercentage": 0.95,
+       "DamagePercentageGrowth": 0.087,
+       "StunRatio": 0.645,
+       "StunRatioGrowth": 0.03,
+       "AttributeInfliction": 79.99
+      },
+      {
+       "DamagePercentage": 1.702,
+       "DamagePercentageGrowth": 0.155,
+       "StunRatio": 1.155,
+       "StunRatioGrowth": 0.053,
+       "AttributeInfliction": 143.36
+      },
+      {
+       "DamagePercentage": 3.106,
+       "DamagePercentageGrowth": 0.283,
+       "StunRatio": 2.108,
+       "StunRatioGrowth": 0.096,
+       "AttributeInfliction": 261.63
+      },
+      {
+       "DamagePercentage": 0.805,
+       "DamagePercentageGrowth": 0.074,
+       "StunRatio": 0,
+       "StunRatioGrowth": 0,
+       "AttributeInfliction": 0
+      }
+     ],
+     "BasicAttackFlagbearer": [
+      {
+       "DamagePercentage": 0.535,
+       "DamagePercentageGrowth": 0.049,
+       "StunRatio": 0.363,
+       "StunRatioGrowth": 0.017,
+       "AttributeInfliction": 45.03
+      },
+      {
+       "DamagePercentage": 0.97,
+       "DamagePercentageGrowth": 0.089,
+       "StunRatio": 0.658,
+       "StunRatioGrowth": 0.03,
+       "AttributeInfliction": 81.69
+      },
+      {
+       "DamagePercentage": 1.247,
+       "DamagePercentageGrowth": 0.114,
+       "StunRatio": 0.846,
+       "StunRatioGrowth": 0.039,
+       "AttributeInfliction": 105
+      },
+      {
+       "DamagePercentage": 1.623,
+       "DamagePercentageGrowth": 0.148,
+       "StunRatio": 1.101,
+       "StunRatioGrowth": 0.051,
+       "AttributeInfliction": 136.66
+      }
+     ],
+     "BasicAttackFlagbearerGatheringBlades": [
+      {
+       "DamagePercentage": 9.806,
+       "DamagePercentageGrowth": 0.892,
+       "StunRatio": 3.814,
+       "StunRatioGrowth": 0.174,
+       "AttributeInfliction": 136.66
+      }
+     ],
+     "BasicAttackHurledLight": [
+      {
+       "DamagePercentage": 0.825,
+       "DamagePercentageGrowth": 0.075,
+       "StunRatio": 0.789,
+       "StunRatioGrowth": 0.036,
+       "AttributeInfliction": 71.66
+      }
+     ]
+    },
+    "dodge": {
+     "DashAttackVoidCleave": [
+      {
+       "DamagePercentage": 0.345,
+       "DamagePercentageGrowth": 0.032,
+       "StunRatio": 0.33,
+       "StunRatioGrowth": 0.015,
+       "AttributeInfliction": 29.98
+      }
+     ],
+     "DodgeCounterRisingEmbers": [
+      {
+       "DamagePercentage": 3.717,
+       "DamagePercentageGrowth": 0.338,
+       "StunRatio": 2.989,
+       "StunRatioGrowth": 0.136,
+       "AttributeInfliction": 171.7
+      }
+     ],
+     "DashAttackRealityReversal": [
+      {
+       "DamagePercentage": 0.365,
+       "DamagePercentageGrowth": 0.034,
+       "StunRatio": 0.349,
+       "StunRatioGrowth": 0.016,
+       "AttributeInfliction": 31.68
+      }
+     ],
+     "DodgeCounterFrostflameEdge": [
+      {
+       "DamagePercentage": 3.393,
+       "DamagePercentageGrowth": 0.309,
+       "StunRatio": 2.75,
+       "StunRatioGrowth": 0.125,
+       "AttributeInfliction": 150
+      }
+     ],
+     "DashAttackExpeditionShadowrealmAssault": [
+      {
+       "DamagePercentage": 1.303,
+       "DamagePercentageGrowth": 0.119,
+       "StunRatio": 1.247,
+       "StunRatioGrowth": 0.057,
+       "AttributeInfliction": 113.3
+      }
+     ]
+    },
+    "special": {
+     "SpecialAttackNightburn": [
+      {
+       "DamagePercentage": 0.547,
+       "DamagePercentageGrowth": 0.05,
+       "StunRatio": 0.523,
+       "StunRatioGrowth": 0.024,
+       "AttributeInfliction": 47.5
+      }
+     ],
+     "EXSpecialAttackNightburnDawnrise": [
+      {
+       "DamagePercentage": 7.019,
+       "DamagePercentageGrowth": 0.639,
+       "StunRatio": 4.311,
+       "StunRatioGrowth": 0.196,
+       "AttributeInfliction": 449.62
+      }
+     ],
+     "EXSpecialAttackNightburnDawnriseModified": [
+      {
+       "DamagePercentage": 7.623,
+       "DamagePercentageGrowth": 0.693,
+       "StunRatio": 4.553,
+       "StunRatioGrowth": 0.207,
+       "AttributeInfliction": 469.83
+      }
+     ],
+     "EXSpecialAttackNightburnEternalDarknesssDemise": [
+      {
+       "DamagePercentage": 9.615,
+       "DamagePercentageGrowth": 0.875,
+       "StunRatio": 6.381,
+       "StunRatioGrowth": 0.291,
+       "AttributeInfliction": 370.03
+      }
+     ],
+     "SpecialAttackKindledLight": [
+      {
+       "DamagePercentage": 0.556,
+       "DamagePercentageGrowth": 0.051,
+       "StunRatio": 0.532,
+       "StunRatioGrowth": 0.025,
+       "AttributeInfliction": 48.31
+      }
+     ],
+     "EXSpecialAttackKindledLightFadingDarkness": [
+      {
+       "DamagePercentage": 6.911,
+       "DamagePercentageGrowth": 0.629,
+       "StunRatio": 4.026,
+       "StunRatioGrowth": 0.183,
+       "AttributeInfliction": 440.58
+      }
+     ],
+     "EXSpecialAttackKindledLightFadingDarknessModified": [
+      {
+       "DamagePercentage": 7.116,
+       "DamagePercentageGrowth": 0.647,
+       "StunRatio": 4.102,
+       "StunRatioGrowth": 0.187,
+       "AttributeInfliction": 450.8
+      }
+     ],
+     "EXSpecialAttackKindledLightTorchOfEternalDay": [
+      {
+       "DamagePercentage": 8.415,
+       "DamagePercentageGrowth": 0.765,
+       "StunRatio": 6.179,
+       "StunRatioGrowth": 0.281,
+       "AttributeInfliction": 366.7
+      }
+     ]
+    },
+    "chain": {
+     "ChainAttackADreamForAll": [
+      {
+       "DamagePercentage": 8.955,
+       "DamagePercentageGrowth": 0.815,
+       "StunRatio": 2.713,
+       "StunRatioGrowth": 0.124,
+       "AttributeInfliction": 446.13
+      }
+     ],
+     "UltimateFaceTheRoadAheadTogether": [
+      {
+       "DamagePercentage": 14.174,
+       "DamagePercentageGrowth": 1.289,
+       "StunRatio": 3.172,
+       "StunRatioGrowth": 0.145,
+       "AttributeInfliction": 288.33
+      }
+     ],
+     "ChainAttackInTheNameOfSunbringer": [
+      {
+       "DamagePercentage": 8.955,
+       "DamagePercentageGrowth": 0.815,
+       "StunRatio": 2.713,
+       "StunRatioGrowth": 0.124,
+       "AttributeInfliction": 446.13
+      }
+     ],
+     "UltimateThisWishShallReshapeTheWorld": [
+      {
+       "DamagePercentage": 11.537,
+       "DamagePercentageGrowth": 1.049,
+       "StunRatio": 6.637,
+       "StunRatioGrowth": 0.302,
+       "AttributeInfliction": 408.3
+      }
+     ]
+    },
+    "assist": {
+     "QuickAssistFearlessAid": [
+      {
+       "DamagePercentage": 0.988,
+       "DamagePercentageGrowth": 0.09,
+       "StunRatio": 0.945,
+       "StunRatioGrowth": 0.043,
+       "AttributeInfliction": 85.85
+      }
+     ],
+     "AssistFollowUpUnfalteringZeal": [
+      {
+       "DamagePercentage": 5.276,
+       "DamagePercentageGrowth": 0.48,
+       "StunRatio": 4.468,
+       "StunRatioGrowth": 0.204,
+       "AttributeInfliction": 432.42
+      }
+     ],
+     "QuickAssistBladesPath": [
+      {
+       "DamagePercentage": 0.863,
+       "DamagePercentageGrowth": 0.079,
+       "StunRatio": 0.825,
+       "StunRatioGrowth": 0.038,
+       "AttributeInfliction": 75
+      }
+     ],
+     "AssistFollowUpUnwaveringDevotion": [
+      {
+       "DamagePercentage": 4.82,
+       "DamagePercentageGrowth": 0.439,
+       "StunRatio": 4.063,
+       "StunRatioGrowth": 0.185,
+       "AttributeInfliction": 394.17
+      }
+     ],
+     "DefensiveAssistVowOfProtection": [
+      {
+       "DamagePercentage": 0,
+       "DamagePercentageGrowth": 0,
+       "StunRatio": 2.713,
+       "StunRatioGrowth": 0.124,
+       "AttributeInfliction": 0
+      },
+      {
+       "DamagePercentage": 0,
+       "DamagePercentageGrowth": 0,
+       "StunRatio": 3.428,
+       "StunRatioGrowth": 0.156,
+       "AttributeInfliction": 0
+      },
+      {
+       "DamagePercentage": 0,
+       "DamagePercentageGrowth": 0,
+       "StunRatio": 1.668,
+       "StunRatioGrowth": 0.076,
+       "AttributeInfliction": 0
+      }
+     ],
+     "CounterAssistBastionOfHope": [
+      {
+       "DamagePercentage": 8.421,
+       "DamagePercentageGrowth": 0.766,
+       "StunRatio": 6.124,
+       "StunRatioGrowth": 0.279,
+       "AttributeInfliction": 599.44
+      }
+     ],
+     "AssistFollowUpLighthouseInTheSky": [
+      {
+       "DamagePercentage": 1.69,
+       "DamagePercentageGrowth": 0.154,
+       "StunRatio": 1.243,
+       "StunRatioGrowth": 0.057,
+       "AttributeInfliction": 113
+      }
+     ]
+    }
+   }
+  }
+ },
+ "wengine": {
+  "DragonfireMirage": {
+   "rarity": "S",
+   "type": "armorer",
+   "base_statkey": "def",
+   "base_statvalue": 30,
+   "second_statkey": "def_",
+   "second_statvalue": 0.192,
+   "phase": []
+  },
+  "IridescentStarsong": {
+   "rarity": "S",
+   "type": "defense",
+   "base_statkey": "atk",
+   "base_statvalue": 48,
+   "second_statkey": "hp_",
+   "second_statvalue": 0.12,
+   "phase": []
+  },
+  "RequiemAraneae": {
+   "rarity": "S",
+   "type": "anomaly",
+   "base_statkey": "atk",
+   "base_statvalue": 48,
+   "second_statkey": "enerRegen_",
+   "second_statvalue": 0.24,
+   "phase": []
+  }
+ },
+ "disc": {
+  "BloodwingNocturne": {
+   "enerRegen_": 0.2
+  },
+  "MonumentOfTheStar": {
+   "def_": 0.16
+  }
+ }
+}

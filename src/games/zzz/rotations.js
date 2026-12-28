@@ -29,6 +29,7 @@ export const ROTATIONS = {
   Hugo: ["dps", "DarkAbyssQuartet:0,1,2,3,5*2 DarkAbyssConcerto:0,2*3 SoulHunterPunishment*2", { conds: { stun_left: 5, normal_enemy: null } }],
   Jane: ["dps", "DancingBlades*4 SalchowJump*2 AerialSweepOnslaught*2", { counter: "SwiftShadowDance", quick: "LutzJump" }],
   JuFufu: ["off", "TigerSevenFormsFlamingClaw HuWei*6 TigerSevenFormsAltMountainDescendingSavageTiger SuppressingTigerCauldron", { chain: "TigerCauldronCollapse" }],
+  Kafka: ["dps", "Torture*3 DiscordantEcho NocturneHuntDelirium*2 NocturneHuntRecitative:0*4 NocturneHuntRecitative:1 NocturneHuntAria:0*2 NocturneHuntAria:1 LightningSurgeCore*4 LightningSurgeTortureCore*3 LightningSurgeRecitativeCore*4 LightningSurgeChainCore PolarityEchoCore PolarityUltimateCore"],
   Koleda: ["off", "SmashNBash:0,1,4,5 BoilingFurnace:0,1"],
   Lighter: ["off", "LFormThunderingFist:0,1,2,12,13,14,15 VFormSunriseUppercutFullDistance"],
   Lucia: ["off", "OrbitalCombo:0,1,2,3,5 SymphonyOfTheReaperDaybreak"],
@@ -50,6 +51,7 @@ export const ROTATIONS = {
   Qingyi: ["off", "Penultimate:0,2,3,5 EnchantedMoonlitBlossoms MoonlitBegonia"],
   Remielle: ["off", "Leap OdeToDawn OdeToDawnRadiantTurn*4 FleetingGrace FlowerFeatherDance", { follow: "AwakeningGlimmer" }],
   Rina: ["off", "WhackTheDimwit DimwitDisappearingTrick MorningCleanup MidnightCleanup"],
+  Robin: ["off", "GentleNotes AllVoicesSingWithMe SongsInHarmony*3 SeismicChorus MomentOfStarglow"],
   Roxy: ["off", "DoStayAWhile DontCatchAChill KindlyRestInPeace ForgiveMeForNotSeeingYouOff EyeOfTheStorm:0*6"],
   Seed: ["dps", "ChrysanthemumWheelDance*2 FallingPetalsSlaughter*2 FallingPetalsDownfallFirstForm FallingPetalsDownfallSecondForm*3 RainingIronPetals*2"],
   Seth: ["off", "LightningStrikeElectrified ThunderShieldRushHighVoltage:1"],
@@ -59,6 +61,7 @@ export const ROTATIONS = {
   Soldier11: ["dps", "FireSuppression:0,1,2,3,4*5 FerventFire*2"],
   Soukaku: ["off", "MakingRiceCakesFrostedBanner FanningMosquitoes*2 Rally:1,2"],
   StarlightBilly: ["dps", "KnightsTechnique*3 DriveSuppression*3 CoolWheelie*3 HighTractionWheels RockingFootwork FullThrottleStarlight", { counter: "DuelKing" }],
+  Sunbringer: ["dps", "Thornbreak:0,1,2,3 Thornbreak:3 Thornbreak:4*9 Flagbearer:0,1,2,3 Flagbearer:3 FlagbearerGatheringBlades*2 NightburnDawnrise NightburnDawnriseModified KindledLightFadingDarknessModified*2 NightburnEternalDarknesssDemise*2 KindledLightTorchOfEternalDay ThisWishShallReshapeTheWorld"],
   Sunna: ["off", "MischiefMeteorHammer BubblegumBarrage:0 SpecialPhotographyTechnique:0 NaughtyCatSpotted*3"],
   Trigger: ["off", "SilencedShot:0*4 SilencedShot:2 HarmonizingShot*8 HarmonizingShotTartarus*4 FlashBurial"],
   Velina: ["dps", "DancingFans*2 WindShearPurifyingRise WindShearTripleDeathblow WindShearEyeOfTheStorm SweepingCyclone:0*2 CondensedCyclone*2"],
@@ -92,12 +95,13 @@ export const OFF = new Set(["enemyHpBelowHalf", "targetHpBelow50", "hpBelow50", 
 /** Effects for agents who aren't on the field, and the ones for the agent who is. */
 export const OFF_FIELD = new Set(["offField", "while_off_field"]), ON_FIELD = new Set(["active_char"]);
 /** Agents who open an Ether Veil, and the ones whose attacks count as Aftershocks. */
-const VEIL = ["Aria", "Cissia", "Lucia", "NangongYu", "Sunna", "YeShunguang", "Yidhari", "Zhao"], AFTERSHOCK = ["JuFufu", "Lucia", "OrphieMagus", "Pulchra", "Soldier0Anby", "Trigger", "Yuzuha"];
+const VEIL = ["Aria", "Cissia", "Lucia", "NangongYu", "Sunna", "YeShunguang", "Yidhari", "Zhao"], AFTERSHOCK = ["JuFufu", "Lucia", "OrphieMagus", "Pulchra", "Robin", "Soldier0Anby", "Trigger", "Yuzuha"];
 /** W-Engine effects that only some agents can set off: { W-Engine: { effect: an element, agents, or both } }. */
 export const NEEDS = {
   AngelInTheShell: { onFieldOrSpecialUsed: ["ether"] }, BellicoseBlaze: { fire_aftershocks: ["fire", AFTERSHOCK] }, BoxCutter: { launchedAftershock: [AFTERSHOCK] }, ChiefSidekick: { fireExSpecialUsed: ["fire"] },
   CloudcleaveRadiance: { activatesEtherVeil: [VEIL] }, CrimsonMoonCasket: { windExSpecialUsed: ["wind"] }, DeepSeaVisitor: { iceDashAtkHit: ["ice"] }, DreamlitHearth: { etherVeilActive: [VEIL] }, FlightOfFancy: { etherDmg: ["ether"] },
   FrostfallSickle: { specialUsed: ["ice"] }, HalfSugarBunny: { activateExtendEtherVeil: [VEIL] }, JoyauDore: { windExSpecialUsed: ["wind"] }, Metanukimorphosis: { physical_exSpecial_ult: ["physical"], aftershock: [AFTERSHOCK] },
   MyriadEclipse: { deathSentence: ["ice"] }, NeonFantasies: { ether_exSpecial_basic: ["ether"] }, OdeOfResurrectedWings: { refringeTriggered: [["Remielle"]] }, RiotSuppressorMarkVI: { charge: ["ether"] }, RoaringFurnace: { chainOrUlt: ["fire"] },
+  RequiemAraneae: { exSpecialStacks: ["electric"] }, IridescentStarsong: { aftershocks: [AFTERSHOCK] },
   SolExuvia: { eclipse: [["Pyrois"]] }, SpectralGaze: { hit_aftershock_electric: ["electric", AFTERSHOCK], spiritLock: ["electric", AFTERSHOCK] }, TheVault: { ether_hit: ["ether"] }, Thoughtbop: { physExSpecialUsed: ["physical"] }, YesterdayCalls: { physExSpecialUsed: ["physical"] },
 };

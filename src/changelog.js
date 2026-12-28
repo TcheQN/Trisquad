@@ -6,6 +6,13 @@
 export const CHANGES = [
   {
     date: "2026-12-27",
+    title: "Credits for the tools we use",
+    items: [
+      "**Tools used is a new page, below What's new.** It credits the projects and websites behind the damage formulas, data, pictures and guides, with links to each one.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Zenless endgame results and events",
     items: [
       "**Shiyu Defense and Deadly Assault results come in from HoYoLAB,** with your rank, points, stars and the squads you used. Make the bookmark again first. The gacha planner then counts only the Polychrome you haven't earned yet.",

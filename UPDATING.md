@@ -49,6 +49,8 @@ For each game that updated, edit its file in `src/gacha/`: `hsr.js`, `genshin.js
 
 Add an entry at the top of `src/changelog.js`: the date, a short title, and one plain sentence for each change. Don't use names or data of real players.
 
+If you used a new website or project, credit it in `src/credits.js`. Update the links there when a guide's page for the new version has another address.
+
 ## 6. Check
 
 1. Run every file in `test/` with `node`.

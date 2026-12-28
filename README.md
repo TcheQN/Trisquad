@@ -55,6 +55,7 @@ Open http://localhost:8000. Opening `index.html` directly from disk will not wor
 - The in-game name, level and picture behind each UID, on the game buttons and in Settings. The planner has no accounts. Enka.Network answers through the same local forwarding as the showcase, and a saved name is checked again about once a week. Code: `src/profiles.js`.
 - Character pages have a background: the character's art or the player's own picture, which stays in the browser. Code: `src/card-art.js` and `src/card-art-ui.js`.
 - **What's new** lists changes for players. Add yours at the top of `src/changelog.js`.
+- **Tools used** credits the projects and websites behind the planner. The lists are in `src/credits.js`. `test/credits.test.mjs` fails when a file mentions a site that isn't there.
 
 - Adds bonus flags to the estimate. Under **Bonuses**, pick a bonus for the current mode and set its conditions. The panel says which characters it counts for and how much damage the bonuses add. Many bonuses target one kind of damage, and only that part of a rotation gets them.
 
@@ -261,4 +262,5 @@ node test/relic-scan.test.mjs
 node test/gacha.test.mjs
 node test/uids.test.mjs
 node test/guide.test.mjs
+node test/credits.test.mjs
 ```

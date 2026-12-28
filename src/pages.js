@@ -7,4 +7,5 @@ export const PAGES = [
   { id: "squad", name: "Squad planner", icon: "⚔" },
   { id: "gacha", name: "Gacha planner", icon: "✦", load: () => import("./gacha/page.js") },
   { id: "changelog", name: "What's new", icon: "☰", below: true, load: () => import("./changelog-ui.js") },
+  { id: "credits", name: "Tools used", icon: "♥", below: true, load: () => import("./credits-ui.js") },
 ];

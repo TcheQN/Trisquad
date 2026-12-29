@@ -10,6 +10,7 @@ import { leaveGuide, startGuide } from "./guide-mode.js";
 const $ = (sel) => document.querySelector(sel);
 const shown = (sel) => { const el = $(sel); return el && el.getClientRects().length ? el : null; };
 const closeDialogs = () => document.querySelectorAll("dialog[open]:not(#guide)").forEach((d) => d.close());
+const toSquad = () => $('#topmenu [data-id="squad"]').click();
 const OWN = "Everything here is sample data. Your own characters and plans aren't shown or changed.";
 
 /** A damage dealer in the sample squad, for the relic search. */
@@ -42,7 +43,9 @@ const SQUAD = [
     if (!$("#character").open) { await h.click(`#roster-grid [data-id="${dealer()}"]`); h.top(); }
     await h.click("[data-best=find]"); await h.until(() => shown("#best .best-gain, #best .applies"), 20000);
   }, leave: closeDialogs, text: "<p>Press a character to see their gear. For damage dealers, <b>Find the best relics</b> searches the relics you have for the mix with the most damage. <b>Suggest upgrades</b> compares levels, skills and light cones.</p>" },
-  { title: "Add relics nobody wears", at: "#relics .hoyo", or: "#relics",
+  { title: "See everything you own", at: ".inventory .inv-tabs", or: ".inventory", act: async (h) => { await h.click('#topmenu [data-id="inventory"]'); await h.until(() => shown(".inventory .inv-tabs")); await h.click('.inventory [data-inv="tab"][data-id="gear"]'); }, leave: toSquad,
+    text: "<p>The <b>Inventory</b> page lists your characters, light cones and relics, worn and spare. Filter relics by set, slot and stats, and choose the order.</p><p>Press a character there to try other relics on them.</p>" },
+  { title: "Add relics nobody wears", at: "#relics .hoyo", or: "#relics", leave: toSquad, act: async (h) => { if (shown("#relics")) return; await h.click('#topmenu [data-id="inventory"]'); await h.click('.inventory [data-inv="tab"][data-id="gear"]'); },
     text: "<p>HoYoLAB lists only worn relics. Take screenshots of the others yourself, and the planner reads them on your own computer. You check each one before it's saved. For a whole bag, import the .json a scanner made.</p>" },
   { title: "Set your server and UIDs", at: "#settings .setgrid", act: async (h) => {
     if (!$("#settings").open) { await h.click('#topmenu [data-action="settings"]'); h.top(); }

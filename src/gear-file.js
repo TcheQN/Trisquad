@@ -1,20 +1,20 @@
 // Reads the .json a gear scanner writes, for every game. These files come from other people's tools:
 // GOOD (Genshin), ZOD (Zenless) and the HSR-Scanner format (Star Rail). Nothing here runs or needs a scanner.
 const FORMATS = [
-  { game: "genshin", items: "artifacts", is: (f) => f.format === "GOOD" },
-  { game: "zzz", items: "discs", is: (f) => f.format === "ZOD" || f.format === "ZOOD" },
-  { game: "hsr", items: "relics", is: (f) => Array.isArray(f.relics) && (!f.relics.length || "set_id" in Object(f.relics[0])) },
+  { game: "genshin", items: "artifacts", weapons: "weapons", is: (f) => f.format === "GOOD" },
+  { game: "zzz", items: "discs", weapons: "wengines", is: (f) => f.format === "ZOD" || f.format === "ZOOD" },
+  { game: "hsr", items: "relics", weapons: "light_cones", is: (f) => Array.isArray(f.relics) && (!f.relics.length || "set_id" in Object(f.relics[0])) },
 ];
 
-/** The text of a file -> { game, items, source }. Throws a sentence for the player if it is something else. */
+/** The text of a file -> { game, items, weapons, source }. Throws a sentence for the player if it is something else. */
 export function openGearFile(text) {
   let file;
   try { file = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { throw new Error("This isn't a readable .json file."); }
   const format = file && typeof file === "object" ? FORMATS.find((f) => f.is(file)) : null;
   if (!format) throw new Error("This .json isn't from a scanner the planner knows.");
-  const items = file[format.items];
-  if (!Array.isArray(items) || !items.length) throw new Error(`This file has no ${format.items} in it. Turn them on in the scanner's export settings.`);
-  return { game: format.game, items, source: typeof file.source === "string" ? file.source.slice(0, 40) : "" };
+  const listOf = (k) => (Array.isArray(file[k]) ? file[k] : []), items = listOf(format.items), weapons = listOf(format.weapons);
+  if (!items.length && !weapons.length) throw new Error(`This file has no ${format.items} in it. Turn them on in the scanner's export settings.`);
+  return { game: format.game, items, weapons, source: typeof file.source === "string" ? file.source.slice(0, 40) : "" };
 }
 
 /**

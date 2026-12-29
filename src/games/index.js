@@ -3,6 +3,7 @@
 //   bonuses (see ../bonuses.js), dmgTypes
 // `words` holds the text that differs between games. Genshin is in ./genshin/index.js
 // and Zenless in ./zzz/index.js.
+import { SCANNERS } from "../scanners.js";
 import { ELEMENTS, PATHS, CHARACTERS, CYCLES, MODES, PATH_ROLE, currentModes } from "./hsr/data.js";
 import { estimateSquad } from "./hsr/damage.js";
 import * as formulas from "./hsr/formulas.js";
@@ -68,7 +69,7 @@ export const GAMES = {
     squadSize: 4,
     enemyLevel: 95,
     // Optional: spare gear read from screenshots or a scanner's file, see ../relics-ui.js. `where` is the screen to open, `scanners` the tools whose files work, and load() gives the game's `scanner`.
-    relicScan: { one: "relic", many: "relics", where: "your relics", scanners: [{ name: "HSR-Scanner", url: "https://github.com/kel-z/HSR-Scanner", how: "reads the screen and moves your mouse" }, { name: "Reliquary Archiver", url: "https://github.com/IceDynamix/reliquary-archiver", how: "reads the game's network traffic" }], load: async () => (await import("./hsr/relic-scan.js")).scanner },
+    relicScan: { one: "relic", many: "relics", where: "your relics", scanners: SCANNERS.hsr, load: async () => (await import("./hsr/relic-scan.js")).scanner },
     words: {
       gear: "light cones and relics", gearTitle: "Light cone and relics", noGear: "No gear saved. An import from HoYoLAB brings in light cones and relics.",
       noWeapon: "No light cone equipped.", noRelics: "No relics equipped.", rank: "Eidolon", rankShort: "E", weaponRank: "superimposition",

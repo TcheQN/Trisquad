@@ -6,6 +6,16 @@
 export const CHANGES = [
   {
     date: "2026-12-29",
+    title: "Your inventory in one place",
+    items: [
+      "**Inventory is a new page with everything you own:** characters, weapons, and relics, artifacts or Drive Discs, worn and spare. Filter by set, slot, main stat, substats, level and who wears it, and order by level, CRIT value or any substat.",
+      "**Press a character to try other gear on them.** Pick a slot, search your inventory, and see how the damage and stats change. The planner lists what to swap in the game. For characters who mostly help the squad, it compares stats only.",
+      "**A scanner's .json now brings spare weapons too,** if the scanner includes them.",
+      "**Adding spare gear moved there,** with steps for making the .json with seven scanners.",
+    ],
+  },
+  {
+    date: "2026-12-29",
     title: "Ask your own AI",
     items: [
       "**Ask AI on each banner writes a short question for your own Claude or ChatGPT:** is it worth it, or should you skip? It says which related characters and weapons you have, how many rolls you have, your pity and your chance.",
@@ -18,7 +28,7 @@ export const CHANGES = [
     date: "2026-12-29",
     title: "Your whole bag at once",
     items: [
-      "**A scanner's .json file can be imported,** so a bag with hundreds of artifacts, Drive Discs or relics comes in at once. Press **Import a scanner's .json** under your characters. It checks every piece, tells you what it can't use, and saves nothing until you say so.",
+      "**A scanner's .json file can be imported,** so a bag with hundreds of artifacts, Drive Discs or relics comes in at once. Press **Import a scanner's .json**. It checks every piece, tells you what it can't use, and saves nothing until you say so.",
       "**Scanners are other people's tools.** HoYoverse hasn't said they're allowed, so using one is at your own risk. Screenshots still work without one.",
       "**Spheres and ropes from Star Rail screenshots were mixed up.** That's fixed, also for the ones you already saved.",
     ],

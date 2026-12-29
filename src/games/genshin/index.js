@@ -1,4 +1,5 @@
 // Genshin Impact for the registry in ../index.js, which describes each part.
+import { SCANNERS } from "../../scanners.js";
 import { findBest } from "./best-artifacts.js";
 import { BONUSES } from "./bonuses.js";
 import { BATTLE_PASS } from "./battle-pass.js";
@@ -31,7 +32,7 @@ export const GENSHIN = {
   estimateSquad: formulas.estimateSquad, formulas,
   weapons: { label: "weapon", plural: "weapons", rankName: (n) => `R${n}`, maxLevel: 90, icon: (w) => icons.cone(w), page: () => null, compare },
   copyGains, battlePass: BATTLE_PASS, importRoster, fetchSquads, findBest, teammates,
-  relicScan: { one: "artifact", many: "artifacts", where: "the artifacts in your bag", scanners: [{ name: "Irminsul", url: "https://github.com/konkers/irminsul", how: "reads the game's network traffic" }, { name: "AdeptiScanner", url: "https://github.com/D1firehail/AdeptiScanner-GI", how: "reads the screen and moves your mouse" }, { name: "Inventory Kamera", url: "https://github.com/Andrewthe13th/Inventory_Kamera", how: "reads the screen and moves your mouse" }], load: async () => (await import("./artifact-scan.js")).scanner },
+  relicScan: { one: "artifact", many: "artifacts", where: "the artifacts in your bag", scanners: SCANNERS.genshin, load: async () => (await import("./artifact-scan.js")).scanner },
   /** The words and stats of the artifact search, see ../../best-relics-ui.js. */
   best: {
     one: "artifact", many: "artifacts", who: { free: "Spare ones and those of characters outside my squads", all: "All my artifacts", spare: "Only spare artifacts" },

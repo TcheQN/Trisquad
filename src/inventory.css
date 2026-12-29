@@ -1,0 +1,27 @@
+/* The inventory page (inventory-ui.js) and its gear screen (gear-swap.js). Shared classes come from styles.css. */
+.inv-tabs { margin: 10px 0 14px; flex-wrap: wrap; } .inv-tabs small { color: var(--muted); font-weight: 400; }
+.inv-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; } .inv-filters:empty { display: none; } .inv-filters input { flex: 1 1 190px; max-width: 340px; }
+.fg .s3 { color: #8fc7ff; } .fg .s2, .fg .s1 { color: #b9c0dc; }
+.inv-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; align-items: end; }
+.inv-order { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: end; } .inv-order .btn { padding: 5px 11px; }
+.inv-subs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; } .inv-subs > span { color: var(--muted); font-size: .85rem; } .inv-subs .chip { min-height: 30px; cursor: pointer; } .inv-subs .chip .ic { background: #232845; border-radius: 4px; padding: 1px; } .inv-subs .chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); font-weight: 600; }
+#inv-pass { margin-top: 16px; } #inv-count, #sw-count { margin: 10px 0 4px; } #inv-list > p, #sw-list > p { margin: 10px 0; }
+.inv-people, .inv-weapons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 10px; margin: 10px 0; }
+.inv-person, .inv-weapon { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 10px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.inv-person { align-items: flex-start; } .inv-person:hover { border-color: var(--accent); }
+.inv-person .pic, .inv-weapon .pic { flex: none; width: 64px; height: 64px; border-radius: 10px; background: var(--r, linear-gradient(165deg, #2f4a6b, #5a86b8)); } .inv-person .pic { width: 72px; height: 72px; } .inv-weapon .pic { object-fit: contain; }
+.inv-person > span:last-child, .inv-weapon > div { min-width: 0; } .inv-person b, .inv-weapon b { overflow-wrap: anywhere; } .inv-person small, .inv-weapon small { display: block; color: var(--muted); font-size: .82rem; line-height: 1.4; } .inv-weapon .link { padding: 0; font-size: .82rem; }
+.inv-crit { margin: 6px 0 0; color: var(--good); font-size: .82rem; font-weight: 600; }
+.inventory .relic { display: flex; flex-direction: column; } .inventory .relic footer { margin-top: auto; padding-top: 8px; align-items: center; justify-content: flex-start; gap: 4px; max-width: none; }
+
+.sw .up, .sw-stats .up { color: var(--good); } .sw .down, .sw-stats .down { color: var(--warn); }
+.sw-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; } .sw-top .f { flex: 0 1 240px; }
+.sw-head { display: flex; gap: 16px; align-items: center; margin: 12px 0; padding: 12px 16px; border-radius: 12px; color: #fff; background: linear-gradient(100deg, #0c0f20 20%, transparent 160%), var(--r); } .sw-head .pic { width: 80px; height: 80px; border-radius: 12px; background: #0003; } .sw-head h2 { font-size: 1.5rem; } .sw-head p { margin: 4px 0 0; }
+.sw-grid { display: grid; gap: 18px; } @media (min-width: 900px) { .sw-grid { grid-template-columns: 330px minmax(0, 1fr); align-items: start; } } .sw-inv { min-width: 0; } .sw-inv h3 { margin-top: 0; }
+#sw-side { display: grid; gap: 6px; min-width: 0; } #sw-side > p { margin: 4px 0 0; }
+.sw-slot { display: flex; gap: 10px; align-items: center; min-width: 0; padding: 7px 10px; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); } .sw-slot:hover { border-color: var(--accent); } .sw-slot.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); } .sw-slot.new { background: color-mix(in srgb, var(--good) 14%, var(--bg)); }
+.sw-slot .pic { flex: none; width: 44px; height: 44px; object-fit: contain; } .sw-slot b { font-size: .9rem; line-height: 1.25; } .sw-slot b, .sw-slot small { display: block; overflow-wrap: anywhere; } .sw-slot small { color: var(--muted); font-size: .78rem; } .sw-slot em { margin-left: auto; font: .8rem var(--mono); white-space: nowrap; }
+.sw-damage b { font-size: 1.1rem; } .sw-damage small { display: block; color: var(--muted); }
+.sw-stats { list-style: none; margin: 4px 0 0; padding: 0; } .sw-stats li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid var(--line); font-size: .88rem; } .sw-stats b { font-variant-numeric: tabular-nums; font-weight: 600; } .sw-stats b small { color: var(--muted); font-weight: 400; }
+.sw-plan { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--soft); } .sw-plan h3 { margin: 0 0 6px; } .sw-plan ul { margin: 0; padding-left: 18px; font-size: .88rem; } .sw-plan small { display: block; color: var(--muted); }
+.inventory .relic .sw-foot { flex-wrap: wrap; gap: 6px 10px; } .sw-foot > b { font-size: .88rem; } .sw-foot .btn { margin-left: auto; padding: 4px 12px; } .sw-foot > span { flex-basis: 100%; }

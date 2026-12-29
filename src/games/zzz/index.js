@@ -1,4 +1,5 @@
 // Zenless Zone Zero for the registry in ../index.js, which describes each part.
+import { SCANNERS } from "../../scanners.js";
 import { BATTLE_PASS } from "./battle-pass.js";
 import { findBest } from "./best-discs.js";
 import { DRESSED, teammates } from "./teammates.js";
@@ -40,7 +41,7 @@ export const ZENLESS = {
   gear: { slots: SLOTS, activeSets, setName },
   estimateSquad: formulas.estimateSquad, formulas, fetchSquads,
   copyGains, battlePass: BATTLE_PASS, importRoster, findBest, teammates,
-  relicScan: { one: "Drive Disc", many: "Drive Discs", where: "the Drive Discs in your storage", scanners: [{ name: "Ch3rryScanner", url: "https://github.com/Ch3rryTea/Ch3rryScannerZZZ", how: "reads the screen and moves your mouse" }, { name: "ZZZ Archiver", url: "https://github.com/ZeroLivesRemain/ZZZ-Archiver", how: "reads the game's network traffic" }], load: async () => (await import("./disc-scan.js")).scanner },
+  relicScan: { one: "Drive Disc", many: "Drive Discs", where: "the Drive Discs in your storage", scanners: SCANNERS.zzz, load: async () => (await import("./disc-scan.js")).scanner },
   /** The words and stats of the disc search, see ../../best-relics-ui.js. */
   best: {
     one: "Drive Disc", many: "Drive Discs", person: "agent", who: { free: "Spare ones and those of agents outside my squads", all: "All my Drive Discs", spare: "Only spare Drive Discs" },

@@ -2,7 +2,7 @@
 // A game's `best` holds its own words and stats, see WORDS.
 import { relicCard } from "./relics-ui.js";
 
-const WORDS = {
+export const WORDS = {
   one: "relic", many: "relics", person: "character", who: { free: "Spare ones and those of characters outside my squads", all: "All my relics", spare: "Only spare relics" },
   /** What the result keeps when the player wants it to: the box's label, and score() as a floor. */
   keep: "SPD and Energy Regen", floor: ({ speed, energy }) => ({ speed, energy }),
@@ -14,7 +14,8 @@ const WORDS = {
   note: "",
 };
 // A screenshot of a worn relic is the same relic, so equal ones count once. One source writes 14%, another 14.0%.
-const plain = (s) => s && `${s[0]} ${String(s[1]).replace(/\.0+(?=%|$)/, "")}`, sameAs = (r) => JSON.stringify([r.set, r.slot, plain(r.main), (r.subs || []).map(plain).sort()]);
+const plain = (s) => s && `${s[0]} ${String(s[1]).replace(/\.0+(?=%|$)/, "")}`;
+export const sameAs = (r) => JSON.stringify([r.set, r.slot, plain(r.main), (r.subs || []).map(plain).sort()]);
 
 /**
  * Every relic that may be used for `id`, with who wears it: [{ ...relic, owner }]. `kept` are the

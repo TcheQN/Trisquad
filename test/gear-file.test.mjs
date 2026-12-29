@@ -16,7 +16,7 @@ assert.equal(open({ format: "ZOD", version: 1, discs: [{}] }).game, "zzz");
 assert.equal(open({ source: "HSR-Scanner", version: 4, relics: [{ set_id: "101" }] }).game, "hsr");
 assert.equal(openGearFile('\uFEFF{"format":"GOOD","artifacts":[{}]}').game, "genshin");
 for (const [text, why] of [["hello", /readable/], ["null", /knows/], ["[]", /knows/], ['{"format":"GOOD"}', /no artifacts/], ['{"format":"ZOD","discs":[]}', /no discs/]]) assert.throws(() => openGearFile(text), why);
-for (const g of Object.values(GAMES)) assert.ok(g.relicScan.scanners.every((s) => s.name && s.how && s.url.startsWith("https://github.com/")), g.id);
+for (const g of Object.values(GAMES)) assert.ok(g.relicScan.scanners.every((s) => s.name && s.how && s.steps.length > 2 && s.url.startsWith("https://github.com/")), g.id);
 assert.equal(nearest([5.4, 5.8], 5.83, 0.051), 5.8);
 assert.equal(nearest([5.4, 5.8], 6.5, 0.051), 6.5);
 

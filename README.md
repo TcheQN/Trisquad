@@ -157,7 +157,17 @@ The top menu and the side menu both list the pages in `src/pages.js`. Add a page
 - **Suggest a squad** rates each listed squad you can build by how many players use it, its results, the enemy's weaknesses, how ready your characters are and the damage they would do. It can replace one character with another of the same role. Characters in your other squads for the mode are left out. The code is in `src/suggest.js`.
 - **Settings** holds your server, how many squads to list, and the order of the enemy data sources.
 
+## Inventory
+
+**Inventory** lists every character, weapon and relic, artifact or Drive Disc the player has, worn and spare, with filters and an order. Worn gear comes from the imported characters. Spare gear is what was added from screenshots or a scanner's file, in `state.relics` and `state.weapons`. A piece in both counts once.
+
+Pressing a character opens the gear screen. The player picks a slot, searches the inventory and tries pieces on. Each one shows how the damage changes, with the same formulas as the search for the best gear. The planner can't change the game, so this only makes a plan, saved in `state.tryOn` apart from the worn gear. Once an import shows a planned piece as worn, it leaves the plan.
+
+Code: `src/inventory.js` (what is listed, filters and orders), `src/inventory-ui.js` (the page), `src/gear-swap.js` (the gear screen) and `src/weapon-list.js` (weapons by number, and those in a scanner's file). `test/inventory.test.mjs` checks them.
+
 ## Spare relics, artifacts and Drive Discs
+
+These are added on the inventory page.
 
 HoYoLAB lists only the gear characters wear. **Add relics from screenshots**, and the same button for artifacts and Drive Discs, reads the others from pictures the player takes. The pictures stay in the browser. The player checks each reading before it is saved. Relics can also be downloaded in the format Fribbels' optimizer imports. The searches for the best gear include what was saved.
 
@@ -165,9 +175,9 @@ It must stay that way: no automatic clicking, no capturing the game's screen, an
 
 Each number is read several times, and only a value the game can show counts. When the level, the main stat and the upgrades don't fit together, the piece is marked for a fix instead of guessed. The game must be in English, with the relic screen, the Genshin bag or character screen, or the Zenless storage open.
 
-Code: `src/relics-ui.js` (saved list), `src/relic-scan-ui.js` (window), `src/relic-ocr.js` (reading a picture, with one reader for each game's panel), `src/scan-text.js` (comparing misread names). Checking the text: `src/games/hsr/relic-scan.js`, `src/games/genshin/artifact-scan.js` and `src/games/zzz/disc-scan.js`. Artifact names and values are in `src/games/genshin/artifact-scan-data.js`, which `vendor/genshin-optimizer/build/data.mjs` writes. Drive Disc names come from `gear-names.js`. `vendor/tesseract/` is the text recognition library, about 8 MB, and it loads only when used.
+Code: `src/relics-ui.js` (the panel), `src/relic-scan-ui.js` (window), `src/relic-ocr.js` (reading a picture, with one reader for each game's panel), `src/scan-text.js` (comparing misread names). Checking the text: `src/games/hsr/relic-scan.js`, `src/games/genshin/artifact-scan.js` and `src/games/zzz/disc-scan.js`. Artifact names and values are in `src/games/genshin/artifact-scan-data.js`, which `vendor/genshin-optimizer/build/data.mjs` writes. Drive Disc names come from `gear-names.js`. `vendor/tesseract/` is the text recognition library, about 8 MB, and it loads only when used.
 
-**Import a scanner's .json** takes a whole bag at once, from a file another tool made: GOOD for Genshin (Irminsul, AdeptiScanner, Inventory Kamera), ZOD for Zenless (Ch3rryScanner, ZZZ Archiver) and the HSR-Scanner format for Star Rail (HSR-Scanner, Reliquary Archiver). The planner includes none of these tools. They move the mouse or read the game's network traffic, HoYoverse has not said they are allowed, and the page tells players so. Every piece goes through the same checks as a screenshot. Pieces a character wears are left out unless the player wants them, because HoYoLAB brings those in. Code: `src/gear-file.js`, and `fromFile` in each game's reader. `test/gear-file.test.mjs` checks it.
+**Import a scanner's .json** takes a whole bag at once, from a file another tool made: GOOD for Genshin (Irminsul, AdeptiScanner, Inventory Kamera), ZOD for Zenless (Ch3rryScanner, ZZZ Archiver) and the HSR-Scanner format for Star Rail (HSR-Scanner, Reliquary Archiver). The planner includes none of these tools. They move the mouse or read the game's network traffic, HoYoverse has not said they are allowed, and the page tells players so. Every piece goes through the same checks as a screenshot. Pieces a character wears are left out unless the player wants them, because HoYoLAB brings those in. Weapons come along when the file has them, and replace those of the last file. The steps for making the file are in `src/scanners.js` and come from each tool's own instructions. Code: `src/gear-file.js`, and `fromFile` in each game's reader. `test/gear-file.test.mjs` checks it.
 
 ## Dates, alerts and new data
 
@@ -264,6 +274,7 @@ node test/damage.test.mjs
 node test/formulas.test.mjs
 node test/best-relics.test.mjs
 node test/gear-file.test.mjs
+node test/inventory.test.mjs
 node test/best-discs.test.mjs
 node test/best-artifacts.test.mjs
 node test/genshin-details.test.mjs

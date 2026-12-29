@@ -60,6 +60,7 @@ export function createRoster(ctx) {
   }
 
   function fill(where) {
+    if (!$(`#${where}-grid`)) return; // A card can also open from another page.
     const t = tiles(where);
     $(`#${where}-grid`).innerHTML = t.html;
     $(`#${where}-count`).textContent = t.count === t.total ? `${t.total} characters` : `${t.count} of ${t.total} characters`;
@@ -107,6 +108,7 @@ export function createRoster(ctx) {
       ${mine ? `<div class="cbody">
         ${sheet.length ? `<h3>Stats</h3><ul class="sheet">${sheet.map(([k, v]) => `<li>${img(g.icons.stat(k), { cls: "ic white", size: 20, name: " " })}<span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : ""}
         <h3>${esc(g.words.gearTitle)}</h3>${relics(r.gear)}
+        <p><button class="btn ghost" data-action="try-gear" data-id="${esc(c.id)}">Try other ${esc(g.words.gear)}</button></p>
         ${ctx.weapons?.(c.id) || ""}
         ${ctx.bestRelics(c.id)}
         ${ctx.upgrades?.(c.id) || ""}

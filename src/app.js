@@ -34,7 +34,7 @@ const state = loadState();
 for (const [gameId, list] of Object.entries(state.imported)) list.forEach((c) => addCharacter(gameId, c));
 
 function loadState() {
-  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, relicSlots: true, bag: {}, kept: {}, hoyolab: null, hoyo: {}, checkin: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
+  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, relicSlots: true, weapons: {}, tryOn: {}, bag: {}, kept: {}, hoyolab: null, hoyo: {}, checkin: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
   try {
     const raw = localStorage.getItem(STORE_KEY);
     const saved = raw && JSON.parse(raw);
@@ -143,8 +143,11 @@ function hoyolabState(gameId = "hsr") {
   const saved = (gameId === "hsr" ? state.hoyo : state.hoyo?.[gameId]) || {};
   return { people, modes: g.modes.map((m) => ({ id: m.id, result: result(m) })), last: importedAt(gameId), saved };
 }
-const settings = createSettings({ hoyolabState, openRelics: (id) => { state.page = "squad"; openGame(id); save(); render(); $("#relics").scrollIntoView(); }, playerBadge, player: async (gameId, force) => { const did = !GUIDE && await refreshProfile(gameId, force); if (did) renderHeader(); return did; }, state, games: Object.values(GAMES), esc, save, addShowcase, hoyolab, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
-const relics = createRelics({ state, game, games: GAMES, save });
+const settings = createSettings({ hoyolabState, openRelics: (id) => { openGame(id); toInventory({ tab: "gear" }); }, playerBadge, player: async (gameId, force) => { const did = !GUIDE && await refreshProfile(gameId, force); if (did) renderHeader(); return did; }, state, games: Object.values(GAMES), esc, save, addShowcase, hoyolab, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
+const relics = createRelics({ state, game, games: GAMES, save, changed: () => render() });
+/** Opens the inventory page. `at` says where: { tab } or { character }. The page reads it once. */
+let wanted = null;
+function toInventory(at) { wanted = at; state.page = "inventory"; document.querySelectorAll("dialog[open]:not(#guide)").forEach((d) => d.close()); save(); render(); scrollTo(0, 0); }
 /**
  * The fight on the page for one character: with the squad when they're in it, otherwise alone,
  * or with their usual teammates (`assumed`) in a game that has teammates().
@@ -393,7 +396,7 @@ async function renderPage(p) {
   if (!opened[p.id]) {
     const el = document.createElement("div");
     el.className = p.id; el.hidden = true; root.append(el);
-    opened[p.id] = p.load().then((m) => ({ el, view: m.createPage({ root: el, game, esc }) }));
+    opened[p.id] = p.load().then((m) => ({ el, view: m.createPage({ root: el, game, esc, state, save, relics, fightOf, charById, wanted: () => { const at = wanted; wanted = null; return at; } }) }));
     opened[p.id].catch(() => { el.remove(); delete opened[p.id]; });
   }
   try {
@@ -419,7 +422,7 @@ function render() {
   renderHeader(); renderOffer(); checkin?.render();
   $("#page-squad").hidden = !squad; $("#page-soon").hidden = true; $("#page-other").hidden = squad;
   if (!squad) { renderPage(p); return; }
-  renderModes(); endgame.renderEndgame(); renderEncounter(); renderTeams(); renderSquad(); renderSim(); roster.renderRoster(); relics.render();
+  renderModes(); endgame.renderEndgame(); renderEncounter(); renderTeams(); renderSquad(); renderSim(); roster.renderRoster();
   loadSquads();
 }
 
@@ -515,6 +518,7 @@ document.addEventListener("click", (e) => {
   if (a === "sources") { settings.open(["sources", "enemy"]); return; }
   if (a === "suggest") { suggest(); return; }
   if (a === "ask-next") { askNext(); return; }
+  if (a === "try-gear") { toInventory({ character: t.dataset.id }); return; }
   if (a === "use") {
     const own = new Set(roster.owned()), ids = t.dataset.ids.split(","), out = ids.filter((id) => !own.has(id));
     setSquad(ids.map((id) => (own.has(id) ? id : null)), out.length ? `You don't have ${out.map((id) => charById(id)?.name || id).join(", ")}, so fill the empty slot${out.length > 1 ? "s" : ""} yourself.` : "");
@@ -524,7 +528,8 @@ document.addEventListener("click", (e) => {
   if (a === "clear") { setSquad([]); return; }
   if (a === "page") {
     state.page = t.dataset.id; save(); render();
-    document.querySelector(`#${t.closest("#sidemenu") ? "sidemenu" : "topmenu"} [aria-current]`)?.focus(); return;
+    if (!t.closest("nav")) scrollTo(0, 0);
+    document.querySelector(`#${t.closest("#sidemenu") ? "sidemenu" : "topmenu"} [aria-current]`)?.focus({ preventScroll: true }); return;
   }
   if (a === "game") {
     if (t.dataset.id !== state.gameId) { pickGame(t.dataset.id); listCount = null; squadMsg = ""; endgame.refreshModes(); }

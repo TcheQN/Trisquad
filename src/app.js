@@ -34,7 +34,7 @@ const state = loadState();
 for (const [gameId, list] of Object.entries(state.imported)) list.forEach((c) => addCharacter(gameId, c));
 
 function loadState() {
-  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, relicSlots: true, weapons: {}, tryOn: {}, bag: {}, kept: {}, hoyolab: null, hoyo: {}, checkin: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
+  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, relicSlots: true, weapons: {}, tryOn: {}, bag: {}, kept: {}, faces: false, hoyolab: null, hoyo: {}, checkin: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
   try {
     const raw = localStorage.getItem(STORE_KEY);
     const saved = raw && JSON.parse(raw);
@@ -303,7 +303,7 @@ function renderSquad() {
     <div class="row"><button class="btn big" data-action="suggest" ${own ? "" : "disabled"}>Suggest a squad</button>
       <button class="btn ghost" data-action="clear">Clear</button></div>
     ${why?.key === squadKey() ? `<p class="alert" role="status">${esc(why.note)}</p>` : ""}
-    ${own ? "" : '<p class="hint">Import or add your characters below first.</p>'}`;
+    ${own ? "" : '<p class="hint">Import or add your characters first. <button class="link" data-action="characters">Open your characters</button></p>'}`;
 }
 
 function pctInput(id, label, v) {
@@ -396,7 +396,7 @@ async function renderPage(p) {
   if (!opened[p.id]) {
     const el = document.createElement("div");
     el.className = p.id; el.hidden = true; root.append(el);
-    opened[p.id] = p.load().then((m) => ({ el, view: m.createPage({ root: el, game, esc, state, save, relics, fightOf, charById, wanted: () => { const at = wanted; wanted = null; return at; } }) }));
+    opened[p.id] = p.load().then((m) => ({ el, view: m.createPage({ root: el, game, esc, state, save, relics, imports: roster.importsHtml, fightOf, charById, wanted: () => { const at = wanted; wanted = null; return at; } }) }));
     opened[p.id].catch(() => { el.remove(); delete opened[p.id]; });
   }
   try {
@@ -416,13 +416,21 @@ function renderOffer() {
   box.hidden = !show;
 }
 
+/** Characters live on the inventory page. Without any, bringing them in is the first step here. */
+function renderPeople() {
+  const box = $("#first-step"), none = !roster.owned().length, g = game();
+  box.hidden = !none; $("#to-inv").hidden = none;
+  if (none) box.innerHTML = `<div class="hoyo"><div><b>First, bring in your ${esc(g.name)} characters</b><span>${g.importRecords ? "Import them from HoYoLAB or by UID, or add them by hand." : "Import them by UID, or add them by hand."} The squads and damage here use them.</span></div>
+    <span class="acts"><button class="btn" data-action="characters">Add your characters</button></span></div>`;
+}
+
 function render() {
   const p = page(), squad = p.id === "squad";
   document.body.dataset.game = state.gameId;
   renderHeader(); renderOffer(); checkin?.render();
   $("#page-squad").hidden = !squad; $("#page-soon").hidden = true; $("#page-other").hidden = squad;
   if (!squad) { renderPage(p); return; }
-  renderModes(); endgame.renderEndgame(); renderEncounter(); renderTeams(); renderSquad(); renderSim(); roster.renderRoster();
+  renderModes(); endgame.renderEndgame(); renderEncounter(); renderTeams(); renderSquad(); renderSim(); renderPeople();
   loadSquads();
 }
 
@@ -518,6 +526,7 @@ document.addEventListener("click", (e) => {
   if (a === "sources") { settings.open(["sources", "enemy"]); return; }
   if (a === "suggest") { suggest(); return; }
   if (a === "ask-next") { askNext(); return; }
+  if (a === "characters") { toInventory({ tab: "characters" }); $("#topmenu [aria-current]")?.focus({ preventScroll: true }); return; }
   if (a === "try-gear") { toInventory({ character: t.dataset.id }); return; }
   if (a === "use") {
     const own = new Set(roster.owned()), ids = t.dataset.ids.split(","), out = ids.filter((id) => !own.has(id));
@@ -581,15 +590,15 @@ document.addEventListener("change", (e) => {
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "import-form") return;
   e.preventDefault();
-  const msg = $("#import-msg"), uid = $("#uid").value.trim();
-  setUid(state.gameId, uid); refreshProfile(state.gameId).then((did) => { if (did) renderHeader(); });
-  msg.textContent = "Fetching showcase…";
+  const uid = $("#uid").value.trim();
+  const id = state.gameId;
+  setUid(id, uid); refreshProfile(id).then((did) => { if (did) renderHeader(); });
+  roster.say("Fetching showcase…", id);
   try {
-    const r = await game().importRoster(uid);
-    const text = addShowcase(r);
-    if ($("#import-msg")) $("#import-msg").textContent = text;
+    const r = await GAMES[id].importRoster(uid);
+    roster.say(addShowcase(r, id), id);
   } catch (err) {
-    msg.textContent = `${err.message || "Import failed."} You can also add characters by hand.`;
+    roster.say(`${err.message || "Import failed."} You can also add characters by hand.`, id);
   }
 });
 

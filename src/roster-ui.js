@@ -1,11 +1,12 @@
-// The character grid with its filters, the squad picker and the character card.
+// The squad picker with its filters, the character card, and the import box of the inventory page.
 import { getUid } from "./uids.js";
 import { img } from "./icons.js";
 import { relicCard } from "./relics-ui.js";
 
-const ROLES = { dps: "Damage", support: "Support", sustain: "Sustain" };
+/** Names of the roles, for games without their own. */
+export const ROLES = { dps: "Damage", support: "Support", sustain: "Sustain" };
 const plain = (s) => s.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
-const fresh = () => ({ text: "", rarity: [], element: [], type: [], role: [], all: false });
+const fresh = () => ({ text: "", rarity: [], element: [], type: [], role: [] });
 
 /** `f` lists the picked values per group. An empty group lets everyone through. */
 export function matches(c, f, roleOf, typeOf) {
@@ -17,7 +18,7 @@ export function matches(c, f, roleOf, typeOf) {
 export function createRoster(ctx) {
   const { state, game, esc, save, render, charById } = ctx;
   const $ = (s) => document.querySelector(s);
-  const filters = { roster: fresh(), pick: fresh() };
+  const filters = { pick: fresh() };
   let slot = 0, openId = null;
   const entry = (id) => state.roster[`${state.gameId}:${id}`];
   const owned = () => Object.keys(state.roster).filter((k) => k.startsWith(`${state.gameId}:`)).map((k) => k.slice(state.gameId.length + 1)).filter(charById);
@@ -45,43 +46,41 @@ export function createRoster(ctx) {
   }
 
   function tiles(where) {
-    const f = filters[where], g = game(), mine = new Set(owned()), used = where === "pick" ? ctx.usedElsewhere() : new Map(), here = where === "pick" ? ctx.squadIds() : [];
-    const from = f.all && where === "roster" ? g.characters : [...mine].map(charById);
+    const f = filters[where], g = game(), mine = new Set(owned()), used = ctx.usedElsewhere(), here = ctx.squadIds(), from = [...mine].map(charById);
     const list = from.filter((c) => matches(c, f, g.roleOf, g.typeOf)).sort((a, b) => a.name.localeCompare(b.name));
     const html = list.map((c) => {
       const r = entry(c.id), at = used.get(c.id);
-      return `<button class="tile r${c.rarity || 5} ${r ? "" : "off"} ${here.includes(c.id) ? "in" : ""}" data-ro="${where === "pick" ? "choose" : "open"}" data-id="${esc(c.id)}">
+      return `<button class="tile r${c.rarity || 5} ${here.includes(c.id) ? "in" : ""}" data-ro="choose" data-id="${esc(c.id)}">
         ${img(g.icons.character(c, r), { cls: "pic", size: 96, name: c.name })}
         <span class="marks">${el(c.element, 20)}${img(g.icons.type(g.typeOf(c)), { alt: g.typeOf(c), cls: "ic white", size: 20 })}</span>
         ${r?.eidolon ? `<span class="eid">${g.words.rankShort}${r.eidolon}</span>` : ""}${at ? `<span class="used">${esc(at)}</span>` : ""}
         <span class="nm">${esc(c.name)}</span></button>`;
     }).join("");
-    return { html: html || `<p class="hint">${mine.size ? "No characters match these filters." : "No characters yet. Import them above, or show all characters and add your own."}</p>`, count: list.length, total: from.length };
+    return { html: html || `<p class="hint">${mine.size ? "No characters match these filters." : "No characters yet. Import or add them on the Inventory page."}</p>`, count: list.length, total: from.length };
   }
 
   function fill(where) {
-    if (!$(`#${where}-grid`)) return; // A card can also open from another page.
+    if (!$(`#${where}-grid`)) return;
     const t = tiles(where);
     $(`#${where}-grid`).innerHTML = t.html;
     $(`#${where}-count`).textContent = t.count === t.total ? `${t.total} characters` : `${t.count} of ${t.total} characters`;
   }
 
-  function renderRoster() {
+  /** What the last import said, by game. The page redraws after an import, so it's kept here. */
+  const said = {};
+  function say(text, id = state.gameId) { said[id] = text; const box = $("#import-msg"); if (box && id === state.gameId) box.textContent = text; }
+  /** The ways to bring in characters, and the question about what to build next. The inventory page shows it. */
+  function importsHtml() {
     const g = game(), last = ctx.importedAt();
-    $("#roster").innerHTML = `
-      <div class="imports">
+    return `<div class="imports">
         ${g.importRecords ? `<div class="hoyo"><div><b>${last ? "Update your characters" : "Import all your characters"}</b><span>${last ? `Saved in this browser. Last updated ${esc(new Date(last).toLocaleString())}.` : esc(g.words.hoyolab)}</span></div>
           <span class="acts"><button class="btn" data-action="hoyolab">${last ? "Update from HoYoLAB" : "Import from HoYoLAB"}</button>${last ? ' <button class="btn ghost" data-action="hoyolab-status">What\'s missing</button>' : ""}</span></div>` : ""}
         <form class="import" id="import-form">
           <label class="f" for="uid"><span>${g.importRecords ? "Or import" : "Import"} your public showcase by UID</span><input id="uid" inputmode="numeric" autocomplete="off" placeholder="9 or 10 digit UID" value="${esc(getUid(state.gameId))}"></label>
           <button class="btn ghost" type="submit">Import</button></form>
       </div>
-      <p class="hint" id="import-msg" role="status"></p>
-      ${owned().length ? '<div class="hoyo"><div><b>What should you invest in next?</b><span>Takes your characters, squads and results to your own Claude or ChatGPT as a short question.</span></div><button class="btn" data-action="ask-next">Ask AI</button></div>' : ""}
-      ${bar("roster")}
-      <div class="count"><span id="roster-count"></span><label><input type="checkbox" data-ro="show-all" ${filters.roster.all ? "checked" : ""}> Show characters I don't have</label></div>
-      <div class="tiles" id="roster-grid"></div>`;
-    fill("roster");
+      <p class="hint" id="import-msg" role="status">${esc(said[state.gameId] || "")}</p>
+      ${owned().length ? '<div class="hoyo"><div><b>What should you invest in next?</b><span>Takes your characters, squads and results to your own Claude or ChatGPT as a short question.</span></div><button class="btn" data-action="ask-next">Ask AI</button></div>' : ""}`;
   }
 
   /* ---------- character card ---------- */
@@ -155,7 +154,7 @@ export function createRoster(ctx) {
       for (const k of Object.keys(state.squads)) if (k.startsWith(`${state.gameId}:`)) state.squads[k] = state.squads[k].map((x) => (x === id ? null : x));
       $("#character").close(); save(); render();
     }
-    else if (a === "reset") { filters[where] = { ...fresh(), all: f.all }; refresh(where); }
+    else if (a === "reset") { filters[where] = fresh(); refresh(where); }
     else if (a === "all") { f[t.dataset.key] = []; refresh(where); }
     else if (a === "filter") {
       const key = t.dataset.key, v = key === "rarity" ? Number(t.dataset.v) : t.dataset.v;
@@ -168,10 +167,9 @@ export function createRoster(ctx) {
     if (e.target.dataset?.ro === "search") { filters[e.target.dataset.where].text = e.target.value; fill(e.target.dataset.where); }
   });
   document.addEventListener("change", (e) => {
-    if (e.target.dataset?.ro === "show-all") { filters.roster.all = e.target.checked; fill("roster"); }
     // app.js saves the corrected value first. The card stays as it is, so the open part doesn't close.
-    if (["level", "eidolon"].includes(e.target.dataset?.k)) setTimeout(() => { const at = $("#r-now"); if (at) at.textContent = levels({ ...game().defaults, ...entry(openId) }); fill("roster"); });
+    if (["level", "eidolon"].includes(e.target.dataset?.k)) setTimeout(() => { const at = $("#r-now"); if (at) at.textContent = levels({ ...game().defaults, ...entry(openId) }); });
   });
 
-  return { renderRoster, face, owned, entry };
+  return { importsHtml, say, face, owned, entry };
 }

@@ -18,8 +18,11 @@ export const keptIds = (state, gameId) => new Set(Object.keys(state.kept ||= {})
 /** This game's saved characters, by id. */
 export const rosterOf = (state, gameId) => Object.fromEntries(Object.entries(state.roster).filter(([k]) => k.startsWith(`${gameId}:`)).map(([k, v]) => [k.slice(gameId.length + 1), v]));
 
-/** Every character: [{ c, r, weapon, pieces }]. */
-export const characters = (roster, all) => Object.entries(roster).map(([id, r]) => ({ c: all.find((c) => c.id === id), r, weapon: weaponOf(r), pieces: r.gear?.relics || [] })).filter((x) => x.c);
+/** Every character: [{ c, r, weapon, pieces }]. With `others`, also the ones the player doesn't have, without an `r`. */
+export const characters = (roster, all, others = false) => [
+  ...Object.entries(roster).map(([id, r]) => ({ c: all.find((c) => c.id === id), r, weapon: weaponOf(r), pieces: r.gear?.relics || [] })).filter((x) => x.c),
+  ...(others ? all.filter((c) => !roster[c.id]).map((c) => ({ c, r: null, weapon: null, pieces: [] })) : []),
+];
 
 /**
  * Every weapon: [{ id, name, level, rank, rarity, type, owner, worn, n }]. Worn ones come from the characters.
@@ -45,8 +48,8 @@ const some = (list, v) => !list?.length || list.includes(v);
 const whose = (f, x) => (!f.by || x.owner === f.by) && (!f.who || (f.who === "spare" ? !x.owner && !x.worn : !!x.owner || !!x.worn));
 /** `f` holds the picked filters. A piece needs every substat in `subs`, and at least one of those in `any`. Empty ones let everything through. */
 export const FILTERS = {
-  characters: (x, f, g) => (!f.text || plain(x.c.name).includes(plain(f.text))) && some(f.rarity, x.c.rarity) && some(f.element, x.c.element) && some(f.type, g.typeOf(x.c)) &&
-    (!f.gear || (f.gear === "weapon" ? !x.weapon : f.gear === "pieces" ? x.pieces.length < g.gear.slots.length - 1 : x.weapon && x.pieces.length >= g.gear.slots.length - 1)),
+  characters: (x, f, g) => (!f.text || plain(x.c.name).includes(plain(f.text))) && some(f.rarity, x.c.rarity) && some(f.element, x.c.element) && some(f.type, g.typeOf(x.c)) && some(f.role, g.roleOf(x.c)) &&
+    (!f.gear || (!!x.r && (f.gear === "weapon" ? !x.weapon : f.gear === "pieces" ? x.pieces.length < g.gear.slots.length - 1 : x.weapon && x.pieces.length >= g.gear.slots.length - 1))),
   weapons: (x, f) => (!f.text || plain(x.name).includes(plain(f.text))) && some(f.rarity, x.rarity) && some(f.type, x.type) && whose(f, x),
   gear: (x, f) => (!f.set || String(x.set) === f.set) && some(f.slot, x.slot) && some(f.rarity, x.rarity) && (!f.main || statKey(x.main) === f.main) && (f.subs || []).every((k) => hasSub(x, k)) && (!f.any?.length || f.any.some((k) => hasSub(x, k))) && whose(f, x) &&
     (!f.level || (f.level === "max" ? x.level >= f.max(x) : f.level === "zero" ? !x.level : x.level > 0 && x.level < f.max(x))),
@@ -54,7 +57,7 @@ export const FILTERS = {
 /** The value each order goes by. Text goes A to Z, and numbers go from high to low. */
 export function orderBy(key, g) {
   const by = {
-    name: (x) => x.c?.name || x.name, level: (x) => x.r?.level ?? x.level, rank: (x) => x.r?.eidolon ?? x.rank ?? 0, rarity: (x) => x.c?.rarity ?? x.rarity ?? 0,
+    name: (x) => x.c?.name || x.name, level: (x) => x.r?.level ?? x.level ?? 0, rank: (x) => x.r?.eidolon ?? x.rank ?? 0, rarity: (x) => x.c?.rarity ?? x.rarity ?? 0,
     set: (x) => g.gear.setName(x.set), crit: critValue, count: (x) => x.n || 1,
   };
   return by[key] || (key.startsWith("sub:") ? (x) => subOf(x, key.slice(4)) : by.level);

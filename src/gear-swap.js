@@ -4,7 +4,7 @@
 import { WORDS, sameAs } from "./best-relics-ui.js";
 import { img } from "./icons.js";
 import { FILTERS, keptIds, pieces, rosterOf, sorted, weapons } from "./inventory.js";
-import { redraw, setLines, topLevel } from "./inventory-ui.js";
+import { noFilters, redraw, setLines, topLevel } from "./inventory-ui.js";
 import { SOURCE, marksOf, recommendedFor, thumb } from "./recommended.js";
 import { relicCard } from "./relics-ui.js";
 
@@ -30,7 +30,7 @@ export function openPlan(gear, plan) {
 export function createSwap({ root, game, esc, state, save, fightOf, charById, bar, back, open }) {
   let id = null, slot = 1, limit = PAGE, turn = 0, scores = new Map(), failed = false;
   const filters = {};
-  const fresh = () => ({ text: "", rarity: [], element: [], type: [], slot: [], set: "", main: "", subs: [], any: [], who: "", by: "", level: "", gear: "", order: "damage", up: false });
+  const fresh = () => ({ ...noFilters(), order: "damage" });
   const f = () => (filters[`${state.gameId}:${slot ? "gear" : "weapon"}`] ||= fresh());
   const wide = matchMedia("(min-width: 900px)");
   const $ = (s) => root.querySelector(s), words = () => ({ ...WORDS, ...game().best }), key = () => `${state.gameId}:${id}`;
@@ -156,7 +156,7 @@ export function createSwap({ root, game, esc, state, save, fightOf, charById, ba
     root.innerHTML = `<section class="panel sw" aria-labelledby="h-sw">
       <div class="sw-top"><button class="btn ghost" data-inv="back">← All characters</button>
         <label class="f"><span>Character</span><select data-inv="who">${people.map((x) => `<option value="${esc(x)}" ${x === id ? "selected" : ""}>${esc(nameOf(x))}</option>`).join("")}</select></label>
-        <button class="btn ghost" data-ro="open" data-id="${esc(id)}">Full details</button></div>
+        <button class="btn ghost" data-ro="open" data-id="${esc(id)}">Full details and upgrades</button></div>
       <div class="sw-head r${c.rarity || 5}">${img(g.icons.character(c, r), { cls: "pic", size: 80, name: c.name })}<div><h2 id="h-sw">${esc(c.name)}</h2><p>${img(g.icons.element(c.element), { cls: "ic", size: 20, name: " " })} ${esc(c.element)} · ${esc(g.typeOf(c))} · Level ${r.level} · ${esc(g.words.rankShort)}${r.eidolon || 0}</p></div></div>
       <div class="sw-grid"><div id="sw-side"></div><div class="sw-inv"><h3 id="sw-title"></h3><div id="sw-bar"></div><div class="count" id="sw-count"></div><div id="sw-list"></div></div></div></section>`;
     side(); draw(); rate();

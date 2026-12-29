@@ -6,6 +6,15 @@
 export const CHANGES = [
   {
     date: "2026-12-29",
+    title: "Your characters moved to the inventory",
+    items: [
+      "**Your characters are now in one place,** the characters tab of the inventory. HoYoLAB updates, the UID import and **Ask AI** moved there from the squad planner, and the squad planner links to it.",
+      "**Press a character to see and try gear.** **Full details and upgrades** there opens their stats, the search for the best gear and the upgrades, as before.",
+      "**Filter by role too,** and switch between their gear and pictures only. **Show characters I don't have** is above the list.",
+    ],
+  },
+  {
+    date: "2026-12-29",
     title: "Recommended gear in your inventory",
     items: [
       "**A 👍 marks recommended sets, main stats and substats.** You see it when you open a character in your inventory, and when you filter gear by who wears it. The character's page lists all of them, and pressing one shows the pieces you have.",

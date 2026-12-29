@@ -120,7 +120,7 @@ Code: `src/upgrades-ui.js` (the card), `src/games/hsr/upgrades.js` (the list), `
 **Ask AI** writes a short question from what the player has saved, and opens their own Claude or ChatGPT with it. The planner has no AI of its own, needs no key and sends nothing itself.
 
 - On a banner in the gacha planner, it asks if the banner is worth it or if they should skip. It lists the banner's copies they have, usual teammates, similar characters, weapons, rolls, pity and the chance of getting it. **Compare two options** there asks which of two items to roll for, each up to the copy the player picks.
-- Under **Your characters**, it asks what to invest in next, with the main characters, squads and endgame results. For Star Rail it adds what `upgrades.js` found.
+- On the characters tab of the inventory, it asks what to invest in next, with the main characters, squads and endgame results. For Star Rail it adds what `upgrades.js` found.
 - The question never has a UID or a player name. `test/ask-ai.test.mjs` checks that.
 - Claude and ChatGPT fill in a question from `?q=` in the address, but don't promise it. So it's also copied, and one too long for an address is only copied.
 
@@ -152,7 +152,7 @@ The top menu and the side menu both list the pages in `src/pages.js`. Add a page
 
 ## Characters, squads and settings
 
-- **Your characters** shows every character with the game's icons, and filters by name, rarity, element, path and role. Open a character to see final stats, light cone and relics. The lists are in `src/games/hsr/people.js` and `gear-names.js`.
+- The characters tab of the **Inventory** shows every character with the game's icons, and filters by name, rarity, element, path and role. Open a character to see final stats, light cone and relics. The lists are in `src/games/hsr/people.js` and `gear-names.js`.
 - **Squads from Prydwen** lists the squads players used on the selected stage. The data is [MocDataProcessed](https://huggingface.co/datasets/LvlUrArti/MocDataProcessed) by LvlUrArti, the source of Prydwen's endgame pages. Please keep the credit. It can lag behind a new cycle, and the planner says so when it does. The planner saves a copy in the browser and looks for a newer one once a day.
 - **Suggest a squad** rates each listed squad you can build by how many players use it, its results, the enemy's weaknesses, how ready your characters are and the damage they would do. It can replace one character with another of the same role. Characters in your other squads for the mode are left out. The code is in `src/suggest.js`.
 - **Settings** holds your server, how many squads to list, and the order of the enemy data sources.
@@ -161,7 +161,9 @@ The top menu and the side menu both list the pages in `src/pages.js`. Add a page
 
 **Inventory** lists every character, weapon and relic, artifact or Drive Disc the player has, worn and spare, with filters and an order. Worn gear comes from the imported characters. Spare gear is what was added from screenshots or a scanner's file, in `state.relics` and `state.weapons`. A piece in both counts once.
 
-Pressing a character opens the gear screen. The player picks a slot, searches the inventory and tries pieces on. Each one shows how the damage changes, with the same formulas as the search for the best gear. The planner can't change the game, so this only makes a plan, saved in `state.tryOn` apart from the worn gear. Once an import shows a planned piece as worn, it leaves the plan.
+The characters tab is also where characters are brought in: HoYoLAB, a UID, or by hand with **Show characters I don't have**. That box comes from `importsHtml()` in `src/roster-ui.js`. The squad planner only links there, or shows it as the first step when there are no characters yet. `state.faces` keeps whether the list shows pictures only.
+
+Pressing a character opens the gear screen, and **Full details and upgrades** there opens the character card. The player picks a slot, searches the inventory and tries pieces on. Each one shows how the damage changes, with the same formulas as the search for the best gear. The planner can't change the game, so this only makes a plan, saved in `state.tryOn` apart from the worn gear. Once an import shows a planned piece as worn, it leaves the plan.
 
 The thumbs up marks what is recommended for a character: `src/recommended-data.js`, written by `node tools/update-recommended.mjs`. Run it after a new version of a game. Star Rail and Zenless recommend gear in the game, and the script reads that from Nanoka. For Genshin, stats come from miao-plugin's build weights and sets from a list in the script, so add new characters there. A character without data gets no marks.
 

@@ -73,6 +73,13 @@ for (const game of Object.values(GAMES)) {
 }
 assert.ok(g.icons.set(301)[0].endsWith("/301_0.webp") && g.icons.set(117)[0].endsWith("/117_0.webp"));
 assert.ok(GAMES.genshin.icons.set(15020).length && GAMES.zzz.icons.set(31000).length);
+/* Characters the player doesn't have come last, and only when asked for. */
+const everyone = characters(roster, g.characters, true);
+assert.equal(everyone.length, g.characters.length); assert.equal(characters(roster, g.characters).every((x) => x.r), true);
+assert.ok(sorted(everyone, "level", false, g).slice(0, 2).every((x) => x.r));
+assert.equal(everyone.filter((x) => FILTERS.characters(x, { gear: "weapon" }, g)).some((x) => !x.r), false);
+assert.ok(everyone.filter((x) => FILTERS.characters(x, { role: ["sustain"] }, g)).every((x) => g.roleOf(x.c) === "sustain"));
+
 /* Whose gear to show, and whose is never taken. */
 assert.deepEqual(gear({ by: "acheron" }).length > 0 && gear({ by: "acheron" }).every((i) => all[i].owner === "acheron"), true); assert.deepEqual(gear({ by: "nobody" }), []);
 assert.deepEqual([...keptIds({ kept: { "hsr:pela": true, "zzz:ellen": true } }, "hsr")], ["pela"]);

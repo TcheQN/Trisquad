@@ -1,4 +1,5 @@
 // The inventory page: every character, weapon and piece of gear the player has, with filters and an order.
+// Characters are brought in here too, with the import box from roster-ui.js.
 // Pressing a character opens the gear screen in gear-swap.js. inventory.js holds what is listed and how it is filtered.
 import { createBattlePass } from "./battle-pass-ui.js";
 import { createSwap } from "./gear-swap.js";
@@ -6,12 +7,13 @@ import { img } from "./icons.js";
 import { FILTERS, characters, critValue, keptIds, pieces, rosterOf, sorted, statKey, weapons } from "./inventory.js";
 import { SOURCE, recommendedFor } from "./recommended.js";
 import { relicCard } from "./relics-ui.js";
+import { ROLES } from "./roster-ui.js";
 import { bagOf, countWeapons } from "./weapon-list.js";
 
 /** Cards shown at once. A whole bag can hold two thousand pieces. */
 const PAGE = 60;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const fresh = () => ({ text: "", rarity: [], element: [], type: [], slot: [], set: "", main: "", subs: [], any: [], who: "", by: "", level: "", gear: "", order: "level", up: false });
+export const noFilters = () => ({ text: "", rarity: [], element: [], type: [], role: [], slot: [], set: "", main: "", subs: [], any: [], who: "", by: "", level: "", gear: "", order: "level", up: false });
 
 /** The filter bar and its events, shared by the lists here and in gear-swap.js. `f` holds the picked filters. */
 export function filterBar({ esc, game, person }) {
@@ -54,7 +56,7 @@ export function filterBar({ esc, game, person }) {
   function people(f, all) {
     const g = game();
     return `<div class="inv-filters">${search(f, "characters")}${chips(f, "rarity", "Rarity", g.rarities.map(stars))}${chips(f, "element", "Element", g.elements.map((e) => [e, el(e), e]))}
-      ${chips(f, "type", g.typeLabel, g.types.map((t) => [t, img(g.icons.type(t), { alt: t, cls: "ic white", size: 22 }), t]))}</div>
+      ${chips(f, "type", g.typeLabel, g.types.map((t) => [t, img(g.icons.type(t), { alt: t, cls: "ic white", size: 22 }), t]))}${chips(f, "role", "Role", Object.entries(g.roles || ROLES).map(([k, v]) => [k, esc(v), v]))}</div>
       <div class="inv-lists">${list(f, "gear", "Equipment", [["", "Any"], ["full", "Fully equipped"], ["weapon", `No ${g.weapons.label}`], ["pieces", `Missing ${g.relicScan.many}`]])}
         ${order(f, [["level", "Level"], ["rank", g.words.rank], ["rarity", "Rarity"], ["name", "Name"]])}</div>`;
   }
@@ -82,7 +84,7 @@ export function filterBar({ esc, game, person }) {
     else { const v = ["rarity", "slot"].includes(key) ? Number(t.dataset.v) : t.dataset.v; f[key] = f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v]; }
     return "all";
   }
-  const picked = (f) => !!(f.text || f.set || f.main || f.who || f.by || f.level || f.gear || f.rarity.length || f.element.length || f.type.length || f.slot.length || f.subs.length || f.any.length);
+  const picked = (f) => !!(f.text || f.set || f.main || f.who || f.by || f.level || f.gear || f.rarity.length || f.element.length || f.type.length || f.role.length || f.slot.length || f.subs.length || f.any.length);
   return { gear, people, arms, use, picked };
 }
 /** Redraws `box` with `html` and puts the focus back on the same control. */
@@ -101,12 +103,12 @@ export function setLines(g, relics) {
 /** The highest level of a piece, by its rarity. */
 export const topLevel = (gameId) => (r) => r.rarity * (gameId === "genshin" ? 4 : 3);
 
-/** `ctx`: { root, game, esc, state, save, relics, fightOf, charById, wanted } from app.js. */
+/** `ctx`: { root, game, esc, state, save, relics, imports, fightOf, charById, wanted } from app.js. */
 export function createPage(ctx) {
   const { root, game, esc, state, save, relics, charById } = ctx;
   const bar = filterBar({ esc, game, person: (id) => [nameOf(id), charById(id) ? face(id) : ""] }), filters = {};
-  let tab = "characters", limit = PAGE, shownFor = null, person = null, sure = null, guarding = false;
-  const f = () => (filters[`${state.gameId}:${tab}`] ||= fresh());
+  let tab = "characters", limit = PAGE, shownFor = null, person = null, sure = null, guarding = false, others = false;
+  const f = () => (filters[`${state.gameId}:${tab}`] ||= noFilters());
   const $ = (s) => root.querySelector(s);
   const roster = () => rosterOf(state, state.gameId);
   const nameOf = (id) => charById(id)?.name || id;
@@ -115,7 +117,7 @@ export function createPage(ctx) {
   const pass = createBattlePass({ root: () => $("#inv-pass"), game, esc, saved: () => ({ ...state, bag: bagOf(state) }) });
 
   const lists = {
-    characters: () => characters(roster(), game().characters),
+    characters: () => characters(roster(), game().characters, others && !guarding),
     weapons: () => { const types = conePaths(); return weapons(roster(), state.weapons?.[state.gameId], state.gameId).map((w) => ({ ...w, type: w.type || types?.get(String(w.id)) })); },
     gear: () => pieces(roster(), state.relics[state.gameId] || []),
   };
@@ -132,27 +134,38 @@ export function createPage(ctx) {
   const face = (id) => img(game().icons.character(charById(id), roster()[id]), { cls: "inv-face", size: 28, name: nameOf(id) });
   const wearer = (id) => `${charById(id) ? face(id) : ""}<button class="link" data-inv="person" data-id="${esc(id)}">${esc(nameOf(id))}</button>`;
   const cards = {
-    characters: ({ c, r, weapon: w, pieces: p }) => { const g = game(); const safe = keptIds(state, g.id).has(c.id); return `<button class="inv-person r${c.rarity || 5} ${safe ? "safe" : ""}" data-inv="${guarding ? "guard" : "person"}" data-id="${esc(c.id)}" ${guarding ? `aria-pressed="${safe}"` : ""}>
+    characters: ({ c, r, weapon: w, pieces: p }) => {
+      const g = game(), safe = !!r && keptIds(state, g.id).has(c.id);
+      // Someone the player doesn't have opens the character card, which can add them.
+      const act = `${r ? `data-inv="${guarding ? "guard" : "person"}"` : 'data-ro="open"'} data-id="${esc(c.id)}" ${guarding ? `aria-pressed="${safe}"` : ""}`;
+      if (state.faces) return `<button class="tile r${c.rarity || 5} ${r ? "" : "off"}" ${act}>${img(g.icons.character(c, r), { cls: "pic", size: 96, name: c.name })}
+        <span class="marks">${img(g.icons.element(c.element), { alt: c.element, cls: "ic", size: 20 })}${img(g.icons.type(g.typeOf(c)), { alt: g.typeOf(c), cls: "ic white", size: 20 })}</span>
+        ${r?.eidolon ? `<span class="eid">${g.words.rankShort}${r.eidolon}</span>` : ""}${safe ? '<span class="used" title="Never take from">🔒</span>' : ""}<span class="nm">${esc(c.name)}</span></button>`;
+      if (!r) return `<button class="inv-person off r${c.rarity || 5}" ${act}>${img(g.icons.character(c, r), { cls: "pic", size: 72, name: c.name })}
+        <span><b>${esc(c.name)}</b><small>${img(g.icons.element(c.element), { alt: c.element, cls: "ic", size: 18 })} ${esc(g.typeOf(c))}</small><small>You don't have them. Press to add.</small></span></button>`;
+      return `<button class="inv-person r${c.rarity || 5}" ${act}>
       ${img(g.icons.character(c, r), { cls: "pic", size: 72, name: c.name })}
       <span><b>${esc(c.name)}</b><small>${img(g.icons.element(c.element), { alt: c.element, cls: "ic", size: 18 })} Level ${r.level} · ${esc(g.words.rankShort)}${r.eidolon || 0}</small>
         <small class="inv-set">${w ? `${img(g.icons.cone(w), { cls: "pic", size: 22, name: " " })}${esc(w.name)}, level ${w.level}, ${esc(g.weapons.rankName(w.rank))}` : `No ${esc(g.weapons.label)}`}</small>
-        <small>${p.length} of ${g.gear.slots.length - 1} ${esc(g.relicScan.many)}</small>${setLines(g, p).map(([id, text]) => `<small class="inv-set">${img(g.icons.set(id), { cls: "pic", size: 22, name: " " })}${esc(text)}</small>`).join("")}${safe ? '<small class="inv-safe">🔒 Never take from</small>' : ""}</span></button>`; },
+        <small>${p.length} of ${g.gear.slots.length - 1} ${esc(g.relicScan.many)}</small>${setLines(g, p).map(([id, text]) => `<small class="inv-set">${img(g.icons.set(id), { cls: "pic", size: 22, name: " " })}${esc(text)}</small>`).join("")}${safe ? '<small class="inv-safe">🔒 Never take from</small>' : ""}</span></button>`;
+    },
     weapons: (w) => { const g = game(); return `<article class="inv-weapon r${w.rarity}">${img(g.icons.cone(w), { cls: "pic", size: 64, name: w.name })}
       <div><b>${esc(w.name)}</b><small>Level ${w.level} · ${esc(g.weapons.rankName(w.rank))}${w.type ? ` · ${img(g.icons.type(w.type), { cls: "ic white", size: 18, name: " " })} ${esc(w.type)}` : ""}</small>
       <small class="inv-by">${w.owner ? `Worn by ${wearer(w.owner)}` : w.worn ? "Worn when you scanned it" : "Spare"}${w.n > 1 ? ` · <b>×${w.n}</b>` : ""}</small></div></article>`; },
     gear: (r) => relicCard(r, game(), `<footer>${r.owner ? `<span class="muted">Worn by</span>${wearer(r.owner)}` : `<span class="${r.worn ? "muted" : "applies"}">${r.worn ? "Worn when you scanned it" : "Spare"}</span>${r.key ? `<button class="link" data-inv="remove" data-id="${esc(r.key)}">${sure === r.key ? "Press again to remove" : "Remove"}</button>` : ""}`}</footer>`, f().by && recommendedFor(state.gameId, f().by) ? { rec: recommendedFor(state.gameId, f().by), who: nameOf(f().by) } : null),
   };
-  const GRID = { characters: "inv-people", weapons: "inv-weapons", gear: "relics" };
+  const GRID = { get characters() { return state.faces ? "tiles" : "inv-people"; }, weapons: "inv-weapons", gear: "relics" };
 
   function fill(all = lists[tab]()) {
+    const most = tab === "characters" ? Infinity : limit;
     const g = game(), now = { ...f(), max: topLevel(state.gameId) }, found = sorted(all.filter((x) => FILTERS[tab](x, now, g)), now.order, now.up, g);
     const count = (list) => (tab === "weapons" ? countWeapons(list) : list.length), n = count(found), of = count(all);
     const crit = now.order === "crit" && tab === "gear", word = { characters: "characters", weapons: g.weapons.plural, gear: g.relicScan.many }[tab];
-    $("#inv-count").innerHTML = `<span role="status">${n === of ? "" : `${n} of `}${of} ${esc(word)}${crit ? ". CRIT value is CRIT Rate twice, plus CRIT DMG" : ""}${tab === "gear" && now.by ? `. ${recommendedFor(g.id, now.by) ? `👍 is recommended for ${esc(nameOf(now.by))}. ${esc(SOURCE[g.id])}` : `There are no recommendations for ${esc(nameOf(now.by))} yet`}` : ""}</span>${bar.picked(now) ? '<button class="link" data-inv="clear">Clear filters</button>' : ""}`;
-    const empty = { characters: "No characters yet. Import them from HoYoLAB or by UID to see them here.", weapons: `No ${g.weapons.plural} yet. Your characters' ones come in with an import. A scanner's .json can add spare ones.`, gear: `No ${g.relicScan.many} yet. Your characters' ones come in with an import. Add spare ones above.` }[tab];
-    $("#inv-list").innerHTML = `${found.length ? `<div class="${GRID[tab]}">${found.slice(0, limit).map((x) => cards[tab](x).replace("</header>", crit ? `</header><p class="inv-crit">CRIT value ${critValue(x).toFixed(1)}</p>` : "</header>")).join("")}</div>` : `<p class="hint">${esc(all.length ? "Nothing matches these filters." : empty)}</p>`}
-      ${!all.length && g.importRecords ? '<p><button class="btn" data-action="hoyolab">Import from HoYoLAB</button></p>' : ""}
-      ${found.length > limit ? `<p><button class="btn ghost" data-inv="more">Show ${Math.min(PAGE, found.length - limit)} more</button></p>` : ""}`;
+    $("#inv-count").innerHTML = `<span role="status">${n === of ? "" : `${n} of `}${of} ${esc(word)}${crit ? ". CRIT value is CRIT Rate twice, plus CRIT DMG" : ""}${tab === "gear" && now.by ? `. ${recommendedFor(g.id, now.by) ? `👍 is recommended for ${esc(nameOf(now.by))}. ${esc(SOURCE[g.id])}` : `There are no recommendations for ${esc(nameOf(now.by))} yet`}` : ""}</span>${bar.picked(now) ? '<button class="link" data-inv="clear">Clear filters</button>' : ""}${tab === "characters" ? `<span class="inv-view">${guarding ? "" : `<label><input type="checkbox" data-inv="others" ${others ? "checked" : ""}> Show characters I don't have</label>`}<button class="link" data-inv="faces">${state.faces ? "Show their gear" : "Show pictures only"}</button></span>` : ""}`;
+    const empty = { characters: "No characters yet. Import them above, or tick Show characters I don't have and add your own.", weapons: `No ${g.weapons.plural} yet. Your characters' ones come in with an import. A scanner's .json can add spare ones.`, gear: `No ${g.relicScan.many} yet. Your characters' ones come in with an import. Add spare ones above.` }[tab];
+    $("#inv-list").innerHTML = `${found.length ? `<div class="${GRID[tab]}">${found.slice(0, most).map((x) => cards[tab](x).replace("</header>", crit ? `</header><p class="inv-crit">CRIT value ${critValue(x).toFixed(1)}</p>` : "</header>")).join("")}</div>` : `<p class="hint">${esc(all.length ? "Nothing matches these filters." : empty)}</p>`}
+      ${!all.length && tab !== "characters" && g.importRecords ? '<p><button class="btn" data-action="hoyolab">Import from HoYoLAB</button></p>' : ""}
+      ${found.length > most ? `<p><button class="btn ghost" data-inv="more">Show ${Math.min(PAGE, found.length - most)} more</button></p>` : ""}`;
   }
   /** Redraws the tabs, filters and list. */
   function draw() {
@@ -165,6 +178,7 @@ export function createPage(ctx) {
   /** The mode that picks whose gear is never taken, in one go. */
   function guardBar() {
     const g = game(), n = [...keptIds(state, g.id)].filter((id) => roster()[id]).length, box = $("#inv-guard");
+    if (!box) return;
     box.className = `inv-guard ${guarding ? "on" : ""}`;
     redraw(box, guarding ? `<span role="status"><b>Never take from: ${n} picked.</b> Press every ${esc(g.best?.person || "character")} whose gear should stay with them. Gear swaps and the best ${esc(g.relicScan.many)} search leave it alone.</span><button class="btn" data-inv="guarding">Done</button>`
       : `<span>Press a character to see what they wear and what's recommended, and to try other ${esc(g.relicScan.many)} on them.</span><button class="btn ghost" data-inv="guarding">🔒 Never take from${n ? ` (${n})` : "…"}</button>`);
@@ -181,7 +195,7 @@ export function createPage(ctx) {
     root.innerHTML = `<section class="panel" aria-labelledby="h-inv"><h2 id="h-inv">Inventory</h2>
       <div class="tabs inv-tabs" role="tablist">${[["characters", "Characters"], ["weapons", cap(g.weapons.plural)], ["gear", cap(g.relicScan.many)]].map(([id, name]) => `<button role="tab" data-inv="tab" data-id="${id}" class="${id === tab ? "on" : ""}" aria-selected="${id === tab}">${esc(name)} <small>${n[id]}</small></button>`).join("")}</div>
       ${tab === "gear" ? '<div id="relics"></div>' : ""}${tab === "weapons" ? `<p class="hint">These are the ones your characters wear${countWeapons(state.weapons?.[g.id] || []) ? ", and the ones from your scanner's .json" : `. Spare ones come in with a scanner's .json, if it includes them. Import it on the ${esc(cap(g.relicScan.many))} tab`}.</p>` : ""}
-      ${tab === "characters" && n.characters ? '<div id="inv-guard"></div>' : ""}
+      ${tab === "characters" ? `${ctx.imports()}${n.characters ? '<div id="inv-guard"></div>' : ""}` : ""}
       <div id="inv-bar"></div><div class="count" id="inv-count"></div><div id="inv-list"></div></section>${tab === "weapons" ? '<section class="panel" id="inv-pass"></section>' : ""}`;
     if (tab === "gear") relics.render();
     if (tab === "weapons") pass.render();
@@ -193,10 +207,12 @@ export function createPage(ctx) {
     if (person) { swap.act(e); return; }
     const change = bar.use(e, f());
     if (change) { limit = PAGE; sure = null; change === "all" ? draw() : fill(); return; }
+    if (e.type === "change" && e.target.dataset.inv === "others") { others = e.target.checked; draw(); $('[data-inv="others"]').focus({ preventScroll: true }); return; }
     const t = e.type === "click" && e.target.closest("button[data-inv]");
     if (!t) return;
     const a = t.dataset.inv, id = t.dataset.id;
     if (a === "tab") { tab = id; guarding = false; limit = PAGE; sure = null; render(); $(`[role=tab][data-id=${id}]`).focus(); }
+    else if (a === "faces") { state.faces = !state.faces; save(); fill(); $('[data-inv="faces"]').focus({ preventScroll: true }); }
     else if (a === "guarding") { guarding = !guarding; draw(); }
     else if (a === "guard") {
       const k = `${state.gameId}:${id}`;
@@ -205,7 +221,7 @@ export function createPage(ctx) {
     }
     else if (a === "person") { person = id; render(); scrollTo(0, 0); }
     else if (a === "more") { limit += PAGE; fill(); }
-    else if (a === "clear") { filters[`${state.gameId}:${tab}`] = { ...fresh(), order: f().order, up: f().up }; limit = PAGE; draw(); }
+    else if (a === "clear") { filters[`${state.gameId}:${tab}`] = { ...noFilters(), order: f().order, up: f().up }; limit = PAGE; draw(); }
     else if (a === "remove") {
       if (sure !== id) { sure = id; fill(); [...root.querySelectorAll('[data-inv="remove"]')].find((x) => x.dataset.id === id)?.focus({ preventScroll: true }); return; }
       state.relics[state.gameId] = (state.relics[state.gameId] || []).filter((r) => r.key !== id); sure = null; save(); render();
@@ -215,6 +231,10 @@ export function createPage(ctx) {
   const close = () => root.querySelectorAll(".inv-drop[open]").forEach((d) => { d.open = false; });
   document.addEventListener("click", (e) => { if (!e.target.closest?.(".inv-drop")) close(); });
   root.addEventListener("keydown", (e) => { const d = e.key === "Escape" && e.target.closest(".inv-drop[open]"); if (d) { d.open = false; d.querySelector("summary").focus(); } });
+  // The character card can correct a level or a stat. This page shows it once the card is closed.
+  let corrected = false;
+  document.addEventListener("change", (e) => { if (e.target.dataset?.action === "stat") corrected = true; });
+  document.querySelector("#character").addEventListener("close", () => { if (corrected && !root.hidden && root.isConnected) render(); corrected = false; });
   for (const type of ["click", "input", "change"]) root.addEventListener(type, act);
   return { render };
 }

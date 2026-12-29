@@ -21,10 +21,17 @@ function dealer() {
   } catch { return DEALERS[0]; }
 }
 
+/** Opens the characters tab of the inventory page. */
+async function people(h) {
+  await h.click('#topmenu [data-id="inventory"]'); await h.until(() => shown(".inventory .inv-tabs") || shown(".inventory [data-inv=back]"));
+  if (shown(".inventory [data-inv=back]")) await h.click(".inventory [data-inv=back]");
+  await h.click('.inventory [data-inv="tab"][data-id="characters"]');
+}
+
 const SQUAD = [
   { title: "Plan a squad in a few minutes", text: `<p>This guide uses the real planner with a made-up player, and presses the buttons for you.</p><p class="gd-own">${OWN}</p>` },
-  { title: "Bring in your characters", at: "#roster .imports",
-    text: "<p><b>Import from HoYoLAB</b> brings in everyone with their light cones and relics. The window that opens explains each step.</p><p>A <b>UID</b> import is quicker, but brings only the characters in your public showcase. You can also tick <b>Show characters I don't have</b> and add them by hand.</p>" },
+  { title: "Bring in your characters", at: ".inventory .imports", or: ".inventory", leave: toSquad, act: people,
+    text: "<p>Your characters are on the <b>Inventory</b> page. <b>Import from HoYoLAB</b> brings in everyone with their light cones and relics. The window that opens explains each step.</p><p>A <b>UID</b> import is quicker, but brings only the characters in your public showcase. You can also tick <b>Show characters I don't have</b> and add them by hand.</p>" },
   { title: "Pick an endgame mode", at: "#modes", act: (h) => h.click('#modes [data-id="pure-fiction"][data-action="mode"]'),
     text: "<p>Each card shows the current cycle and the time left. Tick its box when you finish one, and its reminders stop. A HoYoLAB import ticks finished modes for you.</p>" },
   { title: "Check the enemies", at: "#encounter",
@@ -40,9 +47,9 @@ const SQUAD = [
     if ($('#sim .bonus input[type="checkbox"]:not(:checked)')) await h.click('#sim .bonus input[type="checkbox"]:not(:checked)');
   }, text: "<p>Many cycles boost some kinds of damage. Choose one under <b>Add a bonus</b> and set its conditions. It says who it counts for, and the table shows how much damage it adds.</p>" },
   { title: "Find better relics", at: "#best", act: async (h) => {
-    if (!$("#character").open) { await h.click(`#roster-grid [data-id="${dealer()}"]`); h.top(); }
+    if (!$("#character").open) { await people(h); await h.click(`#inv-list [data-id="${dealer()}"]`); await h.click(".sw-top [data-ro=open]"); h.top(); }
     await h.click("[data-best=find]"); await h.until(() => shown("#best .best-gain, #best .applies"), 20000);
-  }, leave: closeDialogs, text: "<p>Press a character to see their gear. For damage dealers, <b>Find the best relics</b> searches the relics you have for the mix with the most damage. <b>Suggest upgrades</b> compares levels, skills and light cones.</p>" },
+  }, leave: () => { closeDialogs(); $(".inventory [data-inv=back]")?.click(); }, text: "<p>Press a character in the inventory to see their gear, and then <b>Full details and upgrades</b>. For damage dealers, <b>Find the best relics</b> searches the relics you have for the mix with the most damage. <b>Suggest upgrades</b> compares levels, skills and light cones.</p>" },
   { title: "See everything you own", at: ".inventory .inv-tabs", or: ".inventory", act: async (h) => { await h.click('#topmenu [data-id="inventory"]'); await h.until(() => shown(".inventory .inv-tabs")); await h.click('.inventory [data-inv="tab"][data-id="gear"]'); }, leave: toSquad,
     text: "<p>The <b>Inventory</b> page lists your characters, light cones and relics, worn and spare. Filter relics by set, slot and stats, and choose the order.</p><p>Press a character there to try other relics on them.</p>" },
   { title: "Add relics nobody wears", at: "#relics .hoyo", or: "#relics", leave: toSquad, act: async (h) => { if (shown("#relics")) return; await h.click('#topmenu [data-id="inventory"]'); await h.click('.inventory [data-inv="tab"][data-id="gear"]'); },

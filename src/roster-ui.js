@@ -76,6 +76,7 @@ export function createRoster(ctx) {
           <button class="btn ghost" type="submit">Import</button></form>
       </div>
       <p class="hint" id="import-msg" role="status"></p>
+      ${owned().length ? '<div class="hoyo"><div><b>What should you invest in next?</b><span>Takes your characters, squads and results to your own Claude or ChatGPT as a short question.</span></div><button class="btn" data-action="ask-next">Ask AI</button></div>' : ""}
       ${bar("roster")}
       <div class="count"><span id="roster-count"></span><label><input type="checkbox" data-ro="show-all" ${filters.roster.all ? "checked" : ""}> Show characters I don't have</label></div>
       <div class="tiles" id="roster-grid"></div>`;

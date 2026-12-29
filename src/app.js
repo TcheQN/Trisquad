@@ -14,9 +14,11 @@ import { createCheckin } from "./checkin-ui.js";
 import { createSettings } from "./settings-ui.js";
 import { SQUAD_COUNTS, ENEMY_SOURCES, outranks, withDefaults } from "./settings.js";
 import { readiness, buildSquad, suggestSquad } from "./suggest.js";
-import { doneKey } from "./endgame.js";
+import { cycleStatus, doneKey } from "./endgame.js";
 import { img } from "./icons.js";
 import { PAGES } from "./pages.js";
+import { commonWeak, investQuestion } from "./ask-ai.js";
+import { askAi } from "./ask-ai-ui.js";
 import { bonusesFor, bonusStatus, conditionValues } from "./bonuses.js";
 
 const STORE_KEY = "squad-planner:v1";
@@ -100,13 +102,13 @@ const game = () => GAMES[state.gameId];
 const mode = () => game().modes.find((m) => m.id === state.modeId) || game().modes[0];
 const stage = () => mode().stages.find((s) => s.id === state.stageId) || mode().stages[0];
 const charById = (id) => game().characters.find((c) => c.id === id);
-const squadKeyOf = (s) => `${state.gameId}:${mode().id}:${mode().cycle}:${s.id}`;
+const squadKeyOf = (s, m = mode()) => `${state.gameId}:${m.id}:${m.cycle}:${s.id}`;
 const squadKey = () => squadKeyOf(stage());
 const squadIds = () => {
   const ids = state.squads[squadKey()] || [];
   return Array.from({ length: game().squadSize }, (_, i) => ids[i] || null);
 };
-const enemyKey = (e) => `${state.gameId}:${mode().id}:${stage().id}:${e.id}`;
+const enemyKey = (e, s = stage(), m = mode()) => `${state.gameId}:${m.id}:${s.id}:${e.id}`;
 /** Corrections count only while they rank above the source this enemy came from. */
 const canCorrect = (e) => outranks(state.settings.enemySources, "own", e.source || "notes");
 const weaknessesOf = (e) => (canCorrect(e) && state.weak[enemyKey(e)]) || e.weaknesses;
@@ -466,6 +468,39 @@ async function suggest() {
   setSquad(s.ids, note);
 }
 
+/* ---------- asking an AI ---------- */
+
+/** Opens a short question about what to build next, with the player's characters, squads and results. */
+function askNext() {
+  const g = game(), id = g.id, live = g.modes.filter((m) => cycleStatus(m, null, endgame.server(), Date.now()).phase === "live");
+  // The squads picked here, or else the last ones played.
+  const squads = live.flatMap((m) => m.stages.map((s) => {
+    const own = (state.squads[squadKeyOf(s, m)] || []).filter(Boolean), ids = own.length ? own : (state.last[doneKey(id, m)]?.[s.id] || []).filter(charById);
+    return { where: `${m.name}, ${s.name}`, ids };
+  })).filter((s) => s.ids.length);
+  const modes = live.map((m) => {
+    const r = state.done[doneKey(id, m)], result = r?.rating !== undefined ? (r.rating ? `rank ${r.rating}, ${fmt(r.score)} points` : "not cleared") : r?.max ? `${r.stars} of ${r.max}${r.done ? ", done" : ""}` : r?.done ? "done" : "no result saved";
+    return { name: m.name, result, weak: commonWeak(m, (e, s) => (canCorrect(e) && state.weak[enemyKey(e, s, m)]) || e.weaknesses) };
+  });
+  const roster = state.roster, text = (upgrades) => investQuestion({ game: g, roster, squads, modes, upgrades });
+  const none = !Object.keys(roster).some((k) => k.startsWith(`${id}:`)), rated = g.formulas?.upgradeBench && squads.length && !none;
+  askAi({ esc, title: "What should I invest in next?", make: () => ({ text: text([]), better: rated ? upgradesFor(g, squads).then(text) : null }), tip: none ? "Import or add your characters first, or the AI has nothing to go by." : "" });
+}
+/** The best level upgrades of the first squads' members, each measured in their own squad. */
+async function upgradesFor(g, squads) {
+  const [{ findUpgrades }] = await Promise.all([import("./games/hsr/upgrades.js"), g.formulas.load()]), out = new Map();
+  const { target, team } = fightNow();
+  for (const { ids } of squads) for (const id of ids) {
+    if (out.has(id) || out.size >= 8 || !rosterEntry(id)?.gear?.relics?.length) continue;
+    await new Promise((done) => setTimeout(done));
+    const member = memberOf(id, ids.indexOf(id)), others = ids.map((x, i) => x !== id && memberOf(x, i)).filter(Boolean), bench = g.formulas.upgradeBench(member, others, target, team);
+    if (!bench || (!bench.own && !bench.through.length)) continue;
+    const { have } = findUpgrades({ bench, relics: member.gear.relics.filter((r) => r.slot >= 1 && r.slot <= 6) });
+    out.set(id, { name: `${member.name}${bench.own ? "" : ` (for ${bench.names.join(" and ")})`}`, items: have.slice(0, 3).map((u) => `${u.name}, ${u.detail[0].toLowerCase()}${u.detail.slice(1)}: +${pct(u.gain)}%`) });
+  }
+  return [...out.values()].filter((u) => u.items.length);
+}
+
 /* ---------- events ---------- */
 
 document.addEventListener("click", (e) => {
@@ -479,6 +514,7 @@ document.addEventListener("click", (e) => {
   if (a === "settings") { settings.open(); return; }
   if (a === "sources") { settings.open(["sources", "enemy"]); return; }
   if (a === "suggest") { suggest(); return; }
+  if (a === "ask-next") { askNext(); return; }
   if (a === "use") {
     const own = new Set(roster.owned()), ids = t.dataset.ids.split(","), out = ids.filter((id) => !own.has(id));
     setSquad(ids.map((id) => (own.has(id) ? id : null)), out.length ? `You don't have ${out.map((id) => charById(id)?.name || id).join(", ")}, so fill the empty slot${out.length > 1 ? "s" : ""} yourself.` : "");

@@ -282,6 +282,10 @@ dialog > .chead { align-items: center; justify-content: flex-start; }
 .relic li.locked { opacity: .55; }
 .relic footer { margin: 6px 0 0; display: flex; justify-content: space-between; gap: 8px; } .relic footer .link { margin-left: auto; }
 .rl-add { display: flex; flex-wrap: wrap; gap: 8px; } .rl-found { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 8px; } .rl-found p { margin: 0; } #relics summary { cursor: pointer; } #relics details ul { margin: 6px 0 0; padding-left: 20px; }
+#ask-ai textarea { width: 100%; box-sizing: border-box; margin: 8px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: .88rem/1.5 var(--body); resize: vertical; }
+#ask-ai a.btn { text-decoration: none; } #ask-ai p { margin: 8px 0 0; } #ask-ai p:empty { display: none; }
+.ask-pair { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; margin-top: 8px; } .ask-pair select { width: 100%; }
+#ask-ai .x { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--soft); color: var(--ink); }
 #relics .filters { align-items: center; } #relics > .hoyo { margin: 0; }
 #relic-scan ol { margin: 6px 0; padding-left: 22px; } #relic-scan footer { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
 #rs-list { list-style: none; margin: 0; padding: 0; } #rs-list li { padding: 8px 0; border-top: 1px solid var(--line); }

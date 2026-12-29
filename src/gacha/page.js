@@ -1,5 +1,7 @@
 // The gacha planner page: banners, savings, income and the odds of a plan.
 // Each game's banners and rules live in their own file and are listed here.
+import { bannerQuestion, compareQuestion, related } from "../ask-ai.js";
+import { askAi } from "../ask-ai-ui.js";
 import { createBattlePass } from "../battle-pass-ui.js";
 import { SERVERS, guessServer, serverOfUid, timeLeft } from "../endgame.js";
 import { img } from "../icons.js";
@@ -130,12 +132,18 @@ export function createPage({ root, game, esc }) {
       if (gainsKnown.has(key)) { el.innerHTML = gainHtml(level, gainsKnown.get(key)); continue; }
       gains = gains.then(async () => {
         if (!el.isConnected) return;
-        let x = null;
-        try { x = await gainFor({ game: g, item, wearer: item.wearer, isCharacter: !!DATA[g.id].pools[item.pool].copy, owned: Number(n), goal: Number(goal) }); } catch { /* shown as no estimate */ }
-        if (now === gainsFor) gainsKnown.set(key, x);
+        const x = await measure(g, item, Number(n), Number(goal), key, now);
         if (el.isConnected) el.innerHTML = gainHtml(level, x);
       });
     }
+  }
+  /** Works out one gain and keeps it. `now` is the saved characters it was asked for. */
+  async function measure(g, item, n, goal, key = [g.id, item.id, n, goal].join(), now = gainsFor) {
+    if (gainsKnown.has(key)) return gainsKnown.get(key);
+    let x = null;
+    try { x = await gainFor({ game: g, item, wearer: item.wearer, isCharacter: !!DATA[g.id].pools[item.pool].copy, owned: n, goal }); } catch { /* shown as no estimate */ }
+    if (now === gainsFor) gainsKnown.set(key, x);
+    return x;
   }
   /** A place for one item's gain. A character's first copy has nothing to be compared with. */
   const gainSlot = (i, n, goal) => (goal > n && (n || !data().pools[i.pool].copy) ? `<div class="gp-gain" data-gain="${esc(i.id)}" data-owned="${n}" data-goal="${goal}" data-level="${levelOf(i, goal)}">Working out the damage gain…</div>` : "");
@@ -177,7 +185,74 @@ export function createPage({ root, game, esc }) {
         const goal = on ? Math.max(n, mine().plan.find((x) => x.id === i.id).copies) : next;
         const label = p.copy && goal > 1 ? `${p.copy} ${goal - 1 + p.from}` : goal > 1 ? `${i.name} ${levelOf(i, goal)}` : b.items.length > 1 && i === b.items[0] ? "Character" : i.name;
         return `<button class="btn ${on ? "" : "ghost"}" id="gp-add-${esc(i.id)}" data-gp="toggle" data-id="${esc(i.id)}" aria-pressed="${on}" aria-label="${esc(`${on ? "Remove" : "Plan"} ${i.name}${goal > 1 ? ` ${levelOf(i, goal)}` : ""}`)}">${on ? "✓" : "+"} ${esc(label)}</button>`;
-      }).join("")}</div></article>`;
+      }).join("")}<button class="btn ghost" data-gp="ask" data-id="${esc(b.id)}" aria-label="${esc(`Ask AI if ${b.items[0].name} is worth it`)}">Ask AI</button></div></article>`;
+  }
+
+  /* ---------- asking an AI ---------- */
+
+  /** Opens a short question about one banner: what the player has, their rolls and the chance. */
+  function ask(b) {
+    const g = game(), d = data(), s = mine(), now = Date.now(), all = banners(), [main] = b.items, ownedNow = b.items.map(have), known = ownedNow.some((x) => x.known);
+    const roster = squadData().roster || {}, imported = Object.keys(roster).some((k) => k.startsWith(`${g.id}:`));
+    const saving = rolls(d, s.wallet), by = b.end === null ? null : rollsBy(b.end), open = b.start <= now, wants = b.items.map((i, k) => ({ i, n: ownedNow[k].n })).filter(({ i, n }) => n < d.pools[i.pool].max);
+    const about = b.estimated ? "about " : "", level = (i, n) => (d.pools[i.pool].copy && !n ? i.name : `${i.name} ${levelOf(i, n + 1)}`);
+    const pityText = (id) => { const p = d.pools[id]; return `${p.label} pity: ${s.pity[id] || 0} of ${p.hard}, ${guarantee(g.id, id).on ? "and the next one is guaranteed to be the featured one" : p.resets ? "without a Fate Point" : `not guaranteed (${p.contest})`}`; };
+    /** The chance of getting these one after the other, with nothing spent on other banners. */
+    const chance = (list, cap) => { const r = simulate(list.map(({ i }) => ({ pool: i.pool, copies: 1, cap, banner: b.id })), poolsNow()); return percent(r.all, cap >= r.targets.at(-1).worst); };
+    const chances = [...wants.map((x) => [x]), ...(wants.length > 1 ? [wants] : [])].map((list) => ({ what: names(list.map(({ i, n }) => level(i, n))), now: open && chance(list, saving), later: by !== null && (by > saving || !open) && chance(list, by) }));
+    const text = (gainOf) => bannerQuestion({
+      game: g, imported, chances, who: related({ item: main, about: main.about, roster, game: g, teams: squadData().teams }),
+      b: { opens: open ? "" : `${about}${dated(b.start)}`, closes: b.end === null ? "" : `${about}${dated(b.end)}`, note: b.note },
+      items: b.items.map((i, k) => ({ name: i.name, label: k ? d.pools[i.pool].label : "", has: ownedNow[k].n ? levelOf(i, ownedNow[k].n) : known || ownedNow[k].from === "you" ? "" : null, gain: gainOf(i, ownedNow[k].n) })),
+      rolls: { word: d.rolls, now: num(saving), later: by !== null && by > saving ? num(by) : null },
+      pity: [...new Set(b.items.map((i) => i.pool))].map(pityText),
+      plan: mine().plan.map((p) => all.flatMap((x) => x.items).find((i) => i.id === p.id)?.name).filter((n) => n && !b.items.some((i) => i.name === n)),
+      next: all.filter((x) => x.start > Math.max(now, b.start) && !x.group).slice(0, 4).map((x) => `${x.items[0].name} (${x.estimated ? "about " : ""}${date(x.start)})`),
+    });
+    const gainOf = (i, n) => { const x = gainsKnown.get([g.id, i.id, n, n + 1].join()); return x && !x.reason ? gainText(x) : ""; };
+    // The page is already working these out for the cards, one at a time.
+    const waiting = b.items.some((i, k) => gainSlot(i, ownedNow[k].n, ownedNow[k].n + 1) && ownedNow[k].n < d.pools[i.pool].max && !gainsKnown.has([g.id, i.id, ownedNow[k].n, ownedNow[k].n + 1].join()));
+    const tip = [!imported && "import your characters in the squad planner", !saving && `enter your ${d.money} and pity under What you have`].filter(Boolean);
+    const single = () => ({ text: text(gainOf), better: waiting ? gains.then(() => text(gainOf)) : null });
+
+    // Comparing two: any item of the listed banners, each with the copy to go for.
+    const items = all.flatMap((x) => x.items.map((i) => ({ ...i, banner: x, wearer: x.items[0].pic, n: have(i).n }))).filter((i) => i.n < d.pools[i.pool].max);
+    const first = items.find((i) => i.banner.id === b.id), second = items.find((i) => i.banner.id !== b.id && mine().plan.some((p) => p.id === i.id)) || items.find((i) => i.banner.id !== b.id) || items.find((i) => i !== first);
+    let on = false;
+    const pair = first && second ? [{ id: first.id, goal: first.n + 1 }, { id: second.id, goal: second.n + 1 }] : null;
+    const itemOf = (p) => items.find((i) => i.id === p.id), goalName = (i, goal) => (d.pools[i.pool].copy && goal === 1 ? i.name : `${i.name} ${levelOf(i, goal)}`);
+    const picks = () => (!pair ? "" : `${check("ask-two", "Compare two options", on, 'data-pick="on"')}
+      ${on ? pair.map((p, k) => { const i = itemOf(p), other = pair[1 - k].id, word = k ? "Or" : "Roll for";
+        return `<div class="ask-pair"><label class="f" for="ask-i${k}"><span>${word}</span><select id="ask-i${k}" data-pick="item" data-k="${k}">${all.map((x) => { const list = items.filter((y) => y.banner.id === x.id && y.id !== other); return list.length ? `<optgroup label="${esc(`${x.items[0].name}${x.start > now ? `, ${x.estimated ? "about " : ""}${date(x.start)}` : ""}`)}">${list.map((y) => `<option value="${esc(y.id)}" ${y.id === p.id ? "selected" : ""}>${esc(y.name)}</option>`).join("")}</optgroup>` : ""; }).join("")}</select></label>
+          <label class="f" for="ask-g${k}"><span>Up to</span><select id="ask-g${k}" data-pick="goal" data-k="${k}">${Array.from({ length: d.pools[i.pool].max - i.n }, (_, j) => i.n + 1 + j).map((g) => `<option value="${g}" ${g === p.goal ? "selected" : ""}>${esc(levelOf(i, g))}</option>`).join("")}</select></label></div>`; }).join("") : ""}`);
+    const pick = (el) => {
+      const p = pair[el.dataset.k];
+      if (el.dataset.pick === "on") on = el.checked;
+      else if (el.dataset.pick === "goal") p.goal = Number(el.value);
+      else { p.id = el.value; p.goal = itemOf(p).n + 1; }
+    };
+    function compared() {
+      const two = pair.map((p) => ({ ...p, i: itemOf(p) })), target = ({ i, goal }, cap) => ({ pool: i.pool, copies: goal - i.n, cap, banner: i.banner.id });
+      const odds = (list) => { const r = simulate(list, poolsNow()); return percent(r.all, list.every((t, k) => t.cap >= r.targets[k].worst)); };
+      const options = two.map((t) => {
+        const { i, goal } = t, x = i.banner, live = x.start <= now, cap = x.end === null ? null : rollsBy(x.end), p = d.pools[i.pool], lead = x.items[0], isWeapon = !p.copy, h = have(i);
+        const who = related({ item: lead, about: lead.about, roster, game: g, teams: squadData().teams }), soon = x.estimated ? "about " : "", hero = isWeapon && have(lead);
+        return { name: goalName(i, goal), isWeapon, who, facts: isWeapon ? p.label : [who.element, who.type].filter(Boolean).join(" "), note: x.note, opens: live ? "" : `${soon}${dated(x.start)}`, closes: x.end === null ? "" : `${soon}${dated(x.end)}`,
+          has: h.n ? levelOf(i, h.n) : h.known || h.from === "you" ? "" : null, forWhom: hero ? `${lead.name}, ${hero.n ? `who I have at ${levelOf(lead, hero.n)}` : hero.known || hero.from === "you" ? "who I don't have" : "and I'm not sure I have them"}` : "",
+          pity: pityText(i.pool), now: live && odds([target(t, saving)]), later: cap !== null && (cap > saving || !live) && odds([target(t, cap)]), t };
+      });
+      // Both, in the order their dates allow, with everything saved by each closing date.
+      const order = inTimeOrder(two.map((t) => ({ ...t, start: t.i.banner.start, end: t.i.banner.end })));
+      const both = order.some((t) => t.end === null) ? "" : `${odds(order.map((t) => target(t, rollsBy(t.end))))} by the time they close, going for ${goalName(order[0].i, order[0].goal)} first`;
+      const say = (gainFrom) => compareQuestion({ game: g, imported, both, rolls: { word: d.rolls, now: num(saving) },
+        plan: mine().plan.filter((p) => !two.some((t) => t.id === p.id)).map((p) => all.flatMap((x) => x.items).find((i) => i.id === p.id)?.name).filter(Boolean),
+        options: options.map(({ t, ...o }) => { const x = gainFrom(t); return { ...o, gain: x && !x.reason ? gainText(x) : "" }; }) });
+      const key = ({ i, goal }) => [g.id, i.id, i.n, goal].join(), missing = two.filter((t) => !gainsKnown.has(key(t)) && (t.i.n || !d.pools[t.i.pool].copy));
+      const known = () => say((t) => gainsKnown.get(key(t)));
+      // These go before the cards still waiting on the page.
+      return { text: known(), better: missing.length ? (async () => { for (const t of missing) await measure(g, t.i, t.i.n, t.goal); return known(); })() : null };
+    }
+    askAi({ esc, title: "Ask AI if it's worth it", tip: tip.length ? `For a better answer, ${tip.join(", and ")} first.` : "", make: () => (on ? compared() : single()), picks, pick });
   }
 
   function renderBanners() {
@@ -318,16 +393,18 @@ export function createPage({ root, game, esc }) {
       <p>${soft > 1 ? `Soft pity starts at ${d.roll} ${rule.soft}, <b>${soft} from now</b>.` : "<b>You're in soft pity</b>, so each miss raises your odds."} Hard pity is ${d.roll} ${rule.hard}, <b>${rule.hard - pity} from now</b> at most. Your next ${d.roll} has a ${percentOf}% chance of ${an} ${esc(five)}.</p></div>`;
   }
 
+  /** Each banner type with the player's pity, guarantee and odds, for simulate(). */
+  const poolsNow = () => Object.fromEntries(Object.entries(data().pools).map(([id, rule]) => [id,
+    { rule, share: mine().measured && rule.measured ? rule.measured : rule.share, pity: mine().pity[id] || 0, guaranteed: guarantee(game().id, id).on }]));
+
   function renderResults() {
     const d = data(), s = mine(), list = banners(), rows = plan(list), last = horizon(list);
     const saving = rolls(d, s.wallet);
     const capOf = (t) => rollsBy(t.end ?? last);
-    const pools = Object.fromEntries(Object.entries(d.pools).map(([id, rule]) => [id,
-      { rule, share: s.measured && rule.measured ? rule.measured : rule.share, pity: s.pity[id] || 0, guaranteed: guarantee(game().id, id).on }]));
     // A goal is a total, so only the copies still missing cost rolls.
     for (const t of rows) { t.has = have(t).n; t.need = Math.max(0, t.copies - t.has); }
     const todo = rows.filter((t) => t.need), caps = todo.map(capOf);
-    const res = simulate(todo.map((t, i) => ({ pool: t.pool, copies: t.need, cap: caps[i], banner: t.banner.id })), pools);
+    const res = simulate(todo.map((t, i) => ({ pool: t.pool, copies: t.need, cap: caps[i], banner: t.banner.id })), poolsNow());
     const focus = document.activeElement?.id;
 
     $("#gp-plan").innerHTML = `<h2>Your plan</h2>
@@ -506,6 +583,7 @@ export function createPage({ root, game, esc }) {
       navigator.clipboard.writeText($("#gp-command").textContent).then(() => { t.textContent = "Copied"; }, () => { getSelection().selectAllChildren($("#gp-command")); t.textContent = "Press Ctrl+C to copy"; });
       return;
     }
+    if (a === "ask") { const b = banners().find((x) => x.id === id); if (b) ask(b); return; }
     if (a === "flip") {
       const x = guarantee(game().id, id);
       if (x.own) delete mine().sure[id]; else mine().sure[id] = !x.on;

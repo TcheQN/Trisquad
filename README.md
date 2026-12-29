@@ -115,6 +115,17 @@ Code: `src/upgrades-ui.js` (the card), `src/games/hsr/upgrades.js` (the list), `
 - `src/games/hsr/copy-gains.js` gives the gacha planner the gain from another copy of a character or light cone. A first light cone is compared with the one the banner's character wears.
 - `src/games/zzz/w-engines.js` and `copy-gains.js` do the same for Zenless W-Engines and Mindscapes. Only W-Engines of the agent's specialty are compared. `NEEDS` in `rotations.js` lists effects that only some agents can set off, such as those that need an Ether Veil. W-Engines without formulas link to Prydwen's guide instead.
 
+## Ask AI
+
+**Ask AI** writes a short question from what the player has saved, and opens their own Claude or ChatGPT with it. The planner has no AI of its own, needs no key and sends nothing itself.
+
+- On a banner in the gacha planner, it asks if the banner is worth it or if they should skip. It lists the banner's copies they have, usual teammates, similar characters, weapons, rolls, pity and the chance of getting it. **Compare two options** there asks which of two items to roll for, each up to the copy the player picks.
+- Under **Your characters**, it asks what to invest in next, with the main characters, squads and endgame results. For Star Rail it adds what `upgrades.js` found.
+- The question never has a UID or a player name. `test/ask-ai.test.mjs` checks that.
+- Claude and ChatGPT fill in a question from `?q=` in the address, but don't promise it. So it's also copied, and one too long for an address is only copied.
+
+Code: `src/ask-ai.js` (the text and the links) and `src/ask-ai-ui.js` (the window).
+
 ## Battle pass pick
 
 The gacha planner ranks the weapons on the paid battle pass by what each adds for the player's characters. A pick counts by its gain over the better of what the character wears and the best weapon they could get without paying, so the pass isn't recommended when something free does as much. Characters outside the player's squads and endgame records count half.

@@ -16,7 +16,8 @@ const source = (url) => {
   return /^(raw\.githubusercontent|github)\.com$/.test(hostname) ? pathname.split("/").slice(1, 3).join("/").toLowerCase() : hostname.split(".").slice(-2).join(".");
 };
 const credited = new Set([...urls.map(source), "mzstatic.com", "googleapis.com", "gstatic.com"]); // Apple's and Google's
-const OWN = new Set(["hoyoverse.com", "pages.dev", "w3.org", "localhost"]);
+const OWN = new Set(["hoyoverse.com", "pages.dev", "w3.org", "localhost",
+  "claude.ai", "chatgpt.com"]); // only opened with the player's own question, see src/ask-ai.js
 const files = ["index.html", ...["src", "tools"].flatMap((dir) => readdirSync(at(dir), { recursive: true }).filter((f) => /\.m?js$/.test(f)).map((f) => `${dir}/${f}`))];
 const missing = files.flatMap((f) => (readFileSync(at(f), "utf8").match(/https?:\/\/[\w-]+(?:\.[\w-]+)*(?:\/[\w.-]+)*/g) || [])
   .filter((url) => !OWN.has(source(url)) && !credited.has(source(url))).map((url) => `${f}: ${url}`));

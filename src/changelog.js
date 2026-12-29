@@ -6,6 +6,16 @@
 export const CHANGES = [
   {
     date: "2026-12-29",
+    title: "Ask your own AI",
+    items: [
+      "**Ask AI on each banner writes a short question for your own Claude or ChatGPT:** is it worth it, or should you skip? It says which related characters and weapons you have, how many rolls you have, your pity and your chance.",
+      "**Can't decide between two?** Tick **Compare two options** there to ask, for example, if you should go for a character's E1 or for another character.",
+      "**Ask AI under your characters asks what to invest in next,** with your main characters, squads and endgame results. For Star Rail it adds how much damage each upgrade gives.",
+      "**You see the text and can change it first.** Nothing goes to an AI until you open one, and your UID and player name are never in it.",
+    ],
+  },
+  {
+    date: "2026-12-29",
     title: "Your whole bag at once",
     items: [
       "**A scanner's .json file can be imported,** so a bag with hundreds of artifacts, Drive Discs or relics comes in at once. Press **Import a scanner's .json** under your characters. It checks every piece, tells you what it can't use, and saves nothing until you say so.",

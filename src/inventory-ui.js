@@ -1,10 +1,11 @@
 // The inventory page: every character, weapon and piece of gear the player has, with filters and an order.
 // Pressing a character opens the gear screen in gear-swap.js. inventory.js holds what is listed and how it is filtered.
+import { createBattlePass } from "./battle-pass-ui.js";
 import { createSwap } from "./gear-swap.js";
 import { img } from "./icons.js";
 import { FILTERS, characters, critValue, pieces, rosterOf, sorted, statKey, weapons } from "./inventory.js";
 import { relicCard } from "./relics-ui.js";
-import { countWeapons } from "./weapon-list.js";
+import { bagOf, countWeapons } from "./weapon-list.js";
 
 /** Cards shown at once. A whole bag can hold two thousand pieces. */
 const PAGE = 60;
@@ -85,6 +86,8 @@ export function createPage(ctx) {
   const nameOf = (id) => charById(id)?.name || id;
   const swap = createSwap({ ...ctx, bar, back: () => { person = null; render(); }, open: (id) => { person = id; render(); } });
 
+  const pass = createBattlePass({ root: () => $("#inv-pass"), game, esc, saved: () => ({ ...state, bag: bagOf(state) }) });
+
   const lists = {
     characters: () => characters(roster(), game().characters),
     weapons: () => { const types = conePaths(); return weapons(roster(), state.weapons?.[state.gameId], state.gameId).map((w) => ({ ...w, type: w.type || types?.get(String(w.id)) })); },
@@ -143,8 +146,9 @@ export function createPage(ctx) {
       <div class="tabs inv-tabs" role="tablist">${[["characters", "Characters"], ["weapons", cap(g.weapons.plural)], ["gear", cap(g.relicScan.many)]].map(([id, name]) => `<button role="tab" data-inv="tab" data-id="${id}" class="${id === tab ? "on" : ""}" aria-selected="${id === tab}">${esc(name)} <small>${n[id]}</small></button>`).join("")}</div>
       ${tab === "gear" ? '<div id="relics"></div>' : ""}${tab === "weapons" ? `<p class="hint">These are the ones your characters wear${countWeapons(state.weapons?.[g.id] || []) ? ", and the ones from your scanner's .json" : `. Spare ones come in with a scanner's .json, if it includes them. Import it on the ${esc(cap(g.relicScan.many))} tab`}.</p>` : ""}
       ${tab === "characters" ? `<p class="hint">Press a character to see what they wear and try other ${esc(g.relicScan.many)} on them.</p>` : ""}
-      <div id="inv-bar"></div><div class="count" id="inv-count"></div><div id="inv-list"></div></section>`;
+      <div id="inv-bar"></div><div class="count" id="inv-count"></div><div id="inv-list"></div></section>${tab === "weapons" ? '<section class="panel" id="inv-pass"></section>' : ""}`;
     if (tab === "gear") relics.render();
+    if (tab === "weapons") pass.render();
     draw();
   }
 

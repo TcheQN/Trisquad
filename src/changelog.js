@@ -12,6 +12,7 @@ export const CHANGES = [
       "**Press a character to try other gear on them.** Pick a slot, search your inventory, and see how the damage and stats change. The planner lists what to swap in the game. For characters who mostly help the squad, it compares stats only.",
       "**A scanner's .json now brings spare weapons too,** if the scanner includes them.",
       "**Adding spare gear moved there,** with steps for making the .json with seven scanners.",
+      "**The battle pass weapon pick moved there too,** from the gacha planner to the weapons tab.",
     ],
   },
   {

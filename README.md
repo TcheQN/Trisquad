@@ -128,7 +128,7 @@ Code: `src/ask-ai.js` (the text and the links) and `src/ask-ai-ui.js` (the windo
 
 ## Battle pass pick
 
-The gacha planner ranks the weapons on the paid battle pass by what each adds for the player's characters. A pick counts by its gain over the better of what the character wears and the best weapon they could get without paying, so the pass isn't recommended when something free does as much. Characters outside the player's squads and endgame records count half.
+The weapons tab of the inventory page ranks the weapons on the paid battle pass by what each adds for the player's characters. A pick counts by its gain over the better of what the character wears and the best weapon they could get without paying, so the pass isn't recommended when something free does as much. Characters outside the player's squads and endgame records count half.
 
 Code: `src/battle-pass-ui.js` (the panel), `src/battle-pass.js` (the ranking, and what a game provides), and `battle-pass.js` in each game's folder (the weapon list and the measuring).
 

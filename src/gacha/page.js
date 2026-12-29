@@ -2,7 +2,6 @@
 // Each game's banners and rules live in their own file and are listed here.
 import { bannerQuestion, compareQuestion, related } from "../ask-ai.js";
 import { askAi } from "../ask-ai-ui.js";
-import { createBattlePass } from "../battle-pass-ui.js";
 import { SERVERS, guessServer, serverOfUid, timeLeft } from "../endgame.js";
 import { img } from "../icons.js";
 import { HOME } from "../hoyolab-pages.js";
@@ -29,7 +28,6 @@ function squadData() {
 const squadServer = () => squadData().server || serverOfUid(getUid("hsr"));
 
 export function createPage({ root, game, esc }) {
-  const battlePass = createBattlePass({ root: () => root.querySelector("#gp-pass"), game, esc, saved: squadData });
   let live = null;
   /** The game's banners and rules, with the player's own events when they were imported. */
   function data() {
@@ -533,10 +531,10 @@ export function createPage({ root, game, esc }) {
       <section class="panel" id="gp-import" hidden></section>
       <div class="gp-grid">
         <div class="gp-col"><section class="panel" id="gp-banners"></section><section class="panel" id="gp-inputs"></section></div>
-        <div class="gp-col"><section class="panel" id="gp-plan" aria-live="off"></section><section class="panel" id="gp-rolls"></section><section class="panel" id="gp-pass"></section><section class="panel" id="gp-history" hidden></section></div>
+        <div class="gp-col"><section class="panel" id="gp-plan" aria-live="off"></section><section class="panel" id="gp-rolls"></section><section class="panel" id="gp-history" hidden></section></div>
       </div></div>`;
     if (shown !== game().id) { shown = game().id; found = null; importOpen = false; importNote = ""; busy = 0; linkOpen = WINDOWS; upTo = pool = null; }
-    renderImport(); renderBanners(); renderInputs(); renderResults(); renderHistory(); battlePass.render();
+    renderImport(); renderBanners(); renderInputs(); renderResults(); renderHistory();
   }
   let shown = null;
 

@@ -1,4 +1,4 @@
-// "Which battle pass weapon?" in the gacha planner. The ranking is in
+// "Which battle pass weapon?" on the inventory page. The ranking is in
 // battle-pass.js, and each game's list and numbers in its `battlePass`.
 import { rankPass } from "./battle-pass.js";
 import { img } from "./icons.js";
@@ -63,7 +63,7 @@ export function createBattlePass({ root, game, esc, saved }) {
       <details><summary>How this is ranked</summary>
         <p>The order goes by the biggest gain for one character, after what a free weapon would give them. Characters in your squads or endgame records count in full, and others count half.${r.used ? "" : " None of yours are in a squad or an endgame record yet."} Those below level 60 only count if you use them.</p>
         <p>${esc(p.basis)}</p>${p.assumes.map((t) => `<p>${esc(t)}</p>`).join("")}
-        <p>“Without paying” means ${esc(p.free)}. Only weapons someone wears are known, plus those you ticked as “I have it” on a character's card.</p>
+        <p>“Without paying” means ${esc(p.free)}. Weapons someone wears are known, plus those from a scanner's .json and those you ticked as “I have it” on a character's card.</p>
         ${r.skipped.length ? `<p>Not compared, because no gear is saved or the formulas can't measure them: ${esc(list(r.skipped))}.</p>` : ""}
         <p>You pick one at pass level ${p.level}, on the paid pass. List checked ${esc(p.checked)}: ${p.sources.map(([name, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`).join(", ")}.</p></details>`;
   }

@@ -17,6 +17,9 @@ export const icons = {
   character: (c) => at(c.face),
   portrait: (c) => at(c.face),
   splash: (c) => at(c.art),
+  /** Discs differ by number only, so this is a disc with its number. */
+  slot: (n) => (n >= 1 && n <= 6 ? [`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#e8ebff" stroke-width="2.2"/><text x="12" y="16.8" text-anchor="middle" font-family="Arial,sans-serif" font-size="13.5" font-weight="700" fill="#e8ebff">${Number(n)}</text></svg>`)}`] : []),
+  set: (id) => icons.relic({ set: id }),
   relic: (r) => at(SETS[r.set]?.pic),
   cone: (w) => at(W_ENGINES[w.id]?.pic),
   stat: (name) => { const el = name.replace(/ DMG$/, ""), art = STAT_ART[name] || ELEMENT_ART[el]; return art ? [draw(art, COLORS[el] || "#e8ebff")] : []; },

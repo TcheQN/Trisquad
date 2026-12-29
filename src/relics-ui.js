@@ -2,6 +2,8 @@
 // weapons from a scanner's file. They are saved in this browser, and inventory-ui.js lists them.
 import { openGearFile, readGear } from "./gear-file.js";
 import { img } from "./icons.js";
+import { statKey } from "./inventory.js";
+import { marksOf, thumb } from "./recommended.js";
 import { countWeapons, readWeapons } from "./weapon-list.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -15,12 +17,13 @@ export const fromScan = (r, key, write) => { const line = (s) => (write ? [s.nam
   main: line(r.main), subs: r.subs.map((s) => [...line(s), s.rolls || 1]), ...(r.preview?.length ? { locked: r.preview.map(line) } : {}),
 }; };
 
-/** One relic as a card. `foot` is extra HTML at the end. */
-export function relicCard(r, g, foot = "") {
-  const line = ([name, value, rolls], cls = "") => `<li class="${cls}">${img(g.icons.stat(name), { cls: "ic white", size: 18, name: " " })}<span>${esc(name)}</span><b>${esc(value)}</b>${rolls > 1 ? `<small title="Upgraded ${rolls - 1} times">+${rolls - 1}</small>` : ""}</li>`;
+/** One relic as a card. `foot` is extra HTML at the end. `good` is { rec, who }: what is recommended for a character, by name. */
+export function relicCard(r, g, foot = "", good = null) {
+  const marks = marksOf(good?.rec, r), up = good ? thumb(esc, good.who) : "";
+  const line = ([name, value, rolls], cls = "", ok = false) => `<li class="${cls}">${img(g.icons.stat(name), { cls: "ic white", size: 18, name: " " })}<span>${esc(name)}${ok ? up : ""}</span><b>${esc(value)}</b>${rolls > 1 ? `<small title="Upgraded ${rolls - 1} times">+${rolls - 1}</small>` : ""}</li>`;
   return `<article class="relic"><header>${img(g.icons.relic(r), { cls: "pic", size: 44, name: g.gear.setName(r.set) })}
-    <div><b>${esc(g.gear.slots[r.slot] || "Relic")}</b><span>${esc(g.gear.setName(r.set))}</span></div><em>+${r.level}</em></header>
-    <ul>${r.main ? line(r.main, "main") : ""}${r.subs.map((s) => line(s)).join("")}${(r.locked || []).map((s) => line(s, "locked")).join("")}</ul>${foot}</article>`;
+    <div><b>${img(g.icons.slot(r.slot), { cls: "ic white", size: 20, name: " " })} ${esc(g.gear.slots[r.slot] || "Relic")}</b><span>${esc(g.gear.setName(r.set))}${marks.set ? up : ""}</span></div><em>+${r.level}</em></header>
+    <ul>${r.main ? line(r.main, "main", marks.main) : ""}${r.subs.map((s) => line(s, "", marks.subs.includes(statKey(s)))).join("")}${(r.locked || []).map((s) => line(s, "locked")).join("")}</ul>${foot}</article>`;
 }
 
 /** `ctx`: { state, game, games, save, changed } from app.js. changed() runs after saved gear changed. `games` is every game by its id. */

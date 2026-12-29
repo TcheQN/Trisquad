@@ -3,11 +3,14 @@
 // saved as state.tryOn["game:id"] = { weapon, slots: { 1: relic } }, with a list of what to swap in the game.
 import { WORDS, sameAs } from "./best-relics-ui.js";
 import { img } from "./icons.js";
-import { FILTERS, pieces, rosterOf, sorted, weapons } from "./inventory.js";
-import { topLevel, redraw } from "./inventory-ui.js";
+import { FILTERS, keptIds, pieces, rosterOf, sorted, weapons } from "./inventory.js";
+import { redraw, setLines, topLevel } from "./inventory-ui.js";
+import { SOURCE, marksOf, recommendedFor, thumb } from "./recommended.js";
 import { relicCard } from "./relics-ui.js";
 
 const PAGE = 40;
+/** The formulas' name of a stat, as the pictures know it. */
+const statName = (k) => ({ "Energy Regeneration Rate": "Energy Regen", "Outgoing Healing Boost": "Healing Boost", "Outgoing Healing": "Healing Boost" }[k] || k.replace(/ DMG Boost$/, " DMG"));
 const sameWeapon = (a, b) => !!a && !!b && String(a.id) === String(b.id) && a.level === b.level && a.rank === b.rank;
 
 /** What the character would wear: { weapon, relics } from their gear and a plan. */
@@ -27,14 +30,17 @@ export function openPlan(gear, plan) {
 export function createSwap({ root, game, esc, state, save, fightOf, charById, bar, back, open }) {
   let id = null, slot = 1, limit = PAGE, turn = 0, scores = new Map(), failed = false;
   const filters = {};
-  const fresh = () => ({ text: "", rarity: [], element: [], type: [], slot: [], set: "", main: "", subs: [], who: "", level: "", gear: "", order: "damage", up: false });
+  const fresh = () => ({ text: "", rarity: [], element: [], type: [], slot: [], set: "", main: "", subs: [], any: [], who: "", by: "", level: "", gear: "", order: "damage", up: false });
   const f = () => (filters[`${state.gameId}:${slot ? "gear" : "weapon"}`] ||= fresh());
+  const wide = matchMedia("(min-width: 900px)");
   const $ = (s) => root.querySelector(s), words = () => ({ ...WORDS, ...game().best }), key = () => `${state.gameId}:${id}`;
   const roster = () => rosterOf(state, state.gameId), gear = () => roster()[id]?.gear || null;
   const nameOf = (x) => charById(x)?.name || x, fmt = (n) => Math.round(n).toLocaleString("en-US");
   const plan = () => openPlan(gear(), state.tryOn?.[key()]);
   function setPlan(p) { const left = openPlan(gear(), p); if (left) (state.tryOn ||= {})[key()] = left; else delete state.tryOn?.[key()]; save(); }
   const label = (x) => (x.owner === id ? "Wearing now" : x.owner ? `Worn by ${nameOf(x.owner)}` : x.worn ? "Worn when you scanned it" : "Spare");
+  /** The label with the wearer's picture. */
+  const by = (x) => `${x.owner && charById(x.owner) ? img(game().icons.character(charById(x.owner), roster()[x.owner]), { cls: "inv-face", size: 28, name: nameOf(x.owner) }) : ""}${esc(label(x))}`;
   const typeOf = (w) => w.type || (game().formulas?.cones && game().formulas.ready() ? game().formulas.cones().find((c) => String(c.id) === String(w.id))?.path : undefined);
 
   /** Damage and stats for a weapon and relics, or null when the formulas can't tell. */
@@ -53,7 +59,14 @@ export function createSwap({ root, game, esc, state, save, fightOf, charById, ba
   }
   const tryIt = (look) => { try { return measure(look); } catch (err) { console.error(err); return null; } };
 
+  /** What can be tried on. Gear of characters the player never takes from is left out, and `held` counts it. */
+  let held = 0;
   function candidates() {
+    const kept = keptIds(state, state.gameId), all = everything(), free = all.filter((x) => !x.owner || x.owner === id || !kept.has(x.owner));
+    held = all.length - free.length;
+    return free;
+  }
+  function everything() {
     if (slot) return pieces(roster(), state.relics[state.gameId] || []).filter((r) => r.slot === slot);
     const type = game().typeOf(charById(id));
     // A weapon of another type can't be used, or does nothing special. Without a known type it stays in the list.
@@ -87,36 +100,50 @@ export function createSwap({ root, game, esc, state, save, fightOf, charById, ba
   function side() {
     const g = game(), p = plan(), look = wearing(gear(), p), now = wearing(gear()), ready = g.formulas.ready(), w = words();
     const a = ready ? tryIt(now) : null, b = ready && p ? tryIt(look) : a, gain = a?.damage && b?.damage != null ? b.damage / a.damage - 1 : null;
+    const rec = recommendedFor(g.id, id), up = thumb(esc, nameOf(id)), good = (r) => marksOf(rec, r);
     const row = (n, x, name, line, pic, level) => `<button class="sw-slot ${n === slot ? "on" : ""} ${(n ? p?.slots?.[n] : p?.weapon) ? "new" : ""}" data-inv="slot" data-id="${n}" aria-pressed="${n === slot}">
-      ${x ? img(pic, { cls: "pic", size: 44, name }) : '<span class="pic noimg" aria-hidden="true">+</span>'}<span><b>${esc(name)}</b><small>${esc(line)}</small></span><em>${esc(level)}</em></button>`;
-    const stats = b ? w.shown(b.stats, b.member).map((k) => { const v = w.text(k, b.stats[k]), was = w.text(k, a?.stats?.[k] ?? b.stats[k]); return `<li><span>${esc(k.replace(/ Boost$/, "").replace("Energy Regeneration Rate", "Energy Regen"))}</span><b class="${v === was ? "" : b.stats[k] > a.stats[k] ? "up" : "down"}">${v === was ? v : `<small>${was} →</small> ${v}`}</b></li>`; }).join("") : "";
+      ${x ? img(pic, { cls: "pic", size: 44, name }) : '<span class="pic noimg" aria-hidden="true">+</span>'}<span><b>${n ? img(g.icons.slot(n), { cls: "ic white", size: 20, name: " " }) : ""} ${esc(name)}${n && x && good(x).main ? up : ""}</b><small>${esc(line)}${n && x && good(x).set ? up : ""}</small></span><em>${esc(level)}</em></button>`;
+    const stats = b ? w.shown(b.stats, b.member).map((k) => { const v = w.text(k, b.stats[k]), was = w.text(k, a?.stats?.[k] ?? b.stats[k]); return `<li><span>${img(g.icons.stat(statName(k)), { cls: "ic white", size: 20, name: " " })} ${esc(k.replace(/ Boost$/, "").replace("Energy Regeneration Rate", "Energy Regen"))}</span><b class="${v === was ? "" : b.stats[k] > a.stats[k] ? "up" : "down"}">${v === was ? v : `<small>${was} →</small> ${v}`}</b></li>`; }).join("") : "";
     const steps = p && [p.weapon && [p.weapon, p.weapon.name, g.weapons.label], ...Object.values(p.slots).map((r) => [r, `${g.gear.slots[r.slot]}: ${g.gear.setName(r.set)}, ${r.main?.join(" ") || ""}`])].filter(Boolean);
     const note = failed ? "The damage formulas could not be loaded, so only the lists work. Reload to try again." : !ready ? "Loading the damage formulas…" : !b ? "The damage formulas can't rate this character yet." : !b.bench.ranks ? `${nameOf(id)} helps the squad more than they deal damage, so only their stats are compared.` : b.bench.alone ? w.alone(nameOf(id)) : "";
     redraw($("#sw-side"), `${row(0, look.weapon, look.weapon?.name || `No ${g.weapons.label}`, look.weapon ? `${g.weapons.rankName(look.weapon.rank)}` : "Press to choose one", look.weapon && g.icons.cone(look.weapon), look.weapon ? `Lv. ${look.weapon.level}` : "")}
       ${g.gear.slots.slice(1).map((name, i) => { const r = look.relics.find((x) => x.slot === i + 1); return row(i + 1, r, r ? `${name}: ${r.main?.join(" ") || ""}` : name, r ? g.gear.setName(r.set) : "Empty", r && g.icons.relic(r), r ? `+${r.level}` : ""); }).join("")}
-      ${look.relics.length ? `<p class="sets">${g.gear.activeSets(look.relics).map((s) => `<span>${esc(s)}</span>`).join("")}</p>` : ""}
+      ${look.relics.length ? `<p class="sets">${setLines(g, look.relics).map(([n, s]) => `<span>${img(g.icons.set(n), { cls: "pic", size: 22, name: " " })} ${esc(s)}</span>`).join("")}</p>` : ""}
       ${b?.damage != null ? `<p class="sw-damage">${gain !== null && p ? `<b class="${gain >= 0 ? "up" : "down"}">${gain >= 0 ? "+" : "−"}${Math.abs(gain * 100).toFixed(1)}%</b> ${b.bench.whole ? "squad damage" : "damage"}, ${fmt(a.damage)} → ${fmt(b.damage)}` : `${b.bench.whole ? "Squad damage" : "Damage"} in one rotation: <b>${fmt(b.damage)}</b>`}<small>Against ${esc(b.targetName)}${b.others.length ? `, with ${esc(b.others.map((m) => m.name).join(", "))}` : ", without teammates"}</small></p>` : ""}
       ${note ? `<p class="hint">${esc(note)}</p>` : ""}
       ${stats ? `<ul class="sw-stats">${stats}</ul><p class="hint">Without the squad's buffs.</p>` : ""}
-      ${steps ? `<div class="sw-plan"><h3>To swap in the game</h3><ul>${steps.map(([x, text]) => `<li><b>${esc(text)}</b><small>${esc(label(x))}</small></li>`).join("")}</ul><p class="hint">This plan is saved here only. Your squads keep counting what's worn until you swap in the game and import again.</p><button class="btn ghost" data-inv="undo-all">Undo all</button></div>` : ""}`);
+      ${advice(g, rec)}
+      ${steps ? `<div class="sw-plan"><h3>To swap in the game</h3><ul>${steps.map(([x, text]) => `<li>${img(x.slot ? g.icons.relic(x) : g.icons.cone(x), { cls: "pic", size: 34, name: " " })}<span><b>${esc(text)}</b><small class="inv-by">${by(x)}</small></span></li>`).join("")}</ul><p class="hint">This plan is saved here only. Your squads keep counting what's worn until you swap in the game and import again.</p><button class="btn ghost" data-inv="undo-all">Undo all</button></div>` : ""}`);
+  }
+
+  /** What to look for on this character. Pressing one shows the pieces with it. */
+  function advice(g, rec) {
+    if (!rec) return `<p class="hint">There are no recommended ${esc(g.relicScan.many)} for ${esc(nameOf(id))} yet.</p>`;
+    const chip = (key, v, n, pic, text = v) => `<button class="chip" data-inv="rec" data-key="${key}" data-v="${esc(v)}" data-id="${n}" title="Show the ones you have">${pic}${esc(text)}</button>`, stat = (k) => img(g.icons.stat(k.replace(/%$/, "")), { cls: "ic white", size: 20, name: " " });
+    const mains = Object.entries(rec.mains).filter(([, list]) => list.length);
+    return `<details class="sw-rec" ${($(".sw-rec")?.open ?? wide.matches) ? "open" : ""}><summary>👍 Recommended for ${esc(nameOf(id))}</summary>
+      ${rec.sets.length ? `<h4>Sets</h4><div>${rec.sets.map((s) => chip("set", String(s), g.id === "hsr" && s >= 300 ? 5 : 1, img(g.icons.set(s), { cls: "pic", size: 24, name: " " }), g.gear.setName(s))).join("")}</div>` : ""}
+      ${mains.map(([n, list]) => `<h4>${img(g.icons.slot(Number(n)), { cls: "ic white", size: 18, name: " " })} ${esc(g.gear.slots[n])}</h4><div>${list.map((k) => chip("main", k, n, stat(k))).join("")}</div>`).join("")}
+      ${rec.subs.length ? `<h4>Substats</h4><div>${rec.subs.map((k) => chip("sub", k, 0, stat(k))).join("")}</div>` : ""}
+      <p class="hint">${esc(SOURCE[g.id])}</p></details>`;
   }
 
   function list() {
-    const g = game(), p = plan(), look = wearing(gear(), p), all = candidates(), rated = scores.size > 0, now = { ...f(), max: topLevel(state.gameId) };
+    const g = game(), rec = recommendedFor(g.id, id), p = plan(), look = wearing(gear(), p), all = candidates(), rated = scores.size > 0, now = { ...f(), max: topLevel(state.gameId) };
     let found = all.filter((x) => FILTERS[slot ? "gear" : "weapons"](x, now, g));
     if (now.order !== "damage" || !rated) found = sorted(found, now.order === "damage" ? "level" : now.order, now.up, g);
     else { const v = (x) => scores.get(keyOf(x)) ?? -9; found = sorted(found, "level", false, g).sort((a, b) => (now.up ? -1 : 1) * (v(b) - v(a))); }
     const foot = (x) => {
       const on = isOn(x, look), s = scores.get(keyOf(x)), mark = on ? '<b class="sw-on">On now</b>' : s === undefined ? "" : `<b class="${s >= 0.0005 ? "up" : s <= -0.0005 ? "down" : "muted"}">${Math.abs(s) < 0.0005 ? "Same damage" : `${s > 0 ? "+" : "−"}${Math.abs(s * 100).toFixed(1)}%`}</b>`;
-      return `<footer class="sw-foot"><span class="${x.owner || x.worn ? "muted" : "applies"}">${esc(label(x))}</span>${mark}${on ? "" : `<button class="btn ghost" data-inv="wear" data-id="${esc(keyOf(x))}">Try on</button>`}</footer>`;
+      return `<footer class="sw-foot"><span class="${x.owner || x.worn ? "muted" : "applies"} inv-by">${by(x)}</span>${mark}${on ? "" : `<button class="btn ghost" data-inv="wear" data-id="${esc(keyOf(x))}">Try on</button>`}</footer>`;
     };
-    const card = (x) => (slot ? relicCard(x, g, foot(x)) : `<article class="relic r${x.rarity}"><header>${img(g.icons.cone(x), { cls: "pic", size: 44, name: x.name })}<div><b>${esc(x.name)}</b><span>${esc(g.weapons.rankName(x.rank))}${x.n > 1 ? `, ×${x.n}` : ""}</span></div><em>Lv. ${x.level}</em></header>${foot(x)}</article>`);
-    $("#sw-count").innerHTML = `<span role="status">${found.length === all.length ? "" : `${found.length} of `}${all.length} to choose from${rated ? `. The percentages are against what's on now` : ""}</span>${bar.picked(now) ? '<button class="link" data-inv="clear">Clear filters</button>' : ""}`;
+    const card = (x) => (slot ? relicCard(x, g, foot(x), rec && { rec, who: nameOf(id) }) : `<article class="relic r${x.rarity}"><header>${img(g.icons.cone(x), { cls: "pic", size: 44, name: x.name })}<div><b>${esc(x.name)}</b><span>${esc(g.weapons.rankName(x.rank))}${x.n > 1 ? `, ×${x.n}` : ""}</span></div><em>Lv. ${x.level}</em></header>${foot(x)}</article>`);
+    $("#sw-count").innerHTML = `<span role="status">${found.length === all.length ? "" : `${found.length} of `}${all.length} to choose from${rated ? `. The percentages are against what's on now` : ""}${held ? `. ${held} left out, worn by characters you never take from` : ""}</span>${bar.picked(now) ? '<button class="link" data-inv="clear">Clear filters</button>' : ""}`;
     $("#sw-list").innerHTML = `${found.length ? `<div class="relics">${found.slice(0, limit).map(card).join("")}</div>` : `<p class="hint">${all.length ? "Nothing matches these filters." : `You have none for this place yet. Add spare ones on the ${esc(g.relicScan.many)} tab.`}</p>`}${found.length > limit ? `<p><button class="btn ghost" data-inv="more">Show ${Math.min(PAGE, found.length - limit)} more</button></p>` : ""}`;
   }
   function draw() {
     const all = candidates(), more = [["damage", "Damage"]], b = $("#sw-bar"), name = slot ? game().gear.slots[slot] : game().weapons.label;
-    $("#sw-title").textContent = `Your inventory: ${name}`;
+    $("#sw-title").innerHTML = `${slot ? img(game().icons.slot(slot), { cls: "ic white", size: 22, name: " " }) : ""} Your inventory: ${esc(name)}`;
     redraw(b, slot ? bar.gear(f(), all, { slots: false, more }) : bar.arms(f(), all, more));
     list();
   }
@@ -143,6 +170,16 @@ export function createSwap({ root, game, esc, state, save, fightOf, charById, ba
     if (e.type !== "click" || !t) return;
     if (a === "back") back();
     else if (a === "slot") { slot = Number(t.dataset.id); limit = PAGE; scores = new Map(); side(); draw(); rate(); if (innerWidth < 900) $("#sw-title").scrollIntoView(); }
+    else if (a === "rec") {
+      const { key: k, v } = t.dataset, n = Number(t.dataset.id), at = k === "main" ? n : !slot ? n || 1 : k === "set" && state.gameId === "hsr" && (n === 5) !== (slot > 4) ? n : slot, moved = at !== slot;
+      slot = at; limit = PAGE;
+      const now = f();
+      // A substat joins the picked ones. A set or main stat replaces the other filters, so the pieces with it show.
+      if (k === "sub") { if (![...now.any, ...now.subs].includes(v)) now.any = [...now.any, v]; }
+      else Object.assign(now, fresh(), { order: now.order, up: now.up, [k]: v });
+      if (moved) { scores = new Map(); side(); draw(); rate(); } else draw();
+      if (innerWidth < 900) $("#sw-title").scrollIntoView();
+    }
     else if (a === "more") { limit += PAGE; list(); }
     else if (a === "clear") { filters[`${state.gameId}:${slot ? "gear" : "weapon"}`] = { ...fresh(), order: f().order, up: f().up }; limit = PAGE; draw(); }
     else if (a === "undo-all") { setPlan(null); rate(); side(); draw(); }

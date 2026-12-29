@@ -12,6 +12,9 @@ export const subOf = (r, key) => { const s = (r.subs || []).find((x) => statKey(
 /** CRIT value of the substats: CRIT Rate counts double, as it takes half as much from each upgrade. */
 export const critValue = (r) => Math.round((subOf(r, "CRIT Rate") * 2 + subOf(r, "CRIT DMG")) * 10) / 10;
 
+/** Characters the player never takes gear from. Saved as state.kept: { "game:id": true }. */
+export const keptIds = (state, gameId) => new Set(Object.keys(state.kept ||= {}).filter((k) => k.startsWith(`${gameId}:`)).map((k) => k.slice(gameId.length + 1)));
+
 /** This game's saved characters, by id. */
 export const rosterOf = (state, gameId) => Object.fromEntries(Object.entries(state.roster).filter(([k]) => k.startsWith(`${gameId}:`)).map(([k, v]) => [k.slice(gameId.length + 1), v]));
 
@@ -37,14 +40,15 @@ export function weapons(roster, saved = [], gameId) {
 /** Every relic, artifact or Drive Disc: [{ ...relic, owner }]. One that is worn and also in a scan counts once. */
 export const pieces = (roster, spare = []) => relicPool({ id: null, who: "all", roster, spare, busy: new Set() });
 
+const hasSub = (x, k) => (x.subs || []).some((s) => statKey(s) === k);
 const some = (list, v) => !list?.length || list.includes(v);
-const whose = (f, x) => !f.who || (f.who === "spare" ? !x.owner && !x.worn : !!x.owner || !!x.worn);
-/** `f` holds the picked filters. Empty ones let everything through. */
+const whose = (f, x) => (!f.by || x.owner === f.by) && (!f.who || (f.who === "spare" ? !x.owner && !x.worn : !!x.owner || !!x.worn));
+/** `f` holds the picked filters. A piece needs every substat in `subs`, and at least one of those in `any`. Empty ones let everything through. */
 export const FILTERS = {
   characters: (x, f, g) => (!f.text || plain(x.c.name).includes(plain(f.text))) && some(f.rarity, x.c.rarity) && some(f.element, x.c.element) && some(f.type, g.typeOf(x.c)) &&
     (!f.gear || (f.gear === "weapon" ? !x.weapon : f.gear === "pieces" ? x.pieces.length < g.gear.slots.length - 1 : x.weapon && x.pieces.length >= g.gear.slots.length - 1)),
   weapons: (x, f) => (!f.text || plain(x.name).includes(plain(f.text))) && some(f.rarity, x.rarity) && some(f.type, x.type) && whose(f, x),
-  gear: (x, f) => (!f.set || String(x.set) === f.set) && some(f.slot, x.slot) && some(f.rarity, x.rarity) && (!f.main || statKey(x.main) === f.main) && (f.subs || []).every((k) => (x.subs || []).some((s) => statKey(s) === k)) && whose(f, x) &&
+  gear: (x, f) => (!f.set || String(x.set) === f.set) && some(f.slot, x.slot) && some(f.rarity, x.rarity) && (!f.main || statKey(x.main) === f.main) && (f.subs || []).every((k) => hasSub(x, k)) && (!f.any?.length || f.any.some((k) => hasSub(x, k))) && whose(f, x) &&
     (!f.level || (f.level === "max" ? x.level >= f.max(x) : f.level === "zero" ? !x.level : x.level > 0 && x.level < f.max(x))),
 };
 /** The value each order goes by. Text goes A to Z, and numbers go from high to low. */

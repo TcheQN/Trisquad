@@ -1,7 +1,7 @@
 // Genshin artwork. Pictures load from Enka.Network and from Genshin Optimizer's
 // public repository, which republish the game's own icons. See art.js for the names.
 // Enemy pictures and mode badges load from Nanoka, with Project Yatta as the fallback for enemies.
-import { ELEMENT_PATHS, PEOPLE, STAT_PATHS, WEAPON_FILES } from "./art.js";
+import { ELEMENT_PATHS, PEOPLE, SLOT_PATHS, STAT_PATHS, WEAPON_FILES } from "./art.js";
 import { SETS, WEAPONS } from "./gear-names.js";
 
 const UI = "https://enka.network/ui/", GO = "https://raw.githubusercontent.com/frzyc/genshin-optimizer/master/libs/gi/assets/src/";
@@ -31,6 +31,10 @@ export const icons = {
   portrait: (c, entry) => icons.character(c, entry),
   /** The full wish art. The Traveler has none. */
   splash: (c) => (PEOPLE[c.avatar] && c.avatar !== 10000005 ? [`${UI}UI_Gacha_AvatarImg_${PEOPLE[c.avatar]}.png`] : []),
+  /** A slot by its number, 1 to 5. */
+  slot: (n) => { const p = Object.values(SLOT_PATHS)[n - 1]; return p ? [draw(p, "#e8ebff")] : []; },
+  /** A few sets have a circlet only. */
+  set: (id) => [...icons.relic({ set: id, slot: 1 }), ...icons.relic({ set: id, slot: 5 })],
   relic: (r) => { const f = `UI_RelicIcon_${r.set}_${PIECE[r.slot]}.png`; return SETS[r.set] ? [UI + f, `${GO}gen/artifacts/${SETS[r.set].key}/${f}`] : []; },
   cone: (w) => { const f = WEAPON_FILES[w.id] && `UI_EquipIcon_${WEAPON_FILES[w.id]}.png`; return f ? [UI + f, `${GO}gen/weapons/${WEAPONS[w.id].key}/${f}`] : []; },
   stat: (name) => { const el = name.replace(/ DMG$/, ""), path = STAT_PATHS[name] || ELEMENT_PATHS[el]; return path ? [draw(path, COLORS[el] || "#e8ebff")] : []; },

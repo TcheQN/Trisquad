@@ -6,6 +6,18 @@
 export const CHANGES = [
   {
     date: "2026-12-29",
+    title: "Recommended gear in your inventory",
+    items: [
+      "**A 👍 marks recommended sets, main stats and substats.** You see it when you open a character in your inventory, and when you filter gear by who wears it. The character's page lists all of them, and pressing one shows the pieces you have.",
+      "**Star Rail and Zenless show the game's own recommendations.** Genshin has none for most characters, so those come from players' builds.",
+      "**Filter gear by the character who wears it,** with the new **Equipped by** list.",
+      "**Never take from is now in your inventory too.** Press it on the characters tab, press everyone whose gear should stay with them, then **Done**. Gear swaps and the search for the best gear leave them alone.",
+      "**Substats can be combined with OR and AND.** Press one once for OR, in blue, and twice for AND, in green. A piece needs every AND and at least one OR.",
+      "**Slots, sets, weapons and stats show their icons,** and Worn by shows the character's picture.",
+    ],
+  },
+  {
+    date: "2026-12-29",
     title: "Your inventory in one place",
     items: [
       "**Inventory is a new page with everything you own:** characters, weapons, and relics, artifacts or Drive Discs, worn and spare. Filter by set, slot, main stat, substats, level and who wears it, and order by level, CRIT value or any substat.",

@@ -163,6 +163,10 @@ The top menu and the side menu both list the pages in `src/pages.js`. Add a page
 
 Pressing a character opens the gear screen. The player picks a slot, searches the inventory and tries pieces on. Each one shows how the damage changes, with the same formulas as the search for the best gear. The planner can't change the game, so this only makes a plan, saved in `state.tryOn` apart from the worn gear. Once an import shows a planned piece as worn, it leaves the plan.
 
+The thumbs up marks what is recommended for a character: `src/recommended-data.js`, written by `node tools/update-recommended.mjs`. Run it after a new version of a game. Star Rail and Zenless recommend gear in the game, and the script reads that from Nanoka. For Genshin, stats come from miao-plugin's build weights and sets from a list in the script, so add new characters there. A character without data gets no marks.
+
+**Never take from** on the characters tab picks the characters whose gear is left alone, in `state.kept`. The search for the best gear uses the same list.
+
 Code: `src/inventory.js` (what is listed, filters and orders), `src/inventory-ui.js` (the page), `src/gear-swap.js` (the gear screen) and `src/weapon-list.js` (weapons by number, and those in a scanner's file). `test/inventory.test.mjs` checks them.
 
 ## Spare relics, artifacts and Drive Discs

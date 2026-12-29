@@ -20,6 +20,7 @@ const STAT = {
   "Break Effect": "BreakUp", "Energy Regen": "EnergyRecovery", "Effect Hit Rate": "StatusProbability", "Effect RES": "StatusResistance",
   "Healing Boost": "HealRatio", Elation: "Elation",
 };
+const SLOT = [null, "Head", "Hands", "Body", "Feet", "PlanarSphere", "LinkRope"];
 const old = (el) => (el === "Lightning" ? "Thunder" : el);
 /** Only pictures from HoYoverse's own hosts are used from imported data. */
 export const safeIcon = (url) => (/^https:\/\/([\w-]+\.)*(hoyoverse|hoyolab)\.com\/[^\s"'|]+$/.test(url || "") ? url : null);
@@ -47,6 +48,10 @@ export const icons = {
     const n = entry?.avatar || c.avatar || /^av(\d+)$/.exec(c.id)?.[1];
     return n ? [`${A}image/character_portrait/${art(n)}.webp`, `${B}image/character_portrait/${n}.png`] : [];
   },
+  /** A slot by its number, 1 to 6. */
+  slot: (n) => (SLOT[n] ? [`${A}misc/part${SLOT[n]}.webp`] : []),
+  /** Sets from 300 on are ornaments, which start at the sphere. */
+  set: (id) => icons.relic({ set: id, slot: Number(id) >= 300 ? 5 : 1 }),
   relic: (r) => {
     const n = `${r.set}_${r.slot > 4 ? r.slot - 5 : r.slot - 1}`;
     return [`${A}icon/relic/${n}.webp`, safeIcon(r.icon), `${B}icon/relic/${n}.png`];

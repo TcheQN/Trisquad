@@ -1,5 +1,6 @@
 // "Best relics" on a character card: the most damage from relics the player has.
 // A game's `best` holds its own words and stats, see WORDS.
+import { keptIds as keptOf } from "./inventory.js";
 import { relicCard } from "./relics-ui.js";
 
 export const WORDS = {
@@ -42,8 +43,8 @@ export function createBestRelics({ state, game, esc, save, charById, fightOf, bu
   const root = () => document.querySelector("#best"), words = () => ({ ...WORDS, ...game().best });
   const rosterOf = () => Object.fromEntries(Object.entries(state.roster).filter(([k]) => k.startsWith(`${state.gameId}:`)).map(([k, v]) => [k.slice(state.gameId.length + 1), v]));
 
-  /** Characters of this game whose relics the search leaves alone. Saved as state.kept: { "game:id": true }. */
-  const keptIds = () => new Set(Object.keys(state.kept ||= {}).filter((k) => k.startsWith(`${state.gameId}:`)).map((k) => k.slice(state.gameId.length + 1)));
+  /** Characters of this game whose relics the search leaves alone. The inventory page sets them too. */
+  const keptIds = () => keptOf(state, state.gameId);
   const nameOf = (id) => charById(id)?.name || id, byName = (a, b) => nameOf(a).localeCompare(nameOf(b));
   function keptHtml(id) {
     const w = words(), kept = keptIds(), roster = rosterOf(), more = Object.keys(roster).filter((x) => x !== id && !kept.has(x) && roster[x].gear?.relics?.length).sort(byName), shown = [...kept].filter((x) => x !== id).sort(byName);

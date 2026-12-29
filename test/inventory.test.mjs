@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { GAMES } from "../src/games/index.js";
 import { openPlan, wearing } from "../src/gear-swap.js";
 import { openGearFile } from "../src/gear-file.js";
-import { FILTERS, characters, critValue, pieces, rosterOf, sorted, statKey, weapons } from "../src/inventory.js";
+import { keptIds, FILTERS, characters, critValue, pieces, rosterOf, sorted, statKey, weapons } from "../src/inventory.js";
+import { RECOMMENDED } from "../src/recommended-data.js";
+import { marksOf } from "../src/recommended.js";
 import { aboutWeapon, bagOf, countWeapons, readWeapons } from "../src/weapon-list.js";
 
 const none = { text: "", rarity: [], element: [], type: [], slot: [], set: "", main: "", subs: [], who: "", level: "", gear: "", max: (r) => r.rarity * 3 };
@@ -34,6 +36,7 @@ const gear = (f) => all.filter((r) => FILTERS.gear(r, { ...none, ...f }, g)).map
 assert.deepEqual(gear({ set: "117" }), [0, 1]); assert.deepEqual(gear({ slot: [1] }), [0, 2]); assert.deepEqual(gear({ main: "CRIT Rate" }), [1]);
 assert.deepEqual(gear({ who: "spare" }), [2]); assert.deepEqual(gear({ who: "worn" }), [0, 1]); assert.deepEqual(gear({ level: "max" }), [0, 2]); assert.deepEqual(gear({ level: "part" }), [1]);
 assert.deepEqual(gear({ subs: ["CRIT DMG", "HP%"] }), [0]); assert.deepEqual(gear({ subs: ["HP"] }), [1]); // A percentage and a plain number are different stats.
+assert.deepEqual(gear({ any: ["HP", "Effect RES"] }), [1, 2]); assert.deepEqual(gear({ subs: ["SPD"], any: ["CRIT Rate", "HP"] }), [0]);
 assert.equal(statKey(["ATK", "3.8%"]), "ATK%"); assert.equal(statKey(["CRIT DMG", "3.8%"]), "CRIT DMG");
 assert.equal(critValue(A), 23.2);
 assert.deepEqual(sorted(all, "sub:SPD", false, g).map((r) => all.indexOf(r)), [2, 0, 1]);
@@ -64,4 +67,25 @@ assert.equal(wearing(mine, { weapon: { id: 21001 }, slots: {} }).weapon.id, 2100
 assert.equal(openPlan(mine, { slots: { 1: { ...A, main: ["HP", "705"] } } }), null); // Worn by now, so nothing is left to swap.
 assert.deepEqual(openPlan(mine, { weapon: { id: "23024", level: 80, rank: 1 }, slots: { 1: C } }), { slots: { 1: C } });
 assert.deepEqual(state.roster["hsr:acheron"].gear.relics, [A, B]); // Plans never touch what is worn.
+/* Every slot and set has a picture, in all three games. */
+for (const game of Object.values(GAMES)) {
+  game.gear.slots.forEach((name, n) => assert.equal(game.icons.slot(n).length > 0, !!name, `${game.id} ${name}`));
+}
+assert.ok(g.icons.set(301)[0].endsWith("/301_0.webp") && g.icons.set(117)[0].endsWith("/117_0.webp"));
+assert.ok(GAMES.genshin.icons.set(15020).length && GAMES.zzz.icons.set(31000).length);
+/* Whose gear to show, and whose is never taken. */
+assert.deepEqual(gear({ by: "acheron" }).length > 0 && gear({ by: "acheron" }).every((i) => all[i].owner === "acheron"), true); assert.deepEqual(gear({ by: "nobody" }), []);
+assert.deepEqual([...keptIds({ kept: { "hsr:pela": true, "zzz:ellen": true } }, "hsr")], ["pela"]);
+
+/* Recommendations use the game's own set numbers and the stat names the planner's gear has. */
+const KNOWN = new Set(["HP", "ATK", "DEF", "HP%", "ATK%", "DEF%", "SPD", "CRIT Rate", "CRIT DMG", "Effect Hit Rate", "Effect RES", "Break Effect", "Healing Boost", "Energy Regen", "Impact", "PEN", "PEN Ratio", "Anomaly Proficiency", "Anomaly Mastery", "Elemental Mastery", "Energy Recharge", "Healing Bonus"]);
+for (const [id, list] of Object.entries(RECOMMENDED)) for (const [who, r] of Object.entries(list)) {
+  assert.ok(GAMES[id].characters.some((c) => c.id === who), `${id} ${who}`);
+  for (const s of r.sets) assert.doesNotMatch(GAMES[id].gear.setName(s), /^(Set|Relic set) \d+$/, `${who} ${s}`);
+  for (const k of [...Object.values(r.mains).flat(), ...r.subs]) assert.ok(KNOWN.has(k) || / DMG$/.test(k), `${who} ${k}`);
+}
+const rec = { sets: [117], mains: { 3: ["CRIT Rate"], 5: ["ATK%"] }, subs: ["SPD", "ATK%"] };
+assert.deepEqual(marksOf(rec, { set: "117", slot: 3, main: ["CRIT Rate", "32.4%"], subs: [["SPD", "4"], ["ATK", "38"], ["ATK%", "4.3%"]].map(([k, v]) => [k.replace("%", ""), v]) }), { set: true, main: true, subs: ["SPD", "ATK%"] });
+assert.deepEqual(marksOf(rec, { set: 101, slot: 1, main: ["HP", "705"], subs: [] }), { set: false, main: false, subs: [] });
+assert.deepEqual(marksOf(null, A), { set: false, main: false, subs: [] });
 console.log("all inventory checks passed");

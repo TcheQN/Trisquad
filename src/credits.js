@@ -9,6 +9,7 @@ export const INCLUDED = [
   { name: "tesseract.js", by: "naptha", url: "https://github.com/naptha/tesseract.js", licence: "Apache 2.0", use: "Reads the text in your screenshots, on your own device." },
   { name: "MocStats", by: "LvlUrArti", url: "https://github.com/LvlUrArti/MocStats", licence: "MIT", use: "Star Rail character roles and names." },
   { name: "Paimon.moe", by: "Made Baruna", url: "https://paimon.moe", licence: "MIT", use: "Genshin item names. You can also import a wish history from its export file.", more: [["source code", "https://github.com/MadeBaruna/paimon-moe"]] },
+  { name: "miao-plugin", by: "yoimiya-kokomi", url: "https://github.com/yoimiya-kokomi/miao-plugin", licence: "MIT", use: "Which artifact stats suit each Genshin character." },
   { name: "React, i18next and Zustand", url: "https://react.dev", licence: "MIT", use: "Small parts inside the Star Rail damage formulas." },
 ];
 
@@ -19,7 +20,7 @@ export const SERVICES = [
   { name: "StarDB", by: "juliuskreutz", url: "https://stardb.gg", use: "Pull histories by UID, and which items are in the permanent pool.", more: [["source code", "https://github.com/juliuskreutz/stardb-api"]] },
   { name: "HoYoLAB", by: "HoYoverse", url: "https://www.hoyolab.com", use: "Endgame results and characters that you import yourself." },
   { name: "TurnBasedGameData", by: "DimbreathBot", url: "https://github.com/DimbreathBot/TurnBasedGameData", use: "Star Rail endgame cycles, enemies and weaknesses." },
-  { name: "Nanoka", url: "https://nanoka.cc", use: "Zenless endgame cycles and newer agents' numbers, and enemy pictures for Star Rail and Genshin." },
+  { name: "Nanoka", url: "https://nanoka.cc", use: "Zenless endgame cycles and newer agents' numbers, the relics and Drive Discs those games recommend, and enemy pictures for Star Rail and Genshin." },
   { name: "StarRailRes", by: "Mar-7th", url: "https://github.com/Mar-7th/StarRailRes", licence: "AGPL 3.0", use: "Star Rail icons, and character data for imports." },
   { name: "StarRailTextures", by: "umaichanuwu", url: "https://github.com/umaichanuwu/StarRailTextures", use: "Star Rail enemy pictures." },
   { name: "Project Yatta", url: "https://gi.yatta.moe", use: "Genshin enemy pictures." },
@@ -55,7 +56,7 @@ export const GUIDES = {
     ["Gamertag Mythras", [["Imaginarium Theater", "https://gamertagmythras.com/blog/genshin-impact/genshin-imaginarium-theater-guide"], ["battle pass weapons", "https://gamertagmythras.com/blog/genshin-impact/genshin-battle-pass-weapons-guide"]]],
     ["GameWith", [["teams", "https://gamewith.net/genshin-impact/article/show/22362"]]],
     ["Genshin-Build", [["Spiral Abyss", "https://genshin-build.com/events/spiral-abyss"], ["Imaginarium Theater", "https://genshin-build.com/events/imaginarium-theater"], ["banners", "https://genshin-build.com/banners"], ["Tsaritsa", "https://genshin-build.com/characters/tsaritsa/build"]]],
-    ["Genshin Builds", [["teams", "https://genshin-builds.com/teams"]]],
+    ["Genshin Builds", [["teams", "https://genshin-builds.com/teams"], ["artifact sets", "https://genshin-builds.com/en/builds"]]],
     ["HoYoLAB players' guides", [["Anastasya", "https://www.hoyolab.com/article/47801667"], ["Nicole", "https://www.hoyolab.com/article/45097575"], ["Varka", "https://www.hoyolab.com/article/43913207"]]],
     ["How To Play Hub", [["Spiral Abyss", "https://howtoplayhub.com/genshin-impact/spiral-abyss-guide"]]],
     ["Icy Veins", [["Stygian Onslaught", "https://www.icy-veins.com/genshin-impact/stygian-onslaught"], ["characters for it", "https://www.icy-veins.com/genshin-impact/stygian-onslaught-best-characters"]]],

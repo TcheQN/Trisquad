@@ -161,6 +161,39 @@ export function investQuestion({ game, roster, squads = [], modes = [], upgrades
   );
 }
 
+/** "ATK 43.2%, +15, Set Name, with CRIT Rate 5.8%, SPD 4" for one piece. */
+export const pieceText = (p, game) => `${p.main ? `${p.main.join(" ")}, ` : ""}+${p.level}, ${game.gear.setName(p.set)}${p.subs?.length ? `, with ${p.subs.map(([k, v]) => `${k} ${v}`).join(", ")}` : ""}`;
+
+/**
+ * How can I improve this character? `x`: { c, r }. `rec`: recommendedFor() or null.
+ * From the planner's formulas, each optional: `stats` and `fight` as text, `levels` as
+ * ["Skill, level 8 → 10: +4.1%"], and `swaps`: [{ where, what, from, gain }] with pieces
+ * and weapons the player owns, `gain` as text or "".
+ */
+export function improveQuestion({ game, x, rec = null, stats = [], fight = "", levels = [], swaps = [] }) {
+  const { c, r } = x, { gear } = r, w = weaponOf(r), relics = gear?.relics || [], skills = skillsOf(gear), { many } = game.relicScan, slots = game.gear.slots.slice(1);
+  const missing = relics.length ? slots.filter((_, i) => !relics.some((p) => p.slot === i + 1)) : [];
+  const mains = Object.entries(rec?.mains || {}).filter(([, all]) => all.length).map(([n, all]) => `${game.gear.slots[n]} ${all.join(" or ")}`);
+  return lines(
+    `I play ${game.name}. How can I improve my ${c.name} (${c.element} ${game.typeOf(c)})?`,
+    GAP, "What they have now:",
+    `- Level ${r.level}, ${game.words.rankShort}${Number(r.eidolon) || 0}`,
+    w ? `- ${game.weapons.label[0].toUpperCase()}${game.weapons.label.slice(1)}: ${w.name}, level ${w.level}, ${game.weapons.rankName(Number(w.rank) || 1)}` : `- No ${game.weapons.label} saved`,
+    skills && `- Skill levels (${SKILL_ORDER[game.id]}): ${skills}`,
+    stats.length && `- Stats without squad buffs: ${stats.join(", ")}`,
+    relics.length ? relics.slice().sort((a, b) => a.slot - b.slot).map((p) => `- ${game.gear.slots[p.slot]}: ${pieceText(p, game)}`) : `- Their ${many} aren't saved`,
+    missing.length && `- Empty: ${missing.join(", ")}`,
+    rec && [GAP, "Recommended for them, as my planner lists it:",
+      rec.sets.length && `- Sets: ${rec.sets.map((s) => game.gear.setName(s)).join("; ")}`,
+      mains.length && `- Main stats: ${mains.join("; ")}`,
+      rec.subs.length && `- Substats: ${rec.subs.join(", ")}`],
+    swaps.length && [GAP, "Better options I already own, each swapped in alone:", swaps.map((s) => `- ${s.where}: ${s.what} (${s.from}${s.gain ? `, ${s.gain}` : ""})`)].flat(),
+    levels.length && [GAP, "Damage from leveling, by my planner's estimate:", levels.map((t) => `- ${t}`)].flat(),
+    fight && [GAP, `The estimates are ${fight}.`],
+    GAP, `Give me the 3 best next steps in order, with a short reason for each: what to level, which pieces to swap or farm, and which stats to aim for. Prefer what I can farm over new rolls. ${LOOK_UP(game.short)}`,
+  );
+}
+
 /** Elements that several enemies of a mode are weak to, most common first. `weakOf(enemy, stage)` gives the list. */
 export function commonWeak(mode, weakOf = (e) => e.weaknesses) {
   const n = new Map();

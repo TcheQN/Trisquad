@@ -121,6 +121,7 @@ Code: `src/upgrades-ui.js` (the card), `src/games/hsr/upgrades.js` (the list), `
 
 - On a banner in the gacha planner, it asks if the banner is worth it or if they should skip. It lists the banner's copies they have, usual teammates, similar characters, weapons, rolls, pity and the chance of getting it. **Compare two options** there asks which of two items to roll for, each up to the copy the player picks.
 - On the characters tab of the inventory, it asks what to invest in next, with the main characters, squads and endgame results. For Star Rail it adds what `upgrades.js` found.
+- On a character in the inventory, it asks how to improve them, with their level, weapon, gear, stats, what `recommended.js` lists, and the best swap of each slot from what the player owns. Code: `ask()` in `src/gear-swap.js`.
 - The question never has a UID or a player name. `test/ask-ai.test.mjs` checks that.
 - Claude and ChatGPT fill in a question from `?q=` in the address, but don't promise it. So it's also copied, and one too long for an address is only copied.
 

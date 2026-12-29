@@ -6,6 +6,13 @@
 export const CHANGES = [
   {
     date: "2026-12-29",
+    title: "Ask your AI how to improve a character",
+    items: [
+      "**Press a character in your inventory, then Ask AI,** to ask your own Claude or ChatGPT how to improve them. The question has their level, weapon, gear and stats, what's recommended for them, and better pieces you already own.",
+    ],
+  },
+  {
+    date: "2026-12-29",
     title: "Your characters moved to the inventory",
     items: [
       "**Your characters are now in one place,** the characters tab of the inventory. HoYoLAB updates, the UID import and **Ask AI** moved there from the squad planner, and the squad planner links to it.",

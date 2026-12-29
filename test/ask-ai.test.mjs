@@ -1,8 +1,9 @@
 // The questions players take to their own AI.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ASSISTANTS, bannerQuestion, commonWeak, compareQuestion, describe, investQuestion, linkFor, matesOf, ownedIn, related } from "../src/ask-ai.js";
+import { ASSISTANTS, bannerQuestion, commonWeak, compareQuestion, describe, improveQuestion, investQuestion, linkFor, matesOf, ownedIn, related } from "../src/ask-ai.js";
 import { GAMES } from "../src/games/index.js";
+import { RECOMMENDED } from "../src/recommended-data.js";
 import { sampleStore } from "../src/guide-sample.js";
 
 const { hsr, genshin, zzz } = GAMES, roster = sampleStore("squad", "hsr")["squad-planner:v1"].roster;
@@ -43,6 +44,17 @@ assert.match(ask({ imported: false }), /haven't listed my characters/);
 assert.doesNotMatch(ask({ rolls: { word: "warps", now: "3", later: null } }), /about null|now, about /);
 assert.ok(text.length < 2200, `short: ${text.length}`);
 
+// How to improve one character
+const ach = { c: hsr.characters.find((c) => c.id === "acheron"), r: { ...roster["hsr:acheron"], gear: { ...roster["hsr:acheron"].gear, relics: roster["hsr:acheron"].gear.relics.filter((p) => p.slot !== 6) } } };
+const bare = improveQuestion({ game: hsr, x: ach, rec: RECOMMENDED.hsr.acheron });
+for (const part of [/^I play Honkai: Star Rail\. How can I improve my Acheron \(Lightning Nihility\)\?/, /- Level 80, E0\n- Light cone: Good Night and Sleep Well, level 80, S5\n/, /- Body: CRIT Rate 32\.4%, \+15, Pioneer Diver of Dead Waters, with CRIT DMG /, /- Empty: Rope\n/, /- Main stats: Body CRIT Rate or CRIT DMG; /, /- Substats: CRIT Rate, CRIT DMG/]) assert.match(bare, part);
+assert.doesNotMatch(bare, /already own|leveling|estimates are/);
+const rich = improveQuestion({ game: hsr, x: ach, stats: ["ATK 3,000"], fight: "against Hoolay, with Pela", levels: ["Skill, level 8 → 10: +4.1%"], swaps: [{ where: "Body", what: "CRIT DMG 64.8%, +15, X", from: "spare", gain: "+3.0% damage" }] });
+assert.match(rich, /each swapped in alone:\n- Body: CRIT DMG 64\.8%, \+15, X \(spare, \+3\.0% damage\)\n\nDamage from leveling/);
+assert.doesNotMatch(rich, /Recommended for them/);
+const poor = [["zzz", "ellen"], ["genshin", "diluc"]].map(([g, who]) => improveQuestion({ game: GAMES[g], x: { c: GAMES[g].characters.find((c) => c.id === who), r: { level: 1, eidolon: 0 } }, rec: RECOMMENDED[g][who] }));
+assert.match(poor[0], /- No W-Engine saved\n- Their Drive Discs aren't saved\n/);
+
 // Which of two
 const option = (more) => ({ name: "Acheron E1", facts: "Lightning Nihility", has: "E0", opens: "", closes: "Jan 31", gain: "about +12% damage", who, pity: "Character pity: 31 of 90, not guaranteed (50/50)", now: "21%", later: "48%", ...more });
 const versus = compareQuestion({ game: hsr, imported: true, rolls: { word: "warps", now: "36" }, both: "9% by the time they close, going for Acheron E1 first",
@@ -63,7 +75,7 @@ assert.equal(commonWeak({ stages: [{ enemies: [{ weaknesses: ["Ice", "Fire"] }, 
 const gz = { "zzz:ellen": { level: 60, eidolon: 1, gear: { weapon: { id: 14119, name: "Deep Sea Visitor", level: 60, rank: 1, rarity: 5 }, relics: [], skills: { basic: 9, special: 9, dodge: 3, chain: 9, assist: 4 }, core: 5 } }, "genshin:diluc": { level: 80, eidolon: 0, gear: { weapon: { id: 12502, name: "Wolf's Gravestone", level: 80, rank: 1, rarity: 5 }, relics: [{ set: 15006, slot: 1, level: 16 }], talents: [9, 8, 7] } } };
 assert.match(investQuestion({ game: zzz, roster: gz }), /- Ellen M1 with Deep Sea Visitor P1, skills 9\/3\/4\/9\/9, core E, Drive Discs not known/);
 assert.match(investQuestion({ game: genshin, roster: gz }), /- Diluc C0, level 80 with Wolf's Gravestone R1 \(level 80\), skills 9\/8\/7, no complete set, 1 artifact not fully leveled/);
-for (const t of [text, next, versus, ask({ plan: ["X"], next: ["Y"] }), investQuestion({ game: hsr, roster: {} })]) assert.doesNotMatch(t, /undefined|null|NaN|false|\u0000|\n\n\n/);
+for (const t of [bare, rich, ...poor, text, next, versus, ask({ plan: ["X"], next: ["Y"] }), investQuestion({ game: hsr, roster: {} })]) assert.doesNotMatch(t, /undefined|null|NaN|false|\u0000|\n\n\n/);
 
 // Links: filled in when short, copied only when long
 for (const a of ASSISTANTS) {

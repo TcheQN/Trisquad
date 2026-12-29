@@ -1,9 +1,11 @@
 // The gear screen of the inventory page. It shows what one character wears, and lets the player try other
 // weapons and pieces from their inventory. The planner can't change anything in the game, so this makes a plan:
 // saved as state.tryOn["game:id"] = { weapon, slots: { 1: relic } }, with a list of what to swap in the game.
+import { improveQuestion, pieceText } from "./ask-ai.js";
+import { askAi } from "./ask-ai-ui.js";
 import { WORDS, sameAs } from "./best-relics-ui.js";
 import { img } from "./icons.js";
-import { FILTERS, keptIds, pieces, rosterOf, sorted, weapons } from "./inventory.js";
+import { FILTERS, critValue, keptIds, pieces, rosterOf, sorted, weapons } from "./inventory.js";
 import { noFilters, redraw, setLines, topLevel } from "./inventory-ui.js";
 import { SOURCE, marksOf, recommendedFor, thumb } from "./recommended.js";
 import { relicCard } from "./relics-ui.js";
@@ -62,12 +64,13 @@ export function createSwap({ root, game, esc, state, save, fightOf, charById, ba
   /** What can be tried on. Gear of characters the player never takes from is left out, and `held` counts it. */
   let held = 0;
   function candidates() {
-    const kept = keptIds(state, state.gameId), all = everything(), free = all.filter((x) => !x.owner || x.owner === id || !kept.has(x.owner));
+    const all = everything(), free = allowed(all);
     held = all.length - free.length;
     return free;
   }
-  function everything() {
-    if (slot) return pieces(roster(), state.relics[state.gameId] || []).filter((r) => r.slot === slot);
+  const allowed = (all) => { const kept = keptIds(state, state.gameId); return all.filter((x) => !x.owner || x.owner === id || !kept.has(x.owner)); };
+  function everything(at = slot) {
+    if (at) return pieces(roster(), state.relics[state.gameId] || []).filter((r) => r.slot === at);
     const type = game().typeOf(charById(id));
     // A weapon of another type can't be used, or does nothing special. Without a known type it stays in the list.
     return weapons(roster(), state.weapons?.[state.gameId], state.gameId).filter((w) => { const t = typeOf(w); return !t || t === type; })
@@ -94,6 +97,50 @@ export function createSwap({ root, game, esc, state, save, fightOf, charById, ba
       if (performance.now() - last > 30) { await new Promise((ok) => setTimeout(ok)); if (!here()) return; last = performance.now(); }
     }
     scores = found; draw();
+  }
+
+  /* ---------- asking an AI ---------- */
+
+  /** Opens a short question about how to improve this character. It goes by what they wear in the game, not by a plan. */
+  function ask() {
+    const g = game(), x = { c: charById(id), r: roster()[id] }, rec = recommendedFor(g.id, id), text = (more) => improveQuestion({ game: g, x, rec, ...more });
+    askAi({ esc, title: `How can I improve ${x.c.name}?`, tip: gear()?.relics?.length ? "" : `Import ${x.c.name}'s ${g.relicScan.many} first for a better answer.`,
+      make: () => ({ text: text({}), better: findings(g, rec).then(text) }) });
+  }
+  /** What the formulas say for the question: stats, the best levels, and the best swap of each slot. */
+  async function findings(g, rec) {
+    const now = wearing(gear()), w = words(), pause = () => new Promise((ok) => setTimeout(ok)), out = { swaps: [], levels: [] };
+    let base = null, counts = "";
+    // With nothing saved the formulas count placeholder gear, so no numbers are given.
+    if (now.weapon || now.relics.length) try { await g.formulas.load(); base = tryIt(now); } catch (err) { console.error(err); }
+    await pause();
+    if (base) out.stats = w.shown(base.stats, base.member).filter((k) => base.stats[k] > 0).map((k) => `${k} ${w.text(k, base.stats[k])}`);
+    const rated = base?.damage > 0, share = (v) => `${(v * 100).toFixed(1)}%`;
+    // Without damage to go by, a piece counts by its recommended main stat, set and substats.
+    const fit = (r) => { const m = marksOf(rec, r); return (m.main ? 3 : 0) + (m.set ? 2 : 0) + m.subs.length + r.level / 100 + critValue(r) / 1000; };
+    let last = performance.now();
+    for (let at = 0; at < g.gear.slots.length; at++) {
+      const on = at ? now.relics.find((r) => r.slot === at) : now.weapon;
+      let all = allowed(everything(at)).filter((y) => y.owner !== id);
+      // A bag can hold hundreds for one slot, so only the most promising are measured.
+      if (at) all = all.sort((a, b) => fit(b) - fit(a)).slice(0, 60);
+      let best = null, most = 0;
+      for (const y of all) {
+        const gain = rated ? (tryIt(at ? { ...now, relics: [...now.relics.filter((r) => r.slot !== at), y].sort((a, b) => a.slot - b.slot) } : { ...now, weapon: y })?.damage ?? 0) / base.damage - 1 : at && rec ? fit(y) - (on ? fit(on) : 0) : 0;
+        if (gain > most) { most = gain; best = y; }
+        if (performance.now() - last > 30) { await pause(); last = performance.now(); }
+      }
+      if (!best || most < (rated ? 0.005 : 1)) continue;
+      out.swaps.push({ most, where: at ? g.gear.slots[at] : `${g.weapons.label[0].toUpperCase()}${g.weapons.label.slice(1)}`, what: at ? pieceText(best, g) : `${best.name} ${g.weapons.rankName(best.rank)}, level ${best.level}`,
+        from: best.owner ? `worn by ${nameOf(best.owner)}` : best.worn ? "worn when I scanned it" : "spare", gain: rated ? `+${share(most)} ${base.bench.whole ? "squad damage" : "damage"}` : "" });
+    }
+    out.swaps = out.swaps.sort((a, b) => b.most - a.most).slice(0, 3);
+    if (g.formulas.upgradeBench && gear()?.relics?.length) try {
+      const { findUpgrades } = await import("./games/hsr/upgrades.js"), { member, others, target, team, bonuses } = fightOf(id), bench = g.formulas.upgradeBench(member, others, target, team, bonuses);
+      if (bench && (bench.own || bench.through.length)) [counts, out.levels] = [bench.own ? "" : `, counting the damage of ${bench.names.join(" and ")}`, findUpgrades({ bench, relics: member.gear.relics.filter((r) => r.slot >= 1 && r.slot <= 6) }).have.slice(0, 4).map((u) => `${u.name}, ${u.detail[0].toLowerCase()}${u.detail.slice(1)}: +${share(u.gain)}`)];
+    } catch (err) { console.error(err); }
+    if (base && (out.levels.length || (rated && out.swaps.length))) out.fight = `against ${base.targetName}, ${base.others.length ? `with ${base.others.map((m) => m.name).join(", ")}` : "without teammates"}${out.levels.length ? counts : ""}`;
+    return out;
   }
 
   /** The left side: what they would wear, the stats and the swaps to make. */
@@ -156,6 +203,7 @@ export function createSwap({ root, game, esc, state, save, fightOf, charById, ba
     root.innerHTML = `<section class="panel sw" aria-labelledby="h-sw">
       <div class="sw-top"><button class="btn ghost" data-inv="back">← All characters</button>
         <label class="f"><span>Character</span><select data-inv="who">${people.map((x) => `<option value="${esc(x)}" ${x === id ? "selected" : ""}>${esc(nameOf(x))}</option>`).join("")}</select></label>
+        <button class="btn" data-inv="ask">Ask AI</button>
         <button class="btn ghost" data-ro="open" data-id="${esc(id)}">Full details and upgrades</button></div>
       <div class="sw-head r${c.rarity || 5}">${img(g.icons.character(c, r), { cls: "pic", size: 80, name: c.name })}<div><h2 id="h-sw">${esc(c.name)}</h2><p>${img(g.icons.element(c.element), { cls: "ic", size: 20, name: " " })} ${esc(c.element)} · ${esc(g.typeOf(c))} · Level ${r.level} · ${esc(g.words.rankShort)}${r.eidolon || 0}</p></div></div>
       <div class="sw-grid"><div id="sw-side"></div><div class="sw-inv"><h3 id="sw-title"></h3><div id="sw-bar"></div><div class="count" id="sw-count"></div><div id="sw-list"></div></div></div></section>`;
@@ -169,6 +217,7 @@ export function createSwap({ root, game, esc, state, save, fightOf, charById, ba
     if (change) { limit = PAGE; change === "all" ? draw() : list(); return; }
     if (e.type !== "click" || !t) return;
     if (a === "back") back();
+    else if (a === "ask") ask();
     else if (a === "slot") { slot = Number(t.dataset.id); limit = PAGE; scores = new Map(); side(); draw(); rate(); if (innerWidth < 900) $("#sw-title").scrollIntoView(); }
     else if (a === "rec") {
       const { key: k, v } = t.dataset, n = Number(t.dataset.id), at = k === "main" ? n : !slot ? n || 1 : k === "set" && state.gameId === "hsr" && (n === 5) !== (slot > 4) ? n : slot, moved = at !== slot;

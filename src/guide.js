@@ -43,7 +43,7 @@ const SQUAD = [
     await h.click("[data-best=find]"); await h.until(() => shown("#best .best-gain, #best .applies"), 20000);
   }, leave: closeDialogs, text: "<p>Press a character to see their gear. For damage dealers, <b>Find the best relics</b> searches the relics you have for the mix with the most damage. <b>Suggest upgrades</b> compares levels, skills and light cones.</p>" },
   { title: "Add relics nobody wears", at: "#relics .hoyo", or: "#relics",
-    text: "<p>HoYoLAB lists only worn relics. Take screenshots of the others yourself, and the planner reads them on your own computer. You check each one before it's saved.</p>" },
+    text: "<p>HoYoLAB lists only worn relics. Take screenshots of the others yourself, and the planner reads them on your own computer. You check each one before it's saved. For a whole bag, import the .json a scanner made.</p>" },
   { title: "Set your server and UIDs", at: "#settings .setgrid", act: async (h) => {
     if (!$("#settings").open) { await h.click('#topmenu [data-action="settings"]'); h.top(); }
     await h.click('#settings [data-set="page"][data-id="uids"]');

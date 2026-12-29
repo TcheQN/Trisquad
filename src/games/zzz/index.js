@@ -40,7 +40,7 @@ export const ZENLESS = {
   gear: { slots: SLOTS, activeSets, setName },
   estimateSquad: formulas.estimateSquad, formulas, fetchSquads,
   copyGains, battlePass: BATTLE_PASS, importRoster, findBest, teammates,
-  relicScan: { one: "Drive Disc", many: "Drive Discs", where: "the Drive Discs in your storage", load: async () => (await import("./disc-scan.js")).scanner },
+  relicScan: { one: "Drive Disc", many: "Drive Discs", where: "the Drive Discs in your storage", scanners: [{ name: "Ch3rryScanner", url: "https://github.com/Ch3rryTea/Ch3rryScannerZZZ", how: "reads the screen and moves your mouse" }, { name: "ZZZ Archiver", url: "https://github.com/ZeroLivesRemain/ZZZ-Archiver", how: "reads the game's network traffic" }], load: async () => (await import("./disc-scan.js")).scanner },
   /** The words and stats of the disc search, see ../../best-relics-ui.js. */
   best: {
     one: "Drive Disc", many: "Drive Discs", person: "agent", who: { free: "Spare ones and those of agents outside my squads", all: "All my Drive Discs", spare: "Only spare Drive Discs" },
@@ -50,7 +50,7 @@ export const ZENLESS = {
     assumed: (name, others) => `${name} isn't in your squad, so this uses ${name}'s usual teammates, ${others.join(" and ")}. Put ${name} in your squad to use yours. ${DRESSED}`,
     shown: (stats) => Object.keys(stats),
     text: (k, v) => (/^CRIT|Ratio$/.test(k) ? `${(v * 100).toFixed(1)}%` : k === "Energy Regen" ? `${v.toFixed(2)}/s` : Math.round(v).toLocaleString("en-US")),
-    note: "Set effects count as active, with full stacks. HoYoLAB only lists Drive Discs that an agent wears. Spare ones count once you add them from screenshots.",
+    note: "Set effects count as active, with full stacks. HoYoLAB only lists Drive Discs that an agent wears. Spare ones count once you add them from screenshots or a scanner's file.",
   },
   weapons: { label: "W-Engine", plural: "W-Engines", rankName: (n) => `P${n}`, maxLevel: 60, icon: (w) => icons.cone(w), page: () => null, compare },
   // HoYoLAB is read by ./records.js, through ../../endgame-ui.js. It brings agents and endgame results.

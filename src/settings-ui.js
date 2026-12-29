@@ -54,7 +54,7 @@ export function createSettings({ state, games, esc, save, apply, server, addShow
   const hoyo = () => `<div id="hoyo-status">${status()}</div>
     <h3>Import from HoYoLAB</h3><div id="set-hoyo"></div>
     <h3>Not available from HoYoLAB</h3><ul class="plain">
-      <li>Gear nobody wears. Add it from screenshots: ${games.filter((g) => g.relicScan).map((g) => `<button class="link" data-set="relics" data-id="${esc(g.id)}">${esc(g.relicScan.many)}</button>`).join(", ")}.</li>
+      <li>Gear nobody wears. Add it from screenshots or a scanner's .json: ${games.filter((g) => g.relicScan).map((g) => `<button class="link" data-set="relics" data-id="${esc(g.id)}">${esc(g.relicScan.many)}</button>`).join(", ")}.</li>
       <li>Light cones nobody wears. The planner has no way to add these yet.</li>
       <li>Warp history and pity. They come from StarDB, under <button class="link" data-set="tab" data-id="uids">UIDs</button>.</li></ul>`;
   const uids = () => `${tabs([["uids", "UIDs"], ["hoyolab", "HoYoLAB"]], uidTab)}${uidTab === "hoyolab" ? hoyo() : myUids()}`;

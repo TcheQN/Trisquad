@@ -28,7 +28,7 @@ export function relicPool({ id, who, roster, spare, busy, kept = new Set() }) {
     if (other === id) continue;
     for (const r of entry.gear?.relics || []) if (!kept.has(other) && (who === "all" || (who === "free" && !busy.has(other)))) take(r, other); else blocked.add(sameAs(r));
   }
-  for (const r of spare) if (!blocked.has(sameAs(r))) take(r, null);
+  for (const r of spare) if (!blocked.has(sameAs(r)) && !(who === "spare" && r.worn)) take(r, null);
   return [...out.values()];
 }
 
@@ -108,7 +108,7 @@ export function createBestRelics({ state, game, esc, save, charById, fightOf, bu
     const changed = w.shown(to, member).filter((k) => w.text(k, from[k]) !== w.text(k, to[k]));
     const after = bench.score(best.relics.map((r) => r.engine)), other = !others.length || worn.length < slots ? null : bench.whole ? now.own && after.own / now.own - 1 : now.squad && after.squad / now.squad - 1;
     const missing = lost.length ? `<p class="hint">Not counted, because the formulas don't have ${lost.length > 1 ? "them" : "it"} yet: the set effect${lost.length > 1 ? "s" : ""} of ${lost.map((s) => esc(g.gear.setName(s))).join(" and ")}.</p>` : "";
-    const label = (r) => (r.owner === member.id ? "Already on" : r.owner ? `Worn by ${charById(r.owner)?.name || r.owner}` : "Spare");
+    const label = (r) => (r.owner === member.id ? "Already on" : r.owner ? `Worn by ${charById(r.owner)?.name || r.owner}` : r.worn ? "Worn when you scanned it" : "Spare");
     out.innerHTML = same ? `<p class="applies">Nothing among these ${count} ${esc(count === 1 ? w.one : w.many)} beats what ${esc(member.name)} wears now, ${against}.</p>${usual}${missing}`
       : `<p class="best-gain"><b>${gain === null || worn.length < slots ? fmt(best.combo) : `+${(gain * 100).toFixed(1)}%`}</b> ${gain === null || worn.length < slots ? whole : `${whole}, from ${fmt(now.combo)} to ${fmt(best.combo)},`} in one rotation ${against}. The best mix found among ${count} ${esc(count === 1 ? w.one : w.many)}.${other === null ? "" : ` ${bench.whole ? `${esc(member.name)}'s own` : "The whole squad's"} damage changes by ${other < 0 ? "−" : "+"}${Math.abs(other * 100).toFixed(1)}%.`}</p>${usual}
         <p class="sets">${g.gear.activeSets(best.relics).map((s) => `<span>${esc(s)}</span>`).join("")}</p>

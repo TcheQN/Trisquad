@@ -107,5 +107,17 @@ export function parsePanel(rows) {
 export const asText = (r) => [`${r.set} [${r.slot ?? ""}]`, `Lv. ${String(r.level ?? "").padStart(2, "0")}/${r.rarity === A ? 12 : 15}`, r.main && label(r.main), ...r.subs.map((s) => `${s.name} ${s.rolls > 1 ? `+${s.rolls - 1} ` : ""}${text(s)}`)].filter(Boolean).join("\n");
 /** Two scans of the same disc get the same key. */
 export const relicKey = (r) => [r.setId, r.slot, r.rarity, r.level, label(r.main), ...r.subs.map(label).sort()].join("|");
+const ZOD_STATS = { hp: "HP", atk: "ATK", def: "DEF", pen: "PEN", pen_: "PEN Ratio", crit_: "CRIT Rate", crit_dmg_: "CRIT DMG", anomProf: "Anomaly Proficiency", anomMas_: "Anomaly Mastery", impact_: "Impact", enerRegen_: "Energy Regen", ...Object.fromEntries(ELEMENTS.map((e) => [`${e.toLowerCase()}_dmg_`, `${e} DMG`])) };
+const zodStat = (key) => { const name = ZOD_STATS[key] || ZOD_STATS[key.replace(/_$/, "")]; if (!name) throw new Error(key); return { name, percent: key.endsWith("_") }; };
+/** One disc of a ZOD file, see ../../gear-file.js. It has no values, only the number of rolls of each substat. */
+export function fromFile(d) {
+  const set = SET_LIST.find((s) => s.key === norm(d.setKey)), rarity = { S, A }[d.rarity], slot = Number(d.slotKey), level = Number(d.level), title = `${set?.name || d.setKey} [${slot}] +${level}`;
+  if (!rarity) return { name: title, why: "The planner only uses S-Rank and A-Rank discs." };
+  if (!set) return { name: title, why: "The planner doesn't know this set yet." };
+  const main = zodStat(d.mainStatKey), base = MAIN[kind(main)]?.[at(rarity)], full = base * (1 + level * (rarity === S ? 0.2 : 0.25));
+  if (!base) return { name: title, why: "This main stat is not possible." };
+  const subs = d.substats.filter((s) => s.key && s.upgrades > 0).map((s) => { const one = zodStat(s.key), rolls = Number(s.upgrades); return { ...one, rolls, value: Math.round(SUB[kind(one)][at(rarity)].at(-1) * rolls * 10) / 10 }; });
+  return { relic: { setId: set.id, set: set.name, name: "", slot, rarity, level, main: { ...main, value: main.percent ? Math.round(full * 10 + 1e-6) / 10 : Math.floor(full + 1e-6) }, subs, preview: [], equipped: !!d.location } };
+}
 /** What ../../relics-ui.js and ../../relic-scan-ui.js need, the same for every game. */
-export const scanner = { layout: "zzz", load: async () => null, parse: parsePanel, asText, keyOf: relicKey, write: text, sample: "Set name [4]\nLv. 15/15\nCRIT Rate 24%\nATK +2 9%\nPEN 9" };
+export const scanner = { layout: "zzz", load: async () => null, parse: parsePanel, asText, keyOf: relicKey, fromFile, write: text, sample: "Set name [4]\nLv. 15/15\nCRIT Rate 24%\nATK +2 9%\nPEN 9" };

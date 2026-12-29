@@ -23,6 +23,9 @@ export const SERVICES = [
   { name: "StarRailRes", by: "Mar-7th", url: "https://github.com/Mar-7th/StarRailRes", licence: "AGPL 3.0", use: "Star Rail icons, and character data for imports." },
   { name: "StarRailTextures", by: "umaichanuwu", url: "https://github.com/umaichanuwu/StarRailTextures", use: "Star Rail enemy pictures." },
   { name: "Project Yatta", url: "https://gi.yatta.moe", use: "Genshin enemy pictures." },
+  { name: "Irminsul", by: "konkers", url: "https://github.com/konkers/irminsul", use: "Its Genshin files can be imported, and so can those of two other scanners.", more: [["AdeptiScanner", "https://github.com/D1firehail/AdeptiScanner-GI"], ["Inventory Kamera", "https://github.com/Andrewthe13th/Inventory_Kamera"]] },
+  { name: "Ch3rryScanner", by: "Ch3rryTea", url: "https://github.com/Ch3rryTea/Ch3rryScannerZZZ", use: "Its Zenless files can be imported, and so can those of another scanner.", more: [["ZZZ Archiver", "https://github.com/ZeroLivesRemain/ZZZ-Archiver"]] },
+  { name: "HSR-Scanner", by: "kel-z", url: "https://github.com/kel-z/HSR-Scanner", use: "Its Star Rail files can be imported, and so can those of another scanner.", more: [["Reliquary Archiver", "https://github.com/IceDynamix/reliquary-archiver"]] },
   { name: "App Store", by: "Apple", url: "https://www.apple.com/app-store/", use: "The three games' icons. They load from Apple's servers (mzstatic.com)." },
   { name: "Google Fonts", url: "https://fonts.google.com", use: "The fonts Bricolage Grotesque, IBM Plex Sans and IBM Plex Mono." },
 ];

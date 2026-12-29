@@ -5,6 +5,15 @@
 //          Text in **stars** is shown in bold. No names or data of real players.
 export const CHANGES = [
   {
+    date: "2026-12-29",
+    title: "Your whole bag at once",
+    items: [
+      "**A scanner's .json file can be imported,** so a bag with hundreds of artifacts, Drive Discs or relics comes in at once. Press **Import a scanner's .json** under your characters. It checks every piece, tells you what it can't use, and saves nothing until you say so.",
+      "**Scanners are other people's tools.** HoYoverse hasn't said they're allowed, so using one is at your own risk. Screenshots still work without one.",
+      "**Spheres and ropes from Star Rail screenshots were mixed up.** That's fixed, also for the ones you already saved.",
+    ],
+  },
+  {
     date: "2026-12-28",
     title: "Spare Drive Discs and artifacts",
     items: [

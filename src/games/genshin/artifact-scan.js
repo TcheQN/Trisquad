@@ -1,6 +1,7 @@
 // Turns the text of the game's artifact panel into an artifact, and checks it against
 // every value the game can show. Works on text only: ../../relic-ocr.js gets the text
 // from a screenshot the player took. Nothing here touches the game, its files or its traffic.
+import { nearest } from "../../gear-file.js";
 import { closest, different, norm } from "../../scan-text.js";
 import { MAINS, PIECES, SUBS } from "./artifact-scan-data.js";
 import { SETS } from "./gear-names.js";
@@ -108,5 +109,19 @@ export function parsePanel(rows) {
 export const asText = (r) => [r.name, r.main ? label(r.main) : "", r.level === null ? "+" : `+${r.level}`, ...r.subs.map((s) => `${s.name}+${text(s)}`), ...r.preview.map((s) => `${s.name}+${text(s)} (unactivated)`)].filter(Boolean).join("\n");
 /** Two scans of the same artifact get the same key. */
 export const relicKey = (r) => [r.setId, r.slot, r.rarity, r.level, label(r.main), ...[...r.subs, ...r.preview].map(label).sort()].join("|");
+const GOOD_SLOTS = [null, "flower", "plume", "sands", "goblet", "circlet"], GOOD_SETS = new Map(Object.entries(SETS).map(([id, s]) => [norm(s.key), Number(id)]));
+const GOOD_STATS = { hp: "HP", atk: "ATK", def: "DEF", eleMas: "Elemental Mastery", enerRech_: "Energy Recharge", critRate_: "CRIT Rate", critDMG_: "CRIT DMG", heal_: "Healing Bonus", ...Object.fromEntries(["Physical", ...ELEMENTS].map((e) => [`${e.toLowerCase()}_dmg_`, `${e} DMG`])) };
+const goodStat = (key) => { const percent = key.endsWith("_"), name = GOOD_STATS[key] || GOOD_STATS[key.replace(/_$/, "")]; if (!name) throw new Error(key); return { name, percent }; };
+/** One artifact of a GOOD file, see ../../gear-file.js. */
+export function fromFile(a) {
+  const set = GOOD_SETS.get(norm(a.setKey)), slot = GOOD_SLOTS.indexOf(a.slotKey), level = Number(a.level), rarity = Number(a.rarity), title = `${SETS[set]?.name || a.setKey} ${a.slotKey} +${level}`;
+  if (rarity < 3) return { name: title, why: "The planner only uses artifacts with 3 stars or more." };
+  const piece = CATALOG.find((p) => p.set === set && p.slot === slot);
+  if (!piece) return { name: title, why: "The planner doesn't know this set yet." };
+  const main = goodStat(a.mainStatKey), value = table(MAINS, rarity, main.name, main.percent)?.[level];
+  if (value === undefined) return { name: title, why: `This main stat or level is not possible with ${rarity} stars.` };
+  const subs = (list) => (list || []).filter((s) => s.key && s.value > 0).map((s) => { const one = goodStat(s.key); return { ...one, value: nearest(Object.keys(table(SUBS, rarity, one.name, one.percent) || {}).map(Number), s.value, one.percent ? 0.051 : 0.51) }; });
+  return { relic: { setId: set, set: SETS[set].name, name: piece.name, slot, rarity, level, main: { ...main, value }, subs: subs(a.substats), preview: subs(a.unactivatedSubstats), equipped: !!a.location } };
+}
 /** What ../../relics-ui.js and ../../relic-scan-ui.js need, the same for every game. */
-export const scanner = { layout: "genshin", load: async () => null, parse: parsePanel, asText, keyOf: relicKey, sample: "Artifact name\nHP 4780\n+20\nCRIT Rate+3.9%\nATK+19" };
+export const scanner = { layout: "genshin", load: async () => null, parse: parsePanel, asText, keyOf: relicKey, fromFile, sample: "Artifact name\nHP 4780\n+20\nCRIT Rate+3.9%\nATK+19" };

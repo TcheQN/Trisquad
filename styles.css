@@ -281,6 +281,7 @@ dialog > .chead { align-items: center; justify-content: flex-start; }
 .relic li.main { font-weight: 600; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 4px; }
 .relic li.locked { opacity: .55; }
 .relic footer { margin: 6px 0 0; display: flex; justify-content: space-between; gap: 8px; } .relic footer .link { margin-left: auto; }
+.rl-add { display: flex; flex-wrap: wrap; gap: 8px; } .rl-found { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 8px; } .rl-found p { margin: 0; } #relics summary { cursor: pointer; } #relics details ul { margin: 6px 0 0; padding-left: 20px; }
 #relics .filters { align-items: center; } #relics > .hoyo { margin: 0; }
 #relic-scan ol { margin: 6px 0; padding-left: 22px; } #relic-scan footer { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
 #rs-list { list-style: none; margin: 0; padding: 0; } #rs-list li { padding: 8px 0; border-top: 1px solid var(--line); }

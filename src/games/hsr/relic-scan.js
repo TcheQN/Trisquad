@@ -5,7 +5,7 @@
 import { closest, norm } from "../../scan-text.js";
 
 const STORE = "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_new/en/";
-const SLOT = { HEAD: "Head", HAND: "Hands", BODY: "Body", FOOT: "Feet", OBJECT: "Planar Sphere", NECK: "Link Rope" };
+const SLOT = { HEAD: "Head", HAND: "Hands", BODY: "Body", FOOT: "Feet", NECK: "Planar Sphere", OBJECT: "Link Rope" };
 // Stat label in the game -> [flat property, percent property] in the game data.
 const STATS = {
   HP: ["HPDelta", "HPAddedRatio"], ATK: ["AttackDelta", "AttackAddedRatio"], DEF: ["DefenceDelta", "DefenceAddedRatio"],
@@ -195,9 +195,21 @@ export function toScannerFile(relics) {
   };
 }
 
+/** One relic of an HSR-Scanner or Reliquary Archiver file, see ../../gear-file.js. */
+export function fromFile(r, catalog) {
+  const piece = catalog.find((p) => String(p.setId) === String(r.set_id) && p.slot === r.slot), level = Number(r.level), rarity = Number(r.rarity), title = `${piece?.name || `${r.name} ${r.slot}`} +${level}`;
+  if (!piece) return { name: title, why: "The planner doesn't know this set yet." };
+  const able = piece.rarities[rarity], affix = STATS[r.mainstat].map((p) => p && able?.main.find((a) => a.property === p)).find(Boolean);
+  if (!affix || level > able.maxLevel) return { name: title, why: `This main stat or level is not possible with ${rarity} stars.` };
+  const percent = affix.property === STATS[r.mainstat][1];
+  // The game cuts decimals off, and some scanners write them all.
+  const subs = (list) => (list || []).filter((s) => s.key && s.value > 0).map((s) => { const name = s.key.replace(/_$/, ""), part = !STATS[name][0] || s.key.endsWith("_"); return { name, percent: part, value: part ? Math.floor(s.value * 10 + 0.01) / 10 : Math.floor(s.value + 0.001) }; });
+  return { relic: { setId: piece.setId, set: piece.set, name: piece.name, slot: piece.slot, rarity, level, main: { name: r.mainstat, percent, value: shown(affix.base + affix.step * level, percent) }, subs: subs(r.substats), preview: subs(r.preview_substats), equipped: !!r.location } };
+}
+
 /** What ../../relics-ui.js and ../../relic-scan-ui.js need, the same for every game. */
 export const scanner = {
-  layout: "hsr", load: loadCatalog, parse: parsePanel, asText, keyOf: relicKey, sample: "Relic name\n+15\nHP 705\nSPD 2",
+  layout: "hsr", load: loadCatalog, parse: parsePanel, asText, keyOf: relicKey, fromFile, sample: "Relic name\n+15\nHP 705\nSPD 2",
   /** A list for another tool, or nothing. */
   file: { label: "Download for Fribbels optimizer", name: "relics.json", make: toScannerFile },
 };

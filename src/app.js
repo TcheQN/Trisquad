@@ -32,13 +32,19 @@ const state = loadState();
 for (const [gameId, list] of Object.entries(state.imported)) list.forEach((c) => addCharacter(gameId, c));
 
 function loadState() {
-  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, bag: {}, kept: {}, hoyolab: null, hoyo: {}, checkin: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
+  const fresh = { page: "squad", gameId: "hsr", modeId: null, stageId: null, roster: {}, squads: {}, weak: {}, bonuses: {}, imported: {}, feed: {}, done: {}, last: {}, teams: {}, relics: {}, relicSlots: true, bag: {}, kept: {}, hoyolab: null, hoyo: {}, checkin: {}, server: null, settings: withDefaults(), sim: { ...SIM_DEFAULTS } };
   try {
     const raw = localStorage.getItem(STORE_KEY);
     const saved = raw && JSON.parse(raw);
+    if (saved && !saved.relicSlots) fixSlots(saved.relics?.hsr);
     if (saved) return tidy({ ...fresh, ...saved, settings: withDefaults(saved.settings), sim: { ...SIM_DEFAULTS, ...(saved.sim || {}) } });
   } catch { /* storage unavailable */ }
   return fresh;
+}
+/** The screenshot reader once took spheres for ropes and ropes for spheres. Its keys hold the slot's name, so only its own relics change. */
+function fixSlots(relics = []) {
+  const other = { "Planar Sphere": "Link Rope", "Link Rope": "Planar Sphere" };
+  for (const r of relics) if (/\|(Planar Sphere|Link Rope)\|/.test(r.key)) { r.key = r.key.replace(/Planar Sphere|Link Rope/, (s) => other[s]); r.slot = 11 - r.slot; }
 }
 /** Moves saved characters to the ids the current lists use. */
 function tidy(s) {
@@ -136,7 +142,7 @@ function hoyolabState(gameId = "hsr") {
   return { people, modes: g.modes.map((m) => ({ id: m.id, result: result(m) })), last: importedAt(gameId), saved };
 }
 const settings = createSettings({ hoyolabState, openRelics: (id) => { state.page = "squad"; openGame(id); save(); render(); $("#relics").scrollIntoView(); }, playerBadge, player: async (gameId, force) => { const did = !GUIDE && await refreshProfile(gameId, force); if (did) renderHeader(); return did; }, state, games: Object.values(GAMES), esc, save, addShowcase, hoyolab, server: endgame.server, apply: () => { listCount = null; endgame.refreshModes(); render(); } });
-const relics = createRelics({ state, game, save });
+const relics = createRelics({ state, game, games: GAMES, save });
 /**
  * The fight on the page for one character: with the squad when they're in it, otherwise alone,
  * or with their usual teammates (`assumed`) in a game that has teammates().

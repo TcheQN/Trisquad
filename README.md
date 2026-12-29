@@ -54,7 +54,7 @@ Open http://localhost:8000. Opening `index.html` directly from disk will not wor
 - The same page lists each game's sources, with a link and a **Fetch** button. **Import everything** runs them all. It asks before a showcase replaces characters that came from HoYoLAB with more detail. Code: `src/import-all.js`.
 - The in-game name, level and picture behind each UID, on the game buttons and in Settings. The planner has no accounts. Enka.Network answers through the same local forwarding as the showcase, and a saved name is checked again about once a week. Code: `src/profiles.js`.
 - Character pages have a background: the character's art or the player's own picture, which stays in the browser. Code: `src/card-art.js` and `src/card-art-ui.js`.
-- **What's new** lists changes for players. Add yours at the top of `src/changelog.js`.
+- **What's new** shows one patch note for each day, with that day's changes for players in it. Add yours at the top of `src/changelog.js`.
 - **Tools used** credits the projects and websites behind the planner. The lists are in `src/credits.js`. `test/credits.test.mjs` fails when a file mentions a site that isn't there.
 - **Daily check-in**, below the side menu, opens each game's HoYoLAB check-in page and ticks it for the day. The planner can't see a HoYoLAB account, so it goes by what the player opened or ticked. The day changes at midnight UTC+8. Addresses and dates: `src/checkin.js`.
 

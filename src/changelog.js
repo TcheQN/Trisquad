@@ -1,5 +1,5 @@
 // What changed, for players. Newest first: add a new entry at the top.
-//   date   the day it was published, YYYY-MM-DD
+//   date   the day it was published, YYYY-MM-DD. The page shows one patch note for each day, with all updates of that day in it.
 //   title  the main change in a few words
 //   items  one plain sentence each, about what a player can do or see now.
 //          Text in **stars** is shown in bold. No names or data of real players.
@@ -24,7 +24,7 @@ export const CHANGES = [
     ],
   },
   {
-    date: "2026-12-28",
+    date: "2026-12-27",
     title: "Spare Drive Discs and artifacts",
     items: [
       "**Drive Discs and artifacts nobody wears can be added from screenshots,** as Star Rail relics already could. Take the pictures yourself with the game in English, then press **Add from screenshots** under your characters. They're read in your browser, and you check each one before it's saved.",
